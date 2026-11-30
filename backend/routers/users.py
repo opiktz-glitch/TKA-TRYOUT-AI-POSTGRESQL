@@ -3,6 +3,7 @@ from database import get_db
 from dependencies import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from models import Attempt, Question, Student, Teacher, Tryout, User
+from roles import Role, USER_ROLES
 from schemas import PasswordReset, UserCreate, UserResponse, UserUpdate
 from sqlalchemy.orm import Session
 
@@ -20,11 +21,9 @@ router = APIRouter(
 def create_user(
     user_data: UserCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
-    allowed_roles = ["ADMIN", "GURU", "SISWA"]
-
-    if user_data.role not in allowed_roles:
+    if user_data.role not in USER_ROLES:
         raise HTTPException(
             status_code=400,
             detail="Role tidak valid"
@@ -62,7 +61,7 @@ def create_user(
 @router.get("", response_model=list[UserResponse])
 def get_users(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     return db.query(User).all()
 
@@ -75,7 +74,7 @@ def get_users(
 def get_user(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     user = db.query(User).filter(
         User.id == user_id
@@ -99,7 +98,7 @@ def reset_user_password(
     user_id: int,
     password_data: PasswordReset,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     # -----------------------------------------------------
     # Cari user
@@ -157,7 +156,7 @@ def reset_user_password(
 def force_logout_user(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     user = db.query(User).filter(
         User.id == user_id
@@ -188,11 +187,9 @@ def update_user(
     user_id: int,
     user_data: UserUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
-    allowed_roles = ["ADMIN", "GURU", "SISWA"]
-
-    if user_data.role not in allowed_roles:
+    if user_data.role not in USER_ROLES:
         raise HTTPException(
             status_code=400,
             detail="Role tidak valid"
@@ -223,10 +220,10 @@ def update_user(
     # jika dirinya adalah ADMIN terakhir
     # -----------------------------------------------------
 
-    if user.id == current_user.id and user_data.role != "ADMIN":
+    if user.id == current_user.id and user_data.role != Role.ADMIN:
 
         admin_count = db.query(User).filter(
-            User.role == "ADMIN",
+            User.role == Role.ADMIN,
             User.is_active == True
         ).count()
 
@@ -257,12 +254,12 @@ def update_user(
     # jangan izinkan akun menjadi inactive
     # -----------------------------------------------------
 
-    if user.role == "ADMIN" and user.is_active:
+    if user.role == Role.ADMIN and user.is_active:
 
         if not user_data.is_active:
 
             admin_count = db.query(User).filter(
-                User.role == "ADMIN",
+                User.role == Role.ADMIN,
                 User.is_active == True
             ).count()
 
@@ -295,7 +292,7 @@ def update_user(
 def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     user = db.query(User).filter(
         User.id == user_id
@@ -321,10 +318,10 @@ def delete_user(
     # Cegah menghapus ADMIN terakhir
     # -----------------------------------------------------
 
-    if user.role == "ADMIN":
+    if user.role == Role.ADMIN:
 
         admin_count = db.query(User).filter(
-            User.role == "ADMIN",
+            User.role == Role.ADMIN,
             User.is_active == True
         ).count()
 

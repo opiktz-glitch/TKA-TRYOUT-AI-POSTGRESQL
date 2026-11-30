@@ -20,6 +20,7 @@ from models import (
     TryoutQuestion,
     User,
 )
+from roles import Role
 from schemas import (
     AIChunkProcessRequest,
     AIChunkProcessResponse,
@@ -387,7 +388,7 @@ class BulkDeleteRequest(BaseModel):
 def bulk_delete_questions(
     request: BulkDeleteRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
 ):
     """
     Menghapus banyak soal sekaligus dengan proteksi riwayat jawaban siswa.
@@ -414,7 +415,7 @@ def bulk_delete_questions(
             continue
 
         # Hak akses: Guru hanya dapat menghapus soal miliknya sendiri
-        if current_user.role == "GURU" and q.created_by != current_user.id:
+        if current_user.role == Role.GURU and q.created_by != current_user.id:
             continue
 
         # Cek apakah soal pernah dijawab siswa atau terkait paket tryout
@@ -480,7 +481,7 @@ def get_questions(
     only_mine: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)
     )
 ):
     query = db.query(Question)
@@ -558,7 +559,7 @@ def get_question(
     question_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)
     )
 ):
 
@@ -1001,7 +1002,7 @@ async def preview_ai_prompt(
     request_data: AIQuestionGenerateRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
     """
@@ -1070,7 +1071,7 @@ async def generate_question_ai(
     request_data: AIQuestionGenerateRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -1817,7 +1818,7 @@ async def generate_explanation_ai(
     request_data: AIExplanationRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -1928,7 +1929,7 @@ async def verify_answer_ai(
     request_data: AIVerifyAnswerRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -2305,7 +2306,7 @@ async def prepare_document_extraction(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
     """
@@ -2362,7 +2363,7 @@ async def process_document_chunk(
     payload: AIChunkProcessRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
     """
@@ -2537,7 +2538,7 @@ def create_question(
     question_data: QuestionCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -2626,7 +2627,7 @@ def update_question(
     question_data: QuestionUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -2778,7 +2779,7 @@ def delete_question(
     question_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -2812,7 +2813,7 @@ def delete_question(
     # -----------------------------------------------------
 
     if (
-        current_user.role == "GURU"
+        current_user.role == Role.GURU
         and question.created_by != current_user.id
     ):
 
@@ -2922,7 +2923,7 @@ async def upload_question_image(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -2974,7 +2975,7 @@ def get_question_image(
     # yang sudah login (sama levelnya dengan question_text sendiri,
     # yang juga sudah terlihat siswa lewat endpoint attempt).
     current_user: User = Depends(
-        require_role("ADMIN", "GURU", "SISWA")
+        require_role(Role.ADMIN, Role.GURU, Role.SISWA)
     )
 ):
 
@@ -3009,7 +3010,7 @@ def delete_question_image(
     question_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 

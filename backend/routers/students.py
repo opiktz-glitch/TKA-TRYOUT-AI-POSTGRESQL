@@ -1,7 +1,9 @@
 from database import get_db
 from dependencies import require_role
+from demo_access import demo_safe_user_query
 from fastapi import APIRouter, Depends, HTTPException
 from models import Attempt, Student, User
+from roles import Role
 from schemas import StudentCreate, StudentUpdate
 from sqlalchemy.orm import Session
 
@@ -42,14 +44,14 @@ def serialize_student(student: Student, user: User | None):
 @router.get("/available-users")
 def get_available_users(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     linked_user_ids = [
         row.user_id
         for row in db.query(Student.user_id).all()
     ]
 
-    query = db.query(User).filter(User.role == "SISWA")
+    query = db.query(User).filter(User.role == Role.SISWA)
 
     if linked_user_ids:
         query = query.filter(User.id.notin_(linked_user_ids))
@@ -74,7 +76,7 @@ def get_available_users(
 @router.get("")
 def get_students(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU"))
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER))
 ):
     students = (
         db.query(Student)
@@ -85,7 +87,9 @@ def get_students(
     result = []
 
     for student in students:
-        user = db.query(User).filter(User.id == student.user_id).first()
+        user = demo_safe_user_query(db).filter(
+            User.id == student.user_id
+        ).first()
         result.append(serialize_student(student, user))
 
     return result
@@ -99,7 +103,7 @@ def get_students(
 def create_student(
     student_data: StudentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     # -----------------------------------------------------
     # Pastikan user ada dan ber-role SISWA
@@ -113,7 +117,7 @@ def create_student(
             detail="User tidak ditemukan"
         )
 
-    if user.role != "SISWA":
+    if user.role != Role.SISWA:
         raise HTTPException(
             status_code=400,
             detail="User yang dipilih bukan SISWA"
@@ -176,7 +180,7 @@ def update_student(
     student_id: int,
     student_data: StudentUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     student = db.query(Student).filter(Student.id == student_id).first()
 
@@ -227,7 +231,7 @@ def update_student(
 def delete_student(
     student_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     student = db.query(Student).filter(Student.id == student_id).first()
 

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
 
 # Dukung ENV_FILE custom — dipakai terutama saat testing supaya
 # tidak menyentuh database production (Neon Tech).
@@ -15,6 +16,8 @@ load_dotenv(dotenv_path=Path(__file__).resolve().parent / _env_file, override=Tr
 # DATABASE — PostgreSQL wajib
 # ==========================================
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DEMO_DATABASE_URL = os.getenv("DEMO_DATABASE_URL", "").strip()
+DEMO_SECRET_KEY = os.getenv("DEMO_SECRET_KEY", "").strip()
 if not DATABASE_URL:
     raise ValueError(
         "DATABASE_URL wajib diatur dan harus menunjuk ke database PostgreSQL."
@@ -26,6 +29,34 @@ if not DATABASE_URL.startswith(
     raise ValueError(
         "Database yang didukung hanya PostgreSQL "
         "(gunakan skema postgresql:// atau postgresql+psycopg2://)."
+    )
+
+if DEMO_DATABASE_URL and not DEMO_DATABASE_URL.startswith(
+    ("postgresql://", "postgresql+psycopg2://")
+):
+    raise ValueError(
+        "DEMO_DATABASE_URL harus menunjuk ke database PostgreSQL."
+    )
+
+if DEMO_DATABASE_URL:
+    primary_database_user = make_url(DATABASE_URL).username
+    demo_database_user = make_url(DEMO_DATABASE_URL).username
+    if (
+        not primary_database_user
+        or not demo_database_user
+        or primary_database_user == demo_database_user
+    ):
+        raise ValueError(
+            "DEMO_DATABASE_URL harus memakai pengguna PostgreSQL "
+            "yang berbeda dari DATABASE_URL."
+        )
+
+if DEMO_SECRET_KEY and (
+    len(DEMO_SECRET_KEY) < 32
+    or DEMO_SECRET_KEY == os.getenv("SECRET_KEY", "")
+):
+    raise ValueError(
+        "DEMO_SECRET_KEY harus berbeda dari SECRET_KEY dan minimal 32 karakter."
     )
 
 POSTGRES_BACKUP_ENABLED = (

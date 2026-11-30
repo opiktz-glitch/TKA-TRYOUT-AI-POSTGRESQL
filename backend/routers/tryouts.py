@@ -5,6 +5,7 @@ from database import get_db
 from dependencies import require_role, get_current_user
 from fastapi import APIRouter, Depends, HTTPException
 import models
+from roles import Role
 from models import (
     Attempt,
     Question,
@@ -118,7 +119,7 @@ def validate_tryout_data(data):
 def get_tryouts(
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)
     )
 ):
 
@@ -199,7 +200,7 @@ def get_tryout(
     tryout_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)
     )
 ):
 
@@ -306,7 +307,7 @@ def get_tryout_review(
     tryout_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)
     )
 ):
 
@@ -551,7 +552,7 @@ def get_available_questions(
     page_size: int = 25,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -666,7 +667,7 @@ def pick_random_questions(
     data: RandomPickRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -734,7 +735,7 @@ def create_tryout(
     data: TryoutCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -863,7 +864,7 @@ def update_tryout(
     data: TryoutUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
 
@@ -1005,7 +1006,7 @@ def delete_tryout(
     tryout_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
 
@@ -1077,7 +1078,7 @@ def delete_tryout(
 def get_tryout_leaderboard(
     tryout_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU", "SISWA"))
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.SISWA, Role.DEMO_VIEWER))
 ):
     tryout = db.query(Tryout).filter(Tryout.id == tryout_id).first()
     if not tryout:
@@ -1147,7 +1148,7 @@ def get_item_analysis(
     Mengambil data analisis butir soal (item analysis) untuk tryout tertentu.
     Hanya bisa diakses oleh ADMIN dan GURU.
     """
-    if current_user.role not in ["ADMIN", "GURU"]:
+    if current_user.role not in [Role.ADMIN, Role.GURU, Role.DEMO_VIEWER]:
         raise HTTPException(status_code=403, detail="Akses ditolak")
 
     tryout = db.query(models.Tryout).filter(models.Tryout.id == tryout_id).first()

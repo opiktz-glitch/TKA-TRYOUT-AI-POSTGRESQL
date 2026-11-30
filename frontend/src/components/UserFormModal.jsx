@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { createUser, updateUser } from "../services/api";
+import { ROLES, USER_ROLES } from "../constants/roles";
 import { IconEye, IconEyeOff, IconCheck } from "./Icons";
 
 export default function UserFormModal({ isOpen, onClose, onSaveSuccess, editingUser }) {
@@ -7,7 +8,7 @@ export default function UserFormModal({ isOpen, onClose, onSaveSuccess, editingU
     username: "",
     password: "",
     full_name: "",
-    role: "SISWA",
+    role: ROLES.SISWA,
     is_active: true,
   });
 
@@ -40,7 +41,7 @@ export default function UserFormModal({ isOpen, onClose, onSaveSuccess, editingU
           username: "",
           password: "",
           full_name: "",
-          role: "SISWA",
+          role: ROLES.SISWA,
           is_active: true,
         });
       }
@@ -229,9 +230,11 @@ export default function UserFormModal({ isOpen, onClose, onSaveSuccess, editingU
             <label htmlFor="user-role">Role</label>
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
               <select id="user-role" name="role" value={form.role} onChange={handleChange} disabled={saving} style={{ flex: 1 }}>
-                <option value="ADMIN">ADMIN</option>
-                <option value="GURU">GURU</option>
-                <option value="SISWA">SISWA</option>
+                {USER_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
               </select>
               <span className={`role-badge role-${form.role.toLowerCase()}`}>{form.role}</span>
             </div>

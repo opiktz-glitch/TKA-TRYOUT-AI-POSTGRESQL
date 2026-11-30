@@ -1,6 +1,7 @@
 from attempt_utils import compute_attempt_numbers
 from database import get_db
 from dependencies import require_role
+from demo_access import demo_safe_user_columns
 from fastapi import APIRouter, Depends, HTTPException
 from models import (
     Answer,
@@ -14,6 +15,7 @@ from models import (
     TryoutQuestion,
     User,
 )
+from roles import Role
 from schemas import TeacherProfileUpdate
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -43,7 +45,7 @@ def get_teacher(
     seperti pola get_student() di routers/student.py.
     """
 
-    if current_user.role != "GURU":
+    if current_user.role != Role.GURU:
         raise HTTPException(
             status_code=403,
             detail="Endpoint ini hanya untuk guru",
@@ -131,7 +133,7 @@ def get_teacher(
 @router.get("/profile")
 def get_my_teacher_profile(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("GURU")),
+    current_user: User = Depends(require_role(Role.GURU)),
 ):
     """
     Mengambil data profil guru yang sedang login, untuk menu
@@ -162,7 +164,7 @@ def get_my_teacher_profile(
 def update_my_teacher_profile(
     profile_data: TeacherProfileUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("GURU")),
+    current_user: User = Depends(require_role(Role.GURU)),
 ):
     """
     Guru mengubah data profilnya sendiri.
@@ -208,7 +210,7 @@ def update_my_teacher_profile(
 @router.get("/dashboard-summary")
 def get_teacher_dashboard_summary(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("GURU")),
+    current_user: User = Depends(require_role(Role.GURU)),
 ):
 
     total_soal = (
@@ -301,7 +303,7 @@ def get_teacher_scores(
     subject_id: int | None = None,
     teacher_id: int | None = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
 ):
     # Guru pembuat tryout di-JOIN pakai alias terpisah dari User,
     # karena User yang sama juga dipakai untuk relasi lain kalau
@@ -311,6 +313,7 @@ def get_teacher_scores(
 
     query = (
         db.query(Attempt, Tryout, Student, Subject, Creator, Result)
+        .options(demo_safe_user_columns(Creator))
         .join(Tryout, Tryout.id == Attempt.tryout_id)
         # outerjoin (LEFT JOIN), bukan join biasa, untuk
         # Student/Subject/Creator/Result -- supaya baris attempt-nya
@@ -325,7 +328,7 @@ def get_teacher_scores(
         .filter(Attempt.status != "IN_PROGRESS")
     )
 
-    if current_user.role == "GURU":
+    if current_user.role == Role.GURU:
         query = query.filter(Tryout.created_by == current_user.id)
 
     if tryout_id:
@@ -420,7 +423,7 @@ def get_teacher_scores(
 @router.get("/creators")
 def get_score_creators(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     creators = (
         db.query(User.id, User.full_name)
@@ -461,7 +464,7 @@ DISTRIBUTION_BUCKETS = [
 def get_teacher_report(
     tryout_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
 ):
     tryout = (
         db.query(Tryout)
@@ -476,7 +479,7 @@ def get_teacher_report(
         )
 
     if (
-        current_user.role == "GURU"
+        current_user.role == Role.GURU
         and tryout.created_by != current_user.id
     ):
         raise HTTPException(

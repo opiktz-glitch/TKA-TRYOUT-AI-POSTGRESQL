@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { UIProvider } from "./context/UIContext";
+import { ROLES } from "./constants/roles";
 
 // App.css HARUS diimpor sebelum halaman/komponen: file CSS milik komponen
 // (mis. components/TryoutWizard.css, ScoreTable.css, settings/settings.css)
@@ -35,6 +36,7 @@ const StudentTryoutAttempt = lazy(() => import("./pages/StudentTryoutAttempt"));
 const PracticeManagement = lazy(() => import("./pages/PracticeManagement"));
 const StudentPractices = lazy(() => import("./pages/StudentPractices"));
 const StudentPracticeAttempt = lazy(() => import("./pages/StudentPracticeAttempt"));
+const DemoViewerPage = lazy(() => import("./pages/DemoViewerPage"));
 
 import Layout from "./components/Layout";
 
@@ -67,7 +69,12 @@ function ProtectedRoute({ children, allowedRoles = [] }) {
     allowedRoles.length > 0 &&
     !allowedRoles.includes(user.role)
   ) {
-    return <Navigate to="/dashboard" replace />;
+    return (
+      <Navigate
+        to={user.role === ROLES.DEMO_VIEWER ? "/demo/dashboard" : "/dashboard"}
+        replace
+      />
+    );
   }
 
   return children;
@@ -79,6 +86,8 @@ function ProtectedRoute({ children, allowedRoles = [] }) {
 // =====================================================
 function AppRoutes() {
   const { user } = useAuth();
+  const homePath =
+    user?.role === ROLES.DEMO_VIEWER ? "/demo/dashboard" : "/dashboard";
 
   return (
     <Routes>
@@ -91,7 +100,7 @@ function AppRoutes() {
         path="/login"
         element={
           user
-            ? <Navigate to="/dashboard" replace />
+            ? <Navigate to={homePath} replace />
             : <Login />
         }
       />
@@ -109,7 +118,7 @@ function AppRoutes() {
         path="/questions"
         element={
           <ProtectedRoute
-            allowedRoles={["ADMIN", "GURU"]}
+            allowedRoles={[ROLES.ADMIN, ROLES.GURU]}
           >
             <QuestionManagement />
           </ProtectedRoute>
@@ -125,7 +134,7 @@ function AppRoutes() {
         path="/tryouts"
         element={
           <ProtectedRoute
-            allowedRoles={["ADMIN", "GURU"]}
+            allowedRoles={[ROLES.ADMIN, ROLES.GURU]}
           >
             <TryoutManagement />
           </ProtectedRoute>
@@ -139,7 +148,7 @@ function AppRoutes() {
       <Route
         path="/student/attempt/:attemptId"
         element={
-          <ProtectedRoute allowedRoles={["SISWA"]}>
+          <ProtectedRoute allowedRoles={[ROLES.SISWA]}>
             <StudentTryoutAttempt />
           </ProtectedRoute>
         }
@@ -164,9 +173,18 @@ function AppRoutes() {
       >
 
         <Route
+          path="/demo/:module"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.DEMO_VIEWER]}>
+              <DemoViewerPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
           path="/practices"
           element={
-            <ProtectedRoute allowedRoles={["ADMIN", "GURU"]}>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.GURU]}>
               <PracticeManagement />
             </ProtectedRoute>
           }
@@ -175,7 +193,7 @@ function AppRoutes() {
         <Route
           path="/student/practices"
           element={
-            <ProtectedRoute allowedRoles={["SISWA"]}>
+            <ProtectedRoute allowedRoles={[ROLES.SISWA]}>
               <StudentPractices />
             </ProtectedRoute>
           }
@@ -184,7 +202,7 @@ function AppRoutes() {
         <Route
           path="/student/practice-attempts/:attemptId"
           element={
-            <ProtectedRoute allowedRoles={["SISWA"]}>
+            <ProtectedRoute allowedRoles={[ROLES.SISWA]}>
               <StudentPracticeAttempt />
             </ProtectedRoute>
           }
@@ -197,7 +215,7 @@ function AppRoutes() {
         <Route
           path="/change-password"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.GURU, ROLES.SISWA]}>
               <ChangePassword />
             </ProtectedRoute>
           }
@@ -211,7 +229,7 @@ function AppRoutes() {
           path="/teacher/students"
           element={
             <ProtectedRoute
-              allowedRoles={["ADMIN", "GURU"]}
+              allowedRoles={[ROLES.ADMIN, ROLES.GURU]}
             >
               <TeacherStudents />
             </ProtectedRoute>
@@ -226,7 +244,7 @@ function AppRoutes() {
           path="/teacher/scores"
           element={
             <ProtectedRoute
-              allowedRoles={["ADMIN", "GURU"]}
+              allowedRoles={[ROLES.ADMIN, ROLES.GURU]}
             >
               <TeacherScores />
             </ProtectedRoute>
@@ -241,7 +259,7 @@ function AppRoutes() {
           path="/teacher/reports"
           element={
             <ProtectedRoute
-              allowedRoles={["ADMIN", "GURU"]}
+              allowedRoles={[ROLES.ADMIN, ROLES.GURU]}
             >
               <TeacherReport />
             </ProtectedRoute>
@@ -255,7 +273,7 @@ function AppRoutes() {
         <Route
           path="/teacher/profile"
           element={
-            <ProtectedRoute allowedRoles={["GURU"]}>
+            <ProtectedRoute allowedRoles={[ROLES.GURU]}>
               <TeacherProfile />
             </ProtectedRoute>
           }
@@ -268,7 +286,7 @@ function AppRoutes() {
         <Route
           path="/admin/scores"
           element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
               <AdminScores />
             </ProtectedRoute>
           }
@@ -281,7 +299,7 @@ function AppRoutes() {
         <Route
           path="/admin/reports"
           element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
               <AdminReport />
             </ProtectedRoute>
           }
@@ -294,7 +312,7 @@ function AppRoutes() {
         <Route
           path="/student/profile"
           element={
-            <ProtectedRoute allowedRoles={["SISWA"]}>
+            <ProtectedRoute allowedRoles={[ROLES.SISWA]}>
               <StudentProfile />
             </ProtectedRoute>
           }
@@ -307,7 +325,7 @@ function AppRoutes() {
         <Route
           path="/student/tryouts"
           element={
-            <ProtectedRoute allowedRoles={["SISWA"]}>
+            <ProtectedRoute allowedRoles={[ROLES.SISWA]}>
               <StudentTryoutList />
             </ProtectedRoute>
           }
@@ -321,7 +339,7 @@ function AppRoutes() {
           path="/subjects"
           element={
             <ProtectedRoute
-              allowedRoles={["ADMIN", "GURU"]}
+              allowedRoles={[ROLES.ADMIN, ROLES.GURU]}
             >
               <SubjectManagement />
             </ProtectedRoute>
@@ -335,7 +353,7 @@ function AppRoutes() {
         <Route
           path="/admin/settings"
           element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
               <AdminSettings />
             </ProtectedRoute>
           }
@@ -348,7 +366,7 @@ function AppRoutes() {
         <Route
           path="/users"
           element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
               <UserManagement />
             </ProtectedRoute>
           }
@@ -361,7 +379,7 @@ function AppRoutes() {
         <Route
           path="/student/history"
           element={
-            <ProtectedRoute allowedRoles={["SISWA"]}>
+            <ProtectedRoute allowedRoles={[ROLES.SISWA]}>
               <StudentHistory />
             </ProtectedRoute>
           }
@@ -374,7 +392,7 @@ function AppRoutes() {
         <Route
           path="/students"
           element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
               <StudentManagement />
             </ProtectedRoute>
           }
@@ -387,7 +405,7 @@ function AppRoutes() {
         <Route
           path="/teachers"
           element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
               <TeacherManagement />
             </ProtectedRoute>
           }
@@ -401,7 +419,9 @@ function AppRoutes() {
           path="/dashboard"
           element={
             <ProtectedRoute>
-              <Dashboard />
+              {user?.role === ROLES.DEMO_VIEWER
+                ? <Navigate to="/demo/dashboard" replace />
+                : <Dashboard />}
             </ProtectedRoute>
           }
         />
@@ -416,7 +436,7 @@ function AppRoutes() {
         path="/"
         element={
           <Navigate
-            to={user ? "/dashboard" : "/login"}
+            to={user ? homePath : "/login"}
             replace
           />
         }
@@ -430,7 +450,7 @@ function AppRoutes() {
         path="*"
         element={
           <Navigate
-            to={user ? "/dashboard" : "/login"}
+            to={user ? homePath : "/login"}
             replace
           />
         }

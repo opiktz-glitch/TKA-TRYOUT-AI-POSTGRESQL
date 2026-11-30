@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from database import Base, utc_now
+from roles import Role
 from sqlalchemy import (
     Boolean,
     Column,
@@ -32,7 +33,7 @@ class User(Base):
     role = Column(
         String,
         nullable=False,
-        default="SISWA"
+        default=Role.SISWA
     )
 
     is_active = Column(

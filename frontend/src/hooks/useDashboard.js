@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../constants/roles";
 import {
   getAdminDashboardSummary,
   getAdminLiveSummary,
@@ -163,10 +164,10 @@ export function useDashboard() {
     // Kartu "Informasi Sistem" cuma untuk ADMIN (lengkap) dan GURU
     // (ringkas, guru perlu tahu AI hidup untuk membuat soal). SISWA
     // tidak melihat kartu ini sama sekali, jadi tidak ada panggilan API.
-    if (user.role === "ADMIN") {
+    if (user.role === ROLES.ADMIN) {
       // Sudah ada status lama -> perbarui diam-diam (tanpa "Memeriksa...").
       loadSystemStatus({ silent: Boolean(readDashboardCache(user.id).system) });
-    } else if (user.role === "GURU") {
+    } else if (user.role === ROLES.GURU) {
       loadAiCardStatus({ silent: Boolean(readDashboardCache(user.id).aiCard) });
     }
      
@@ -185,7 +186,7 @@ export function useDashboard() {
   // =====================================================
 
   useEffect(() => {
-    if (user?.role !== "ADMIN") {
+    if (user?.role !== ROLES.ADMIN) {
       return undefined;
     }
 
@@ -304,11 +305,11 @@ export function useDashboard() {
 
       setDashError("");
 
-      if (currentUser.role === "ADMIN") {
+      if (currentUser.role === ROLES.ADMIN) {
         await loadAdminData(currentUser);
-      } else if (currentUser.role === "GURU") {
+      } else if (currentUser.role === ROLES.GURU) {
         await loadTeacherData(currentUser);
-      } else if (currentUser.role === "SISWA") {
+      } else if (currentUser.role === ROLES.SISWA) {
         await loadStudentData(currentUser);
       }
     } catch (err) {

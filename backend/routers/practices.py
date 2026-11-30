@@ -4,6 +4,7 @@ from collections import defaultdict
 
 from database import get_db, utc_now
 from dependencies import require_role
+from demo_access import demo_safe_user_query
 from fastapi import APIRouter, Depends, HTTPException
 from models import (
     Practice,
@@ -16,6 +17,7 @@ from models import (
     Subject,
     User,
 )
+from roles import Role
 from schemas import (
     PracticeAnswerRequest,
     PracticeAnswerResponse,
@@ -55,7 +57,7 @@ def _practice_or_404(
     )
     if not practice:
         raise HTTPException(status_code=404, detail="Latihan tidak ditemukan.")
-    if current_user.role == "GURU" and practice.created_by != current_user.id:
+    if current_user.role == Role.GURU and practice.created_by != current_user.id:
         raise HTTPException(
             status_code=403,
             detail="Guru hanya dapat mengelola latihan yang dibuat sendiri.",
@@ -127,7 +129,7 @@ def _validate_questions(
             status_code=400,
             detail="Latihan hanya dapat menggunakan soal aktif yang tersedia.",
         )
-    if current_user.role == "GURU" and any(
+    if current_user.role == Role.GURU and any(
         question.created_by != current_user.id for question in questions
     ):
         raise HTTPException(
@@ -153,7 +155,9 @@ def _management_items(
     }
     users = {
         user.id: user.full_name or user.username
-        for user in db.query(User).filter(User.id.in_(creator_ids)).all()
+        for user in demo_safe_user_query(db)
+        .filter(User.id.in_(creator_ids))
+        .all()
     }
     question_ids_by_practice: dict[int, list[int]] = defaultdict(list)
     for row in (
@@ -213,10 +217,10 @@ def _management_items(
 )
 def list_practices(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
 ):
     query = db.query(Practice)
-    if current_user.role == "GURU":
+    if current_user.role == Role.GURU:
         query = query.filter(Practice.created_by == current_user.id)
     practices = query.order_by(Practice.updated_at.desc(), Practice.id.desc()).all()
     return PracticeManagementListResponse(
@@ -228,12 +232,12 @@ def list_practices(
 def get_practice_review(
     practice_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
 ):
     practice = db.query(Practice).filter(Practice.id == practice_id).first()
     if not practice:
         raise HTTPException(status_code=404, detail="Latihan tidak ditemukan.")
-    if current_user.role == "GURU" and practice.created_by != current_user.id:
+    if current_user.role == Role.GURU and practice.created_by != current_user.id:
         raise HTTPException(
             status_code=403,
             detail="Guru hanya dapat mengelola latihan yang dibuat sendiri.",
@@ -310,7 +314,7 @@ def list_practice_attempt_history(
     offset: int = 0,
     limit: int = 50,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
 ):
     if offset < 0 or limit < 1 or limit > 100:
         raise HTTPException(
@@ -363,7 +367,7 @@ def list_practice_question_bank(
     limit: int = 100,
     search: str | None = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
 ):
     if page < 1 or limit < 1 or limit > 100:
         raise HTTPException(
@@ -377,7 +381,7 @@ def list_practice_question_bank(
         Question.is_active,
         Question.image_data.is_not(None).label("has_image"),
     ).filter(Question.subject_id == subject_id)
-    if current_user.role == "GURU":
+    if current_user.role == Role.GURU:
         query = query.filter(Question.created_by == current_user.id)
     if search and search.strip():
         query = query.filter(Question.question_text.ilike(f"%{search.strip()}%"))
@@ -431,7 +435,7 @@ def list_practice_question_bank(
 def create_practice(
     data: PracticeUpsertRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
 ):
     title = data.title.strip()
     if not title:
@@ -472,7 +476,7 @@ def update_practice(
     practice_id: int,
     data: PracticeUpsertRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
 ):
     practice = _practice_or_404(db, practice_id, current_user)
     title = data.title.strip()
@@ -566,7 +570,7 @@ def update_practice(
 def archive_practice(
     practice_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
 ):
     practice = _practice_or_404(db, practice_id, current_user)
     if practice.status != "ARCHIVED":
@@ -580,7 +584,7 @@ def archive_practice(
 def delete_practice(
     practice_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN", "GURU")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
 ):
     practice = _practice_or_404(db, practice_id, current_user)
     if practice.status != "DRAFT":
@@ -619,7 +623,7 @@ def delete_practice(
 )
 def list_student_practices(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("SISWA")),
+    current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = db.query(Student).filter(Student.user_id == current_user.id).first()
     if not student:
@@ -733,7 +737,7 @@ def _owned_attempt_or_404(
 def start_practice_attempt(
     practice_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("SISWA")),
+    current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = _student_or_404(db, current_user.id)
     practice = db.query(Practice).filter(Practice.id == practice_id).first()
@@ -989,7 +993,7 @@ def _attempt_detail(
 def get_practice_attempt(
     attempt_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("SISWA")),
+    current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = _student_or_404(db, current_user.id)
     attempt = _owned_attempt_or_404(db, attempt_id, student.id)
@@ -1004,7 +1008,7 @@ def save_practice_answer_draft(
     attempt_id: int,
     data: PracticeDraftAnswerRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("SISWA")),
+    current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = _student_or_404(db, current_user.id)
     attempt = _owned_attempt_or_404(db, attempt_id, student.id, lock=True)
@@ -1101,7 +1105,7 @@ def answer_practice_question(
     attempt_id: int,
     data: PracticeAnswerRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("SISWA")),
+    current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = _student_or_404(db, current_user.id)
     attempt = _owned_attempt_or_404(
@@ -1210,7 +1214,7 @@ def answer_practice_question(
 def finish_practice_attempt(
     attempt_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("SISWA")),
+    current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = _student_or_404(db, current_user.id)
     attempt = _owned_attempt_or_404(db, attempt_id, student.id, lock=True)

@@ -14,6 +14,7 @@ from database import get_db
 from dependencies import require_role
 from fastapi import APIRouter, Depends
 from models import User
+from roles import Role
 from schemas import NetworkAddress, NetworkInfoResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -136,7 +137,7 @@ def get_local_network_ips() -> list[str]:
 
 @router.get("/network-info", response_model=NetworkInfoResponse)
 def get_network_info(
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     """
     Info untuk tab "Jaringan" di halaman Pengaturan Admin: IP
@@ -174,7 +175,7 @@ def get_network_info(
 @router.get("/status")
 async def get_system_status(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     """
     Status sistem LENGKAP untuk kartu "Informasi Sistem" di Dashboard

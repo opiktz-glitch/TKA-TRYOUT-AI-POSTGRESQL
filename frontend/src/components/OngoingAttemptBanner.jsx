@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../constants/roles";
 import { IconClock } from "./Icons";
 import { getOngoingAttempts } from "../services/api";
 
@@ -46,7 +47,7 @@ function OngoingAttemptBanner() {
 
   const [attempts, setAttempts] = useState([]);
 
-  const isStudent = user?.role === "SISWA";
+  const isStudent = user?.role === ROLES.SISWA;
 
   // =====================================================
   // LOAD DATA -- sekali saat login, lalu poll tiap 30 detik

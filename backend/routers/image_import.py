@@ -46,6 +46,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from models import User
 from pydantic import BaseModel
+from roles import Role
 from schemas import AIExtractedQuestion
 from sqlalchemy.orm import Session
 
@@ -234,7 +235,7 @@ Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, format persis se
 async def get_image_import_capability(
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     ),
 ):
     """
@@ -270,7 +271,7 @@ async def extract_questions_from_image(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     ),
 ):
     """

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { getTryoutLeaderboard } from "../services/api";
+import { ROLES } from "../constants/roles";
 import Pagination from "./Pagination";
 import { formatDateTime } from "../utils/date";
 
@@ -61,7 +62,7 @@ export default function LeaderboardModal({ tryoutId, title, onClose, currentUser
               </thead>
               <tbody>
                 {paginatedData.map((row) => {
-                  const isCurrentUser = row.user_id === currentUserId && currentUserRole === "SISWA";
+                  const isCurrentUser = row.user_id === currentUserId && currentUserRole === ROLES.SISWA;
                   return (
                     <tr key={row.student_id} style={isCurrentUser ? { background: "var(--accent-soft)" } : {}}>
                       <td style={{ textAlign: "center", fontWeight: "bold" }}>

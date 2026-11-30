@@ -9,6 +9,7 @@ import {
   deleteTryout as deleteTryoutApi,
 } from "../services/api";
 import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../constants/roles";
 import toast from "react-hot-toast";
 
 export function useTryoutManagement(DIFFICULTIES) {
@@ -17,7 +18,7 @@ export function useTryoutManagement(DIFFICULTIES) {
   // Cakupan awal bank soal di form tryout: guru langsung melihat soal
   // buatannya sendiri (bisa diganti ke "Semua soal" di form), admin
   // langsung melihat semuanya.
-  const defaultBankScope = user?.role === "GURU" ? "mine" : "all";
+  const defaultBankScope = user?.role === ROLES.GURU ? "mine" : "all";
 
   // =====================================================
   // DATA

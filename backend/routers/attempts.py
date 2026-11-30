@@ -2,6 +2,7 @@ from database import get_db
 from dependencies import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from models import Answer, Attempt, Result, User
+from roles import Role
 from sqlalchemy.orm import Session
 
 router = APIRouter(
@@ -39,7 +40,7 @@ def delete_attempt(
     attempt_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../constants/roles";
 import PracticeFormWizardModal from "../components/PracticeFormWizardModal";
 import TryoutReviewModal from "../components/TryoutReviewModal";
 import {
@@ -439,20 +440,20 @@ function PracticeManagement() {
               <div className="table-container">
                 <table className="score-table">
                   <colgroup>
-                    <col style={{ width: user?.role === "ADMIN" ? "23%" : "32%" }} />
-                    <col style={{ width: user?.role === "ADMIN" ? "13%" : "17%" }} />
-                    {user?.role === "ADMIN" && <col style={{ width: "10%" }} />}
-                    <col style={{ width: user?.role === "ADMIN" ? "7%" : "8%" }} />
-                    <col style={{ width: user?.role === "ADMIN" ? "7%" : "8%" }} />
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "23%" : "32%" }} />
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "13%" : "17%" }} />
+                    {user?.role === ROLES.ADMIN && <col style={{ width: "10%" }} />}
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "7%" : "8%" }} />
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "7%" : "8%" }} />
                     <col style={{ width: "8%" }} />
-                    <col style={{ width: user?.role === "ADMIN" ? "10%" : "9%" }} />
-                    <col style={{ width: user?.role === "ADMIN" ? "22%" : "18%" }} />
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "10%" : "9%" }} />
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "22%" : "18%" }} />
                   </colgroup>
                   <thead>
                     <tr>
                       <th className="is-left">Latihan</th>
                       <th className="is-left">Mata Pelajaran</th>
-                      {user?.role === "ADMIN" && <th className="is-left">Pembuat</th>}
+                      {user?.role === ROLES.ADMIN && <th className="is-left">Pembuat</th>}
                       <th>Soal</th>
                       <th>Siswa</th>
                       <th>Percobaan</th>
@@ -482,7 +483,7 @@ function PracticeManagement() {
                         <td className="score-ellipsis" title={practice.subject_name}>
                           {practice.subject_name}
                         </td>
-                        {user?.role === "ADMIN" && (
+                        {user?.role === ROLES.ADMIN && (
                           <td
                             className="score-ellipsis"
                             title={practice.created_by_name}
@@ -595,7 +596,7 @@ function PracticeManagement() {
         selectedQuestions={selectedQuestions}
         onQuestionsChange={handleSelectedQuestionsChange}
         onSubmit={handleSubmit}
-        defaultBankScope={user?.role === "GURU" ? "mine" : "all"}
+        defaultBankScope={user?.role === ROLES.GURU ? "mine" : "all"}
         onSelectionLimitReached={() =>
           toast.error("Satu latihan maksimal 200 soal.")
         }

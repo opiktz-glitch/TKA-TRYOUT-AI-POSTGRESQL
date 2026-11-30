@@ -1,7 +1,9 @@
 from database import get_db
 from dependencies import require_role
+from demo_access import demo_safe_user_query
 from fastapi import APIRouter, Depends, HTTPException
 from models import Teacher, User
+from roles import Role
 from schemas import TeacherCreate, TeacherUpdate
 from sqlalchemy.orm import Session
 
@@ -40,14 +42,14 @@ def serialize_teacher(teacher: Teacher, user: User | None):
 @router.get("/available-users")
 def get_available_users(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     linked_user_ids = [
         row.user_id
         for row in db.query(Teacher.user_id).all()
     ]
 
-    query = db.query(User).filter(User.role == "GURU")
+    query = db.query(User).filter(User.role == Role.GURU)
 
     if linked_user_ids:
         query = query.filter(User.id.notin_(linked_user_ids))
@@ -72,7 +74,7 @@ def get_available_users(
 @router.get("")
 def get_teachers(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN, Role.DEMO_VIEWER))
 ):
     teachers = (
         db.query(Teacher)
@@ -83,7 +85,9 @@ def get_teachers(
     result = []
 
     for teacher in teachers:
-        user = db.query(User).filter(User.id == teacher.user_id).first()
+        user = demo_safe_user_query(db).filter(
+            User.id == teacher.user_id
+        ).first()
         result.append(serialize_teacher(teacher, user))
 
     return result
@@ -97,7 +101,7 @@ def get_teachers(
 def create_teacher(
     teacher_data: TeacherCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     # -----------------------------------------------------
     # Pastikan user ada dan ber-role GURU
@@ -111,7 +115,7 @@ def create_teacher(
             detail="User tidak ditemukan"
         )
 
-    if user.role != "GURU":
+    if user.role != Role.GURU:
         raise HTTPException(
             status_code=400,
             detail="User yang dipilih bukan GURU"
@@ -172,7 +176,7 @@ def update_teacher(
     teacher_id: int,
     teacher_data: TeacherUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     teacher = db.query(Teacher).filter(Teacher.id == teacher_id).first()
 
@@ -221,7 +225,7 @@ def update_teacher(
 def delete_teacher(
     teacher_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN"))
+    current_user: User = Depends(require_role(Role.ADMIN))
 ):
     teacher = db.query(Teacher).filter(Teacher.id == teacher_id).first()
 

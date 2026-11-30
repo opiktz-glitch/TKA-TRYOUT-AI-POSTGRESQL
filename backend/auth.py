@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 import config
 import jwt
-from config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM
+from config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, DEMO_SECRET_KEY
 from database import utc_now
 from fastapi import HTTPException
 from models import AppSetting
@@ -289,18 +289,35 @@ def create_access_token(
     di-load sekali saat proses start.
     """
 
+    return _encode_access_token(
+        data,
+        get_active_secret_key(db),
+        expires_delta,
+    )
+
+
+def create_demo_access_token(
+    data: dict,
+    expires_delta: timedelta | None = None,
+):
+    if not DEMO_SECRET_KEY:
+        raise RuntimeError("DEMO_SECRET_KEY belum dikonfigurasi.")
+    return _encode_access_token(data, DEMO_SECRET_KEY, expires_delta)
+
+
+def _encode_access_token(
+    data: dict,
+    secret_key: str,
+    expires_delta: timedelta | None,
+):
     to_encode = data.copy()
 
-
     if expires_delta:
-
         expire = (
             datetime.now(timezone.utc)
             + expires_delta
         )
-
     else:
-
         expire = (
             datetime.now(timezone.utc)
             + timedelta(
@@ -308,14 +325,12 @@ def create_access_token(
             )
         )
 
-
     to_encode.update({
         "exp": expire
     })
 
-
     return jwt.encode(
         to_encode,
-        get_active_secret_key(db),
+        secret_key,
         algorithm=ALGORITHM
     )

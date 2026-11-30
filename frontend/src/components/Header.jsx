@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../constants/roles";
 import { useUI } from "../context/UIContext";
 import { IconMenu, IconBell, IconSearch } from "./Icons";
 import { NAV_ITEMS } from "../navItems";
@@ -53,6 +54,10 @@ function getPageTitle(pathname) {
 
   if (PAGE_TITLES[pathname]) {
     return PAGE_TITLES[pathname];
+  }
+
+  if (pathname.startsWith("/demo/")) {
+    return "Mode Demo";
   }
 
   // Rute dinamis (ada :attemptId, dst) -- dicek dari awal path-nya.
@@ -167,6 +172,10 @@ function Header() {
   );
 
   async function loadNotifications() {
+    if (user?.role === ROLES.DEMO_VIEWER) {
+      return;
+    }
+
     // Jangan fetch jika tab sedang tidak aktif/tersembunyi
     if (typeof document !== "undefined" && document.visibilityState !== "visible") {
       return;
@@ -181,7 +190,7 @@ function Header() {
   }
 
   useEffect(() => {
-    if (!user) {
+    if (!user || user.role === ROLES.DEMO_VIEWER) {
       return;
     }
 
@@ -353,6 +362,7 @@ function Header() {
 
       <div className="header-right">
 
+        {user?.role !== ROLES.DEMO_VIEWER && (
         <div
           className="header-notif"
           ref={notifBoxRef}
@@ -437,6 +447,7 @@ function Header() {
           )}
 
         </div>
+        )}
 
       </div>
 

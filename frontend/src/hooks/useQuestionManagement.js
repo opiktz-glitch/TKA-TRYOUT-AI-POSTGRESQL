@@ -11,6 +11,7 @@ import {
   previewAIPrompt,
 } from "../services/api";
 import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../constants/roles";
 import toast from "react-hot-toast";
 import useAiStatusGate from "./useAiStatusGate";
 
@@ -35,12 +36,12 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
       return false;
     }
 
-    if (user.role === "ADMIN") {
+    if (user.role === ROLES.ADMIN) {
       return true;
     }
 
     return (
-      user.role === "GURU" && question.created_by != null && question.created_by === user.id
+      user.role === ROLES.GURU && question.created_by != null && question.created_by === user.id
     );
   }
 
@@ -781,8 +782,13 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
             { option_code: "3", option_text: "", is_correct: true },
             { option_code: "4", option_text: "", is_correct: false },
           ];
+        } else if (value === "MULTIPLE_RESPONSE") {
+          newOptions = OPTION_CODES_MCMA.map((code) => ({
+            option_code: code,
+            option_text: "",
+            is_correct: false,
+          }));
         } else {
-          // Both MULTIPLE_CHOICE and MULTIPLE_RESPONSE use A-D options
           newOptions = OPTION_CODES.map((code) => ({
             option_code: code,
             option_text: "",
@@ -803,7 +809,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setForm((prev) => {
       if (prev.options.length >= 5) return prev;
       
-      const isAlphabet = prev.question_type !== "TRUE_FALSE";
+      const isAlphabet = prev.question_type === "MULTIPLE_CHOICE";
       const nextCode = isAlphabet 
         ? String.fromCharCode(65 + prev.options.length) 
         : String(prev.options.length + 1);
@@ -819,7 +825,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setForm((prev) => {
       if (prev.options.length <= 2) return prev;
       
-      const isAlphabet = prev.question_type !== "TRUE_FALSE";
+      const isAlphabet = prev.question_type === "MULTIPLE_CHOICE";
       const newOptions = prev.options.filter((_, i) => i !== index).map((opt, i) => ({
         ...opt,
         option_code: isAlphabet ? String.fromCharCode(65 + i) : String(i + 1),

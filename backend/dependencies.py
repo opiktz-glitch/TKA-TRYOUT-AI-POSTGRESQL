@@ -1,10 +1,12 @@
 import auth
 import jwt
-from config import ALGORITHM
+from config import ALGORITHM, DEMO_SECRET_KEY
 from database import get_db
+from demo_access import demo_safe_user_query, request_has_demo_token
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from models import User
+from roles import Role
 from sqlalchemy.orm import Session
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -27,19 +29,20 @@ def get_current_user(
         }
     )
 
+    is_demo_token = request_has_demo_token(token)
 
     try:
-
         payload = jwt.decode(
             token,
-            auth.get_active_secret_key(db),
+            DEMO_SECRET_KEY if is_demo_token else auth.get_active_secret_key(db),
             algorithms=[ALGORITHM]
         )
 
 
         username = payload.get("sub")
-
         sid = payload.get("sid")
+        demo_token = payload.get("demo") is True
+        token_role = payload.get("role")
 
 
         if username is None:
@@ -62,7 +65,10 @@ def get_current_user(
 
 
     user = (
-        db.query(User)
+        demo_safe_user_query(
+            db,
+            include_session_fields=not is_demo_token,
+        )
         .filter(
             User.username == username
         )
@@ -72,6 +78,9 @@ def get_current_user(
 
     if user is None:
 
+        raise credentials_exception
+
+    if user.role != token_role:
         raise credentials_exception
 
 
@@ -94,7 +103,10 @@ def get_current_user(
     # di-logout secara eksplisit.
     # -----------------------------------------------------
 
-    if sid is None or user.active_session_id != sid:
+    if demo_token:
+        if user.role != Role.DEMO_VIEWER or sid is not None:
+            raise credentials_exception
+    elif sid is None or user.active_session_id != sid:
 
         raise HTTPException(
             status_code=401,

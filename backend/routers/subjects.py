@@ -2,6 +2,7 @@ from database import get_db
 from dependencies import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from models import Question, Subject, Tryout, User
+from roles import Role
 from schemas import SubjectCreate, SubjectResponse, SubjectUpdate
 from sqlalchemy.orm import Session
 
@@ -19,7 +20,7 @@ router = APIRouter(
 def get_subjects(
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU", "SISWA")
+        require_role(Role.ADMIN, Role.GURU, Role.SISWA, Role.DEMO_VIEWER)
     )
 ):
     return (
@@ -38,7 +39,7 @@ def get_subject(
     subject_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)
     )
 ):
     subject = (
@@ -65,7 +66,7 @@ def create_subject(
     subject_data: SubjectCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
     code = subject_data.code.strip().upper()
@@ -122,7 +123,7 @@ def update_subject(
     subject_data: SubjectUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
     subject = (
@@ -187,7 +188,7 @@ def delete_subject(
     subject_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
     subject = (

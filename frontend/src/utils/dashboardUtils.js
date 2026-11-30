@@ -1,4 +1,5 @@
 import { formatDate, parseUtcDate } from "./date";
+import { ROLES } from "../constants/roles";
 
 
 
@@ -201,15 +202,15 @@ export function buildTrendPoints(scores) {
 // =====================================================
 
 export function roleCacheKey(role) {
-  if (role === "ADMIN") {
+  if (role === ROLES.ADMIN) {
     return "admin";
   }
 
-  if (role === "GURU") {
+  if (role === ROLES.GURU) {
     return "teacher";
   }
 
-  if (role === "SISWA") {
+  if (role === ROLES.SISWA) {
     return "student";
   }
 

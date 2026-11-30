@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 from database import get_db, utc_now
 from dependencies import require_role
+from demo_access import demo_safe_user_query
 from fastapi import APIRouter, Depends
 from models import (
     Answer,
@@ -16,6 +17,7 @@ from models import (
     TryoutQuestion,
     User,
 )
+from roles import Role
 from sqlalchemy import func, or_, text, case
 from sqlalchemy.orm import Session
 
@@ -28,7 +30,7 @@ router = APIRouter(
 @router.get("/dashboard")
 def admin_dashboard(
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN, Role.DEMO_VIEWER)
     ),
     db: Session = Depends(get_db),
 ):
@@ -43,7 +45,7 @@ def admin_dashboard(
     )
     tryout_map = {t.id: t for t in db.query(Tryout).all()}
     results_by_attempt = {r.attempt_id: r for r in db.query(Result).all()}
-    users_by_id = {u.id: u for u in db.query(User).all()}
+    users_by_id = {u.id: u for u in demo_safe_user_query(db).all()}
 
     popular_tryouts = []
     tryout_attempt_counts = defaultdict(int)
@@ -257,7 +259,7 @@ def _get_top_students_and_popular_tryouts(db: Session, completed_attempts=None, 
             results = db.query(Result).filter(Result.attempt_id.in_(attempt_ids)).all()
             results_by_attempt = {r.attempt_id: r for r in results}
     if users_by_id is None:
-        users_by_id = {u.id: u for u in db.query(User).all()}
+        users_by_id = {u.id: u for u in demo_safe_user_query(db).all()}
 
     popular_tryouts = []
     tryout_attempt_counts = defaultdict(int)
@@ -313,7 +315,7 @@ def _get_top_students_and_popular_tryouts(db: Session, completed_attempts=None, 
 @router.get("/dashboard-summary")
 def get_admin_dashboard_summary(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.DEMO_VIEWER)),
 ):
 
     total_students = db.query(Student).count()
@@ -460,7 +462,7 @@ def get_admin_dashboard_summary(
     if attempt_ids:
         results = db.query(Result).filter(Result.attempt_id.in_(attempt_ids)).all()
         results_by_attempt = {r.attempt_id: r for r in results}
-    users_by_id = {u.id: u for u in db.query(User).all()}
+    users_by_id = {u.id: u for u in demo_safe_user_query(db).all()}
 
 
     # --------------------------------------------------------
@@ -564,7 +566,7 @@ def _count_active_students(rows, now_utc):
 @router.get("/live-summary")
 def get_admin_live_summary(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.DEMO_VIEWER)),
 ):
 
     now_utc = utc_now()
@@ -596,7 +598,7 @@ def get_admin_live_summary(
     if attempt_ids:
         results = db.query(Result).filter(Result.attempt_id.in_(attempt_ids)).all()
         results_by_attempt = {r.attempt_id: r for r in results}
-    users_by_id = {u.id: u for u in db.query(User).all()}
+    users_by_id = {u.id: u for u in demo_safe_user_query(db).all()}
 
 
     # --------------------------------------------------------
@@ -632,7 +634,7 @@ HARDEST_QUESTIONS_LIMIT = 10
 @router.get("/reports/overview")
 def get_admin_report_overview(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.DEMO_VIEWER)),
 ):
 
     # --------------------------------------------------------
@@ -676,7 +678,7 @@ def get_admin_report_overview(
     }
 
     users_by_id = {
-        u.id: u for u in db.query(User).all()
+        u.id: u for u in demo_safe_user_query(db).all()
     }
 
     # --------------------------------------------------------

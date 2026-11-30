@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../constants/roles";
 import { useUI } from "../context/UIContext";
 import { NavLink } from "react-router-dom";
 
@@ -204,7 +205,7 @@ function Sidebar() {
 
         <NavLink
           id="sidebar-dashboard-link"
-          to="/dashboard"
+          to={role === ROLES.DEMO_VIEWER ? "/demo/dashboard" : "/dashboard"}
           onClick={closeMobileMenu}
           className={menuClass}
           data-tooltip="Dashboard"
@@ -227,7 +228,7 @@ function Sidebar() {
             ADMIN
             ================================================= */}
 
-        {role === "ADMIN" && (
+        {role === ROLES.ADMIN && (
 
           <>
 
@@ -462,12 +463,41 @@ function Sidebar() {
 
         )}
 
+        {role === ROLES.DEMO_VIEWER && (
+          <>
+            <div className="menu-section">MODE DEMO</div>
+            {[
+              ["/demo/dashboard", "Dashboard", IconHome],
+              ["/demo/questions", "Bank Soal", IconNotebook],
+              ["/demo/tryouts", "Paket Tryout", IconClipboard],
+              ["/demo/students", "Data Siswa", IconGraduationCap],
+              ["/demo/teachers", "Data Guru", IconUser],
+              ["/demo/scores", "Nilai", IconBarChart],
+              ["/demo/reports", "Laporan", IconTrendingUp],
+              ["/demo/practices", "Latihan Siswa", IconTarget],
+            ].map(([path, label, Icon]) => (
+              <NavLink
+                key={path}
+                to={path}
+                onClick={closeMobileMenu}
+                className={menuClass}
+                data-tooltip={label}
+                onMouseEnter={handleTooltipEnter}
+                onMouseLeave={handleTooltipLeave}
+              >
+                <span className="menu-icon"><Icon /></span>
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </>
+        )}
+
 
         {/* =================================================
             GURU
             ================================================= */}
 
-        {role === "GURU" && (
+        {role === ROLES.GURU && (
 
           <>
 
@@ -663,7 +693,7 @@ function Sidebar() {
             SISWA
             ================================================= */}
 
-        {role === "SISWA" && (
+        {role === ROLES.SISWA && (
 
           <>
 
@@ -796,7 +826,7 @@ function Sidebar() {
 
             <div className="sidebar-user-role">
 
-              {user?.role}
+                {user?.role === ROLES.DEMO_VIEWER ? "Demo — hanya melihat" : user?.role}
 
             </div>
 

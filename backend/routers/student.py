@@ -17,6 +17,7 @@ from models import (
     TryoutQuestion,
     User,
 )
+from roles import Role
 from pydantic import BaseModel
 from schemas import StudentProfileUpdate, SubjectWeaknessAnalysis
 from sqlalchemy import func
@@ -53,7 +54,7 @@ def get_student(
     mengembalikan 404 "Data siswa belum ditemukan".
     """
 
-    if current_user.role != "SISWA":
+    if current_user.role != Role.SISWA:
         raise HTTPException(
             status_code=403,
             detail="Endpoint ini hanya untuk siswa",
@@ -514,7 +515,7 @@ def finalize_attempt(
 
                     creator_link = (
                         "/admin/scores"
-                        if creator.role == "ADMIN"
+                        if creator.role == Role.ADMIN
                         else "/teacher/scores"
                     )
 

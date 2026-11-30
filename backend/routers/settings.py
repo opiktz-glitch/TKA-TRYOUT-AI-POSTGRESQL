@@ -14,6 +14,7 @@ from dependencies import require_role
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from models import AppSetting, User
+from roles import Role
 from schemas import (
     AIProvidersResponse,
     AIProviderUpdate,
@@ -121,7 +122,7 @@ def _release_backup_operation_lock() -> None:
     response_model=PostgresBackupAvailabilityResponse,
 )
 def get_postgres_backup_status(
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     if not POSTGRES_BACKUP_ENABLED:
         return PostgresBackupAvailabilityResponse(enabled=False)
@@ -150,7 +151,7 @@ def get_postgres_backup_status(
 )
 def get_postgres_backup_settings(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     _require_postgres_backup()
     backup_directory = _backup_directory(db)
@@ -170,7 +171,7 @@ def get_postgres_backup_settings(
 def update_postgres_backup_settings(
     data: PostgresBackupSettingsRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     _require_postgres_backup()
     subdirectory = data.subdirectory.strip().replace("\\", "/")
@@ -213,7 +214,7 @@ def update_postgres_backup_settings(
 )
 def list_postgres_backups(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     _require_postgres_backup()
     backup_dir = _backup_directory(db)
@@ -243,7 +244,7 @@ def list_postgres_backups(
 )
 async def create_postgres_backup(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     _require_postgres_backup()
     if BACKUP_OPERATION_LOCK.locked():
@@ -281,7 +282,7 @@ async def create_postgres_backup(
 def download_postgres_backup(
     filename: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     _require_postgres_backup()
     if not BACKUP_FILENAME_PATTERN.fullmatch(filename):
@@ -304,7 +305,7 @@ def download_postgres_backup(
 async def delete_postgres_backup(
     filename: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     _require_postgres_backup()
     if not BACKUP_FILENAME_PATTERN.fullmatch(filename):
@@ -351,7 +352,7 @@ async def restore_postgres_backup(
     file: UploadFile = File(...),
     confirm: bool = Form(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     _require_postgres_backup()
     if not confirm:
@@ -463,7 +464,7 @@ async def _providers_response(db: Session) -> AIProvidersResponse:
 async def get_ai_providers(
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
     """
@@ -485,7 +486,7 @@ async def update_active_provider(
     setting_data: AIProviderUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
     """
@@ -524,7 +525,7 @@ async def update_provider_config(
     setting_data: ProviderConfigUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
     """
@@ -670,7 +671,7 @@ async def clear_provider_config(
     provider_key: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN")
+        require_role(Role.ADMIN)
     )
 ):
     """
@@ -718,7 +719,7 @@ async def clear_provider_config(
 async def get_ai_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role("ADMIN", "GURU")
+        require_role(Role.ADMIN, Role.GURU)
     )
 ):
     """
@@ -769,7 +770,7 @@ async def get_ai_status(
 )
 def get_secret_key_status(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     """
     Status SECRET_KEY untuk kartu "Keamanan" di halaman Pengaturan.
@@ -813,7 +814,7 @@ def get_secret_key_status(
 def update_secret_key(
     data: SecretKeyUpdateRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     """
     Admin menempelkan SECRET_KEY sendiri (mis. hasil generate manual,
@@ -858,7 +859,7 @@ def update_secret_key(
 )
 def rotate_secret_key(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("ADMIN")),
+    current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     """
     Generate SECRET_KEY acak baru secara otomatis (tanpa admin perlu

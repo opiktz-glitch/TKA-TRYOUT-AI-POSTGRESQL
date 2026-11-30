@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from auth import (
     create_access_token,
+    create_demo_access_token,
     end_session,
     hash_password,
     is_session_active,
@@ -9,10 +10,12 @@ from auth import (
     verify_password,
 )
 from config import ACCESS_TOKEN_EXPIRE_MINUTES
-from database import get_db, utc_now
+from database import get_db, get_primary_db, utc_now
+from config import DEMO_DATABASE_URL, DEMO_SECRET_KEY
 from dependencies import get_current_user
 from fastapi import APIRouter, Depends, HTTPException
 from models import User
+from roles import Role
 from schemas import (
     ChangePassword,
     LoginRequest,
@@ -85,7 +88,7 @@ def _reset_failures(key: str):
 )
 def login(
     login_data: LoginRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_primary_db)
 ):
 
     limiter_key = login_data.username.lower()
@@ -141,6 +144,13 @@ def login(
             message="salah"
         )
 
+    if user.role == Role.DEMO_VIEWER and (
+        not DEMO_DATABASE_URL or not DEMO_SECRET_KEY
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail="Akses demo belum dikonfigurasi sepenuhnya.",
+        )
 
     # -----------------------------------------------------
     # SINGLE-SESSION ENFORCEMENT
@@ -164,7 +174,7 @@ def login(
     # karena kebijakan sesi.
     # -----------------------------------------------------
 
-    if user.role == "SISWA" and is_session_active(user):
+    if user.role == Role.SISWA and is_session_active(user):
         return LoginResponse(
             success=False,
             message=(
@@ -181,20 +191,30 @@ def login(
         minutes=ACCESS_TOKEN_EXPIRE_MINUTES
     )
 
-    session_id = start_session(user, expires)
+    if user.role == Role.DEMO_VIEWER:
+        session_id = None
+    else:
+        session_id = start_session(user, expires)
+        db.commit()
 
-    db.commit()
 
+    token_data = {
+        "sub": user.username,
+        "role": user.role,
+    }
+    if session_id:
+        token_data["sid"] = session_id
+    else:
+        token_data["demo"] = True
 
-    token = create_access_token(
-        data={
-            "sub": user.username,
-            "role": user.role,
-            "sid": session_id
-        },
-        db=db,
-        expires_delta=expires
-    )
+    if user.role == Role.DEMO_VIEWER:
+        token = create_demo_access_token(token_data, expires)
+    else:
+        token = create_access_token(
+            data=token_data,
+            db=db,
+            expires_delta=expires
+        )
 
 
     return LoginResponse(
@@ -218,9 +238,9 @@ def logout(
     bisa langsung login lagi di tempat lain tanpa perlu
     menunggu token-nya kedaluwarsa secara alami."""
 
-    end_session(current_user)
-
-    db.commit()
+    if current_user.role != Role.DEMO_VIEWER:
+        end_session(current_user)
+        db.commit()
 
     return {"message": "Logout berhasil"}
 

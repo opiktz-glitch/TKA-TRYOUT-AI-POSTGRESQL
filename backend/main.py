@@ -8,12 +8,18 @@ import os
 # yang sudah dipakai di seluruh file ini untuk app.include_router().
 import auth as core_auth
 import models
+from roles import Role
 from config import ALLOWED_ORIGINS, APP_MODE, CORS_ORIGIN_REGEX
+from demo_access import (
+    demo_route_allowed,
+    redact_demo_json,
+    request_has_demo_token,
+)
 from database import Base, SessionLocal, engine
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from routers import (
     admin,
     attempts,
@@ -202,7 +208,7 @@ def _bootstrap_default_admin_on_startup() -> None:
             username=default_username,
             password_hash=core_auth.hash_password(default_password),
             full_name="Administrator",
-            role="ADMIN",
+            role=Role.ADMIN,
             is_active=True,
         )
 
@@ -267,6 +273,48 @@ app = FastAPI(
     redoc_url="/redoc" if _docs_enabled else None,
     openapi_url="/openapi.json" if _docs_enabled else None,
 )
+
+
+@app.middleware("http")
+async def enforce_demo_read_only(request: Request, call_next):
+    authorization = request.headers.get("authorization", "")
+    scheme, _, token = authorization.partition(" ")
+    is_demo = scheme.lower() == "bearer" and request_has_demo_token(token)
+
+    if not is_demo:
+        return await call_next(request)
+
+    if not demo_route_allowed(request.method, request.url.path):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Aksi ini tidak tersedia pada mode demo."},
+        )
+
+    response = await call_next(request)
+    if "application/json" not in response.headers.get("content-type", ""):
+        return response
+
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    if not body:
+        return Response(
+            content=body,
+            status_code=response.status_code,
+            headers=dict(response.headers),
+            media_type=response.media_type,
+        )
+
+    redacted_body = redact_demo_json(body)
+    headers = {
+        key: value
+        for key, value in response.headers.items()
+        if key.lower() not in {"content-length", "content-encoding"}
+    }
+    return Response(
+        content=redacted_body,
+        status_code=response.status_code,
+        headers=headers,
+        media_type="application/json",
+    )
 
 
 # ==========================================

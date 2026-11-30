@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, Field
+from roles import Role
 
 # ==========================================
 # NOTIFICATION
@@ -32,7 +33,7 @@ class UserCreate(BaseModel):
 
     full_name: str | None = None
 
-    role: str = "SISWA"
+    role: str = Role.SISWA
 
     is_active: bool = True
 

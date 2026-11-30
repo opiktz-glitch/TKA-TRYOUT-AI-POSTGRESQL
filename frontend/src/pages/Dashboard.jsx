@@ -1,5 +1,6 @@
 
 import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../constants/roles";
 import { useDashboard } from "../hooks/useDashboard";
 import AdminDashboard from "../components/dashboard/AdminDashboard";
 import TeacherDashboard from "../components/dashboard/TeacherDashboard";
@@ -54,9 +55,9 @@ function Dashboard() {
         </div>
       )}
 
-      {user.role === "ADMIN" && <AdminDashboard data={commonData} />}
-      {user.role === "GURU" && <TeacherDashboard data={commonData} />}
-      {user.role === "SISWA" && <StudentDashboard data={commonData} />}
+      {user.role === ROLES.ADMIN && <AdminDashboard data={commonData} />}
+      {user.role === ROLES.GURU && <TeacherDashboard data={commonData} />}
+      {user.role === ROLES.SISWA && <StudentDashboard data={commonData} />}
     </>
   );
 }

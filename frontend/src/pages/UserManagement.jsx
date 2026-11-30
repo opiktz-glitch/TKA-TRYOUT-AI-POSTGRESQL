@@ -3,6 +3,7 @@ import Pagination from "../components/Pagination";
 import UserFormModal from "../components/UserFormModal";
 import ResetPasswordModal from "../components/ResetPasswordModal";
 import { useUserManagement } from "../hooks/useUserManagement";
+import { USER_ROLES } from "../constants/roles";
 import "../components/ScoreTable.css";
 
 import {
@@ -12,8 +13,6 @@ import {
   IconLogOut,
   IconSearch,
 } from "../components/Icons";
-
-const ROLES = ["ADMIN", "GURU", "SISWA"];
 
 function UserManagement() {
   const {
@@ -92,7 +91,7 @@ function UserManagement() {
             onChange={(e) => setRoleFilter(e.target.value)}
           >
             <option value="">Semua Role</option>
-            {ROLES.map((role) => (
+            {USER_ROLES.map((role) => (
               <option key={role} value={role}>
                 {role}
               </option>
