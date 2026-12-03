@@ -63,16 +63,7 @@ router = APIRouter(
 logger = logging.getLogger(__name__)
 
 
-def _ensure_question_not_locked_by_practice(db: Session, question_id: int) -> None:
-    has_published_practice = (
-        db.query(PracticeQuestion.id)
-        .join(Practice, Practice.id == PracticeQuestion.practice_id)
-        .filter(
-            PracticeQuestion.question_id == question_id,
-            Practice.status == "PUBLISHED",
-        )
-        .first()
-    )
+def _has_student_attempts_for_question(db: Session, question_id: int) -> bool:
     has_practice_attempt = (
         db.query(PracticeAttempt.id)
         .join(
@@ -82,13 +73,54 @@ def _ensure_question_not_locked_by_practice(db: Session, question_id: int) -> No
         .filter(PracticeQuestion.question_id == question_id)
         .first()
     )
-    if has_published_practice or has_practice_attempt:
+    if has_practice_attempt:
+        return True
+
+    has_tryout_answer = (
+        db.query(Answer.id)
+        .filter(Answer.question_id == question_id)
+        .first()
+    )
+    return bool(has_tryout_answer)
+
+
+def _ensure_safe_question_edit(
+    db: Session,
+    question: Question,
+    question_data: QuestionUpdate,
+) -> None:
+    if not _has_student_attempts_for_question(db, question.id):
+        return
+
+    if question.question_type != question_data.question_type:
         raise HTTPException(
             status_code=409,
             detail=(
-                "Soal ini sedang digunakan atau memiliki riwayat latihan. "
-                "Arsipkan latihan terlebih dahulu; soal dengan riwayat latihan "
-                "tidak dapat diubah agar pembahasan siswa tetap konsisten."
+                "Tipe soal tidak dapat diubah karena soal ini sudah pernah dikerjakan siswa. "
+                "Anda tetap dapat mengedit teks soal, pengantar, gambar, pembahasan, dan metadata."
+            ),
+        )
+
+    existing_options = (
+        db.query(QuestionOption)
+        .filter(QuestionOption.question_id == question.id)
+        .all()
+    )
+    existing_map = {
+        opt.option_code.strip().upper(): bool(opt.is_correct)
+        for opt in existing_options
+    }
+    incoming_map = {
+        opt.option_code.strip().upper(): bool(opt.is_correct)
+        for opt in question_data.options
+    }
+
+    if set(existing_map.keys()) != set(incoming_map.keys()) or existing_map != incoming_map:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Kunci jawaban dan jumlah/kode opsi tidak dapat diubah karena soal ini sudah pernah "
+                "dikerjakan siswa. Anda tetap dapat mengedit teks soal, pengantar, gambar, pembahasan, dan metadata."
             ),
         )
 
@@ -3164,7 +3196,7 @@ def update_question(
             detail="Soal tidak ditemukan"
         )
 
-    _ensure_question_not_locked_by_practice(db, question.id)
+    _ensure_safe_question_edit(db, question, question_data)
 
     subject = (
         db.query(Subject)
@@ -3488,8 +3520,6 @@ async def upload_question_image(
             detail="Soal tidak ditemukan"
         )
 
-    _ensure_question_not_locked_by_practice(db, question.id)
-
     raw_bytes = await file.read()
 
     # process_question_image() sendiri yang validasi ukuran & format,
@@ -3575,8 +3605,6 @@ def delete_question_image(
             status_code=404,
             detail="Soal tidak ditemukan"
         )
-
-    _ensure_question_not_locked_by_practice(db, question.id)
 
     question.image_data = None
     question.image_mime_type = None
