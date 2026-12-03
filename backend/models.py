@@ -304,6 +304,13 @@ class Question(Base):
         index=True
     )
 
+    source = Column(
+        String(30),
+        nullable=False,
+        default="MANUAL",
+        index=True
+    )
+
     created_by = Column(
         Integer,
         ForeignKey("t_user.id"),

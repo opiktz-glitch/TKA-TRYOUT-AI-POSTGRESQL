@@ -1,5 +1,6 @@
 import React from "react";
 import { IconEye, IconEdit, IconTrash } from "./Icons";
+import { getSourceLabel } from "../data/questionConstants";
 
 export default function QuestionTable({
   paginatedQuestions,
@@ -69,6 +70,29 @@ export default function QuestionTable({
                                     Bergambar
                                   </span>
                                 )}
+                                <span
+                                  className="score-badge"
+                                  style={{
+                                    background:
+                                      question.source === "AI_GENERATED"
+                                        ? "#eef2ff"
+                                        : question.source === "IMPORT_DOCUMENT"
+                                          ? "#fef3c7"
+                                          : question.source === "IMPORT_IMAGE"
+                                            ? "#ecfeff"
+                                            : "#f3f4f6",
+                                    color:
+                                      question.source === "AI_GENERATED"
+                                        ? "#4338ca"
+                                        : question.source === "IMPORT_DOCUMENT"
+                                          ? "#b45309"
+                                          : question.source === "IMPORT_IMAGE"
+                                            ? "#0e7490"
+                                            : "#4b5563",
+                                  }}
+                                >
+                                  {getSourceLabel(question.source)}
+                                </span>
                               </div>
                             </td>
 

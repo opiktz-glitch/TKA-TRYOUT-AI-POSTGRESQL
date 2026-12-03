@@ -235,14 +235,12 @@
 }
 
 .question-stimulus-box {
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  border-left: 3px solid var(--accent, #0f766e);
-  background: var(--bg-soft, #f8fafc);
-  border-radius: 0 8px 8px 0;
-  font-size: 14.5px;
+  margin-bottom: 12px;
+  padding: 0;
+  text-align: left;
+  font-size: inherit;
   line-height: 1.65;
-  color: #1f2937;
+  color: inherit;
   white-space: pre-wrap;
 }
 

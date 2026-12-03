@@ -668,6 +668,8 @@ export async function getQuestions(params = {}) {
 
   if (params.hasImageFilter) query.append("has_image", params.hasImageFilter === "WITH_IMAGE");
 
+  if (params.sourceFilter) query.append("source", params.sourceFilter);
+
   if (params.onlyMine) query.append("only_mine", "true");
 
 

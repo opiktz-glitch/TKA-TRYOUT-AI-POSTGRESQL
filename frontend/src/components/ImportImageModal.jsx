@@ -811,6 +811,7 @@ function ImportImageModal({ subjects, onClose, onImported }) {
           kelas: item.kelas || null,
           points: item.points,
           is_active: true,
+          source: "IMPORT_IMAGE",
           options: item.options,
         });
 

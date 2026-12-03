@@ -499,6 +499,7 @@ function ImportDocumentModal({ subjects, onClose, onImported }) {
           kelas: item.kelas || null,
           points: item.points,
           is_active: true,
+          source: "IMPORT_DOCUMENT",
           options: item.options,
         });
 

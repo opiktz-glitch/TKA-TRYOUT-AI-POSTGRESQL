@@ -137,6 +137,13 @@ ALLOWED_DIFFICULTIES = [
     "HARD"
 ]
 
+ALLOWED_SOURCES = [
+    "MANUAL",
+    "AI_GENERATED",
+    "IMPORT_DOCUMENT",
+    "IMPORT_IMAGE",
+]
+
 ALLOWED_OPTIONS = [
     "A",
     "B",
@@ -528,6 +535,7 @@ def get_questions(
     is_active: bool | None = None,
     explanation_status: str | None = None,
     has_image: bool | None = None,
+    source: str | None = None,
     only_mine: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(
@@ -578,6 +586,9 @@ def get_questions(
         query = query.filter(Question.image_data.is_not(None))
     elif has_image is False:
         query = query.filter(Question.image_data.is_(None))
+
+    if source and source.strip():
+        query = query.filter(Question.source == source.strip().upper())
 
     if only_mine:
         query = query.filter(Question.created_by == current_user.id)
@@ -3099,6 +3110,10 @@ def create_question(
         question_data.kelas,
     )
 
+    source_val = (getattr(question_data, "source", None) or "MANUAL").strip().upper()
+    if source_val not in ALLOWED_SOURCES:
+        source_val = "MANUAL"
+
     question = Question(
         subject_id=question_data.subject_id,
         stimulus_text=(
@@ -3123,6 +3138,7 @@ def create_question(
         true_label=getattr(question_data, "true_label", None),
         false_label=getattr(question_data, "false_label", None),
         is_active=question_data.is_active,
+        source=source_val,
         created_by=current_user.id
     )
 

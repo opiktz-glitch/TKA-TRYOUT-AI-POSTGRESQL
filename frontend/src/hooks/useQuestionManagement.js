@@ -214,6 +214,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
   // schemas.py). Berguna buat QA setelah impor dokumen/gambar,
   // mengecek soal mana yang kebawa gambar.
   const [hasImageFilter, setHasImageFilter] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
 
   // Cuma dipakai di mobile (lihat CSS @media max-width:600px) --
   // menyembunyikan baris filter lanjutan (Tingkat/Status/Pembahasan/
@@ -311,6 +312,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     kelas: "",
     points: 1,
     is_active: true,
+    source: "MANUAL",
 
     options: (qType === "MULTIPLE_RESPONSE" ? OPTION_CODES_MCMA : OPTION_CODES).map((code) => ({
       option_code: code,
@@ -355,6 +357,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
         explanationFilter,
         onlyMine,
         hasImageFilter,
+        sourceFilter,
       });
 
       setQuestions(data.data || []);
@@ -376,6 +379,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     explanationFilter,
     onlyMine,
     hasImageFilter,
+    sourceFilter,
   ]);
 
   // ======================================================
@@ -487,6 +491,8 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
       points: question.points ?? 1,
 
       is_active: question.is_active !== false,
+
+      source: question.source || "MANUAL",
 
       options,
     });
@@ -799,6 +805,8 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
         is_active: aiReplaceMode ? prev.is_active : true,
 
+        source: aiReplaceMode ? prev.source || "MANUAL" : "AI_GENERATED",
+
         options: result.options.map((option) => ({
           option_code: option.option_code,
           option_text: option.option_text || "",
@@ -1044,6 +1052,8 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
         points: Number(form.points),
 
         is_active: form.is_active,
+
+        source: form.source || "MANUAL",
         
         true_label: form.question_type === "TRUE_FALSE" ? (form.true_label || "Benar") : undefined,
         
@@ -1220,6 +1230,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     explanationFilter,
     onlyMine,
     hasImageFilter,
+    sourceFilter,
   ].join("|");
 
   const [lastFilterSig, setLastFilterSig] = useState(currentFilterSig);
@@ -1248,7 +1259,8 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
       statusFilter ||
       explanationFilter ||
       onlyMine ||
-      hasImageFilter
+      hasImageFilter ||
+      sourceFilter
   );
 
   const resetQuestionFilters = () => {
@@ -1259,6 +1271,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setQuestionTypeFilter("");
     setStatusFilter("");
     setExplanationFilter("");
+    setHasImageFilter("");
+    setSourceFilter("");
+    setOnlyMine(false);
     setOnlyMine(false);
     setHasImageFilter("");
   };
@@ -1361,6 +1376,8 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     handleSubmit,
     hasActiveQuestionFilter,
     hasImageFilter,
+    sourceFilter,
+    setSourceFilter,
     imagePreviewUrl,
     imageGate,
     importGate,

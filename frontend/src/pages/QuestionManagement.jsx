@@ -69,6 +69,8 @@ function QuestionManagement() {
     handleSubmit,
     hasActiveQuestionFilter,
     hasImageFilter,
+    sourceFilter,
+    setSourceFilter,
     imageGate,
     imagePreviewUrl,
     importGate,
@@ -348,6 +350,8 @@ function QuestionManagement() {
               setExplanationFilter={setExplanationFilter}
               hasImageFilter={hasImageFilter}
               setHasImageFilter={setHasImageFilter}
+              sourceFilter={sourceFilter}
+              setSourceFilter={setSourceFilter}
               DIFFICULTIES={DIFFICULTIES}
             />
 

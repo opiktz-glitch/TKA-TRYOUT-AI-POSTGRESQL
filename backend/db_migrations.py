@@ -129,6 +129,19 @@ def _migrate_v4_question_stimulus_layout(conn, inspector, tables: set[str]) -> N
         )
 
 
+def _migrate_v5_question_source(conn, inspector, tables: set[str]) -> None:
+    if "t_question" not in tables:
+        return
+
+    q_cols = {c["name"] for c in inspector.get_columns("t_question")}
+    if "source" not in q_cols:
+        conn.execute(
+            text("ALTER TABLE t_question ADD COLUMN source VARCHAR(30) DEFAULT 'MANUAL'")
+        )
+
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_source ON t_question (source)"))
+
+
 MIGRATIONS: list[dict[str, object]] = [
     {
         "version": 1,
@@ -149,6 +162,11 @@ MIGRATIONS: list[dict[str, object]] = [
         "version": 4,
         "description": "Kolom stimulus_text dan image_position pada t_question untuk variasi tata letak soal",
         "apply": _migrate_v4_question_stimulus_layout,
+    },
+    {
+        "version": 5,
+        "description": "Kolom source pada t_question untuk membedakan soal Manual, AI, Dokumen, dan Gambar",
+        "apply": _migrate_v5_question_source,
     },
 ]
 

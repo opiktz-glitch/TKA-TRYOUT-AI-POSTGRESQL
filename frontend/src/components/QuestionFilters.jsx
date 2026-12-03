@@ -1,7 +1,8 @@
 import React from 'react';
+import { QUESTION_SOURCES } from '../data/questionConstants';
 
 export default function QuestionFilters({
-  search, setSearch, subjectFilter, setSubjectFilter, subjects, showAdvancedFilter, setShowAdvancedFilter, difficultyFilter, setDifficultyFilter, questionTypeFilter, setQuestionTypeFilter, statusFilter, setStatusFilter, explanationFilter, setExplanationFilter, hasImageFilter, setHasImageFilter, DIFFICULTIES
+  search, setSearch, subjectFilter, setSubjectFilter, subjects, showAdvancedFilter, setShowAdvancedFilter, difficultyFilter, setDifficultyFilter, questionTypeFilter, setQuestionTypeFilter, statusFilter, setStatusFilter, explanationFilter, setExplanationFilter, hasImageFilter, setHasImageFilter, sourceFilter, setSourceFilter, DIFFICULTIES
 }) {
   return (
             <div className="question-filter management-list-filter">
@@ -121,6 +122,22 @@ export default function QuestionFilters({
                     <option value="WITH_IMAGE">Ada Gambar</option>
 
                     <option value="WITHOUT_IMAGE">Tanpa Gambar</option>
+                  </select>
+                </div>
+
+                <div className="filter-group">
+                  <select
+                    value={sourceFilter}
+                    onChange={(e) => setSourceFilter(e.target.value)}
+                    className="search-input"
+                    aria-label="Filter sumber soal"
+                  >
+                    <option value="">Semua Sumber</option>
+                    {QUESTION_SOURCES.map((src) => (
+                      <option key={src.value} value={src.value}>
+                        {src.filterLabel}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

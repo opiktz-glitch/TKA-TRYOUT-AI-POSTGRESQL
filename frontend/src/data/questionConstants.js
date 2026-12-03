@@ -22,3 +22,31 @@ export const DIFFICULTIES = [
     label: "Sulit",
   },
 ];
+
+export const QUESTION_SOURCES = [
+  {
+    value: "MANUAL",
+    label: "Manual",
+    filterLabel: "Manual",
+  },
+  {
+    value: "AI_GENERATED",
+    label: "✨ AI",
+    filterLabel: "Dibuat AI",
+  },
+  {
+    value: "IMPORT_DOCUMENT",
+    label: "📄 Dokumen",
+    filterLabel: "Import Dokumen",
+  },
+  {
+    value: "IMPORT_IMAGE",
+    label: "🎯 Gambar",
+    filterLabel: "Impor Gambar",
+  },
+];
+
+export function getSourceLabel(source) {
+  const found = QUESTION_SOURCES.find((item) => item.value === source);
+  return found ? found.label : "Manual";
+}

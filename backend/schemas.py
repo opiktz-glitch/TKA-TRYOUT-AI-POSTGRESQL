@@ -163,6 +163,7 @@ class QuestionCreate(BaseModel):
     kelas: str | None = None
     points: float = 1
     is_active: bool = True
+    source: str = "MANUAL"
     options: list[QuestionOptionCreate]
 
 
@@ -182,6 +183,7 @@ class QuestionUpdate(BaseModel):
     kelas: str | None = None
     points: float = 1
     is_active: bool = True
+    source: str = "MANUAL"
     options: list[QuestionOptionCreate]
 
 
@@ -717,6 +719,7 @@ class QuestionResponse(BaseModel):
     kelas: str | None = None
     points: float
     is_active: bool
+    source: str = "MANUAL"
     created_by: int | None = None
     has_image: bool = False
     options: list[QuestionOptionResponse] = Field(
