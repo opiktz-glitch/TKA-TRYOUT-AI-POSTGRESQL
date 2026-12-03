@@ -1,0 +1,27 @@
+# Git
+.git
+.gitignore
+
+# Dependensi
+node_modules
+__pycache__
+.venv
+venv
+env
+
+# Cache & Temporary
+.cache
+tmp
+temp
+*.log
+
+# Environment lokal
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode
+.idea
+.DS_Store
+Thumbs.db

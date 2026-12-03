@@ -1464,8 +1464,6 @@ async def preview_ai_prompt(
             detail="Materi / lingkup soal wajib diisi"
         )
 
-    _ensure_question_not_locked_by_practice(db, question.id)
-
     subject = (
         db.query(Subject)
         .filter(

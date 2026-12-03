@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tka_kantor_backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      - PORT=8000
+      - APP_MODE=production
+    expose:
+      - "8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.kantor
+      args:
+        VITE_API_URL: /
+    container_name: tka_kantor_frontend
+    restart: unless-stopped
+    ports:
+      # Port 8089 dipilih agar tidak bentrok dengan container lain di server kantor
+      # (port 8000 dipakai portainer, 8088 dipakai kontrakan-web-1).
+      - "8089:80"
+    depends_on:
+      - backend
