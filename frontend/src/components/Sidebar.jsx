@@ -238,13 +238,13 @@ function Sidebar() {
             </div>
 
 
-            {/* Kelola User */}
+            {/* Data Master */}
 
             <NavLink
-              to="/users"
+              to="/master"
               onClick={closeMobileMenu}
               className={menuClass}
-              data-tooltip="Kelola User"
+              data-tooltip="Data Master"
               onMouseEnter={handleTooltipEnter}
               onMouseLeave={handleTooltipLeave}
             >
@@ -254,29 +254,7 @@ function Sidebar() {
               </span>
 
               <span>
-                Kelola User
-              </span>
-
-            </NavLink>
-
-
-            {/* Mata Pelajaran */}
-
-            <NavLink
-              to="/subjects"
-              onClick={closeMobileMenu}
-              className={menuClass}
-              data-tooltip="Mata Pelajaran"
-              onMouseEnter={handleTooltipEnter}
-              onMouseLeave={handleTooltipLeave}
-            >
-
-              <span className="menu-icon">
-                <IconBook />
-              </span>
-
-              <span>
-                Mata Pelajaran
+                Data Master
               </span>
 
             </NavLink>
@@ -337,50 +315,6 @@ function Sidebar() {
                 <IconTarget />
               </span>
               <span>Latihan Siswa</span>
-            </NavLink>
-
-
-            {/* Data Siswa */}
-
-            <NavLink
-              to="/students"
-              onClick={closeMobileMenu}
-              className={menuClass}
-              data-tooltip="Data Siswa"
-              onMouseEnter={handleTooltipEnter}
-              onMouseLeave={handleTooltipLeave}
-            >
-
-              <span className="menu-icon">
-                <IconGraduationCap />
-              </span>
-
-              <span>
-                Data Siswa
-              </span>
-
-            </NavLink>
-
-
-            {/* Data Guru */}
-
-            <NavLink
-              to="/teachers"
-              onClick={closeMobileMenu}
-              className={menuClass}
-              data-tooltip="Data Guru"
-              onMouseEnter={handleTooltipEnter}
-              onMouseLeave={handleTooltipLeave}
-            >
-
-              <span className="menu-icon">
-                <IconUser />
-              </span>
-
-              <span>
-                Data Guru
-              </span>
-
             </NavLink>
 
 

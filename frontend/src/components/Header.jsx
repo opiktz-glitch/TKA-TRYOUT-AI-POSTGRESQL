@@ -30,6 +30,7 @@ const PAGE_TITLES = {
   "/dashboard": "Dashboard",
   "/change-password": "Ubah Password",
 
+  "/master": "Data Master",
   "/users": "Kelola User",
   "/students": "Data Siswa",
   "/teachers": "Data Guru",

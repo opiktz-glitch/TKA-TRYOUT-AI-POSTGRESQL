@@ -15,12 +15,12 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 
 // Code Splitting via React.lazy untuk optimasi load time halaman sekunder
-const UserManagement = lazy(() => import("./pages/UserManagement"));
+const MasterData = lazy(() => import("./pages/MasterData"));
 const AdminScores = lazy(() => import("./pages/AdminScores"));
 const AdminReport = lazy(() => import("./pages/AdminReport"));
 const AdminSettings = lazy(() => import("./pages/AdminSettings"));
-const StudentManagement = lazy(() => import("./pages/StudentManagement"));
-const TeacherManagement = lazy(() => import("./pages/TeacherManagement"));
+
+
 const ChangePassword = lazy(() => import("./pages/ChangePassword"));
 const SubjectManagement = lazy(() => import("./pages/SubjectManagement"));
 const QuestionManagement = lazy(() => import("./pages/QuestionManagement"));
@@ -341,12 +341,18 @@ function AppRoutes() {
             <ProtectedRoute
               allowedRoles={[ROLES.ADMIN, ROLES.GURU]}
             >
-              <SubjectManagement />
+
+              {user?.role === ROLES.ADMIN ? <Navigate to="/master?tab=subjects" replace /> : <SubjectManagement />}
             </ProtectedRoute>
           }
         />
 
         {/* =================================================
+            DATA MASTER (User, Mapel, Siswa, Guru) — hanya ADMIN
+            ================================================= */}
+        <Route path="/master" element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]}><MasterData /></ProtectedRoute>} />
+
+        {/* =================================================
             PENGATURAN (profil akun admin)
             Hanya ADMIN
             ================================================= */}
@@ -367,7 +373,7 @@ function AppRoutes() {
           path="/users"
           element={
             <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-              <UserManagement />
+              <Navigate to="/master?tab=users" replace />
             </ProtectedRoute>
           }
         />
@@ -393,7 +399,7 @@ function AppRoutes() {
           path="/students"
           element={
             <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-              <StudentManagement />
+              <Navigate to="/master?tab=students" replace />
             </ProtectedRoute>
           }
         />
@@ -406,7 +412,7 @@ function AppRoutes() {
           path="/teachers"
           element={
             <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-              <TeacherManagement />
+              <Navigate to="/master?tab=teachers" replace />
             </ProtectedRoute>
           }
         />
