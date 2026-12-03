@@ -249,6 +249,9 @@ def get_tryout(
                 Question.id,
                 Question.question_text,
                 Question.difficulty,
+                Question.materi,
+                Question.sub_materi,
+                Question.kelas,
                 Question.is_active,
                 Question.image_data.is_not(None).label("has_image"),
             )
@@ -275,6 +278,9 @@ def get_tryout(
                 if info else None
             ),
             "difficulty": info.difficulty if info else None,
+            "materi": info.materi if info else None,
+            "sub_materi": info.sub_materi if info else None,
+            "kelas": info.kelas if info else None,
             "is_active": bool(info.is_active) if info else False,
             "has_image": bool(info.has_image) if info else False,
         })

@@ -59,12 +59,14 @@ Sebagai Guru, Anda memiliki akses penuh (melalui sidebar spesifik guru) untuk me
 
 ### A. Manajemen Bank Soal
 1. Masuk ke menu **Bank Soal** pada *sidebar* sebelah kiri.
-2. Tabel akan menampilkan daftar soal yang telah Anda buat beserta filter mata pelajarannya.
+2. Tabel menampilkan daftar soal dengan paginasi server-side dan kotak pencarian teks (mencari teks soal, mata pelajaran, materi, maupun kelas).
 3. Untuk membuat soal manual:
    - Klik tombol **"+ Tambah Soal"** di sudut kanan atas.
-   - Pilih jenis soal (Pilihan Ganda, Benar-Salah, dll).
+   - Pilih jenis soal (Pilihan Ganda, PGK-MCMA, Benar-Salah).
    - Ketik pertanyaan di kolom Editor. Anda juga bisa mengunggah file gambar ke dalam soal dengan menekan tombol **Upload Gambar**.
    - Isi pilihan/pernyataan dan tandai jawaban yang benar. Tipe PG memakai satu jawaban benar; PGK-MCMA dapat memiliki beberapa jawaban benar.
+   - Metadata kurikulum (`Kelas`, `Materi`, `Sub Materi`) akan diisi otomatis oleh AI di belakang layar setelah soal disimpan (atau dapat dikoreksi secara opsional di bagian *Metadata Kurikulum* saat mengedit soal).
+4. Untuk melengkapi metadata soal lama sekaligus, klik tombol **✨ Klasifikasi Otomatis (AI)** pada toolbar Bank Soal.
 
 ### B. Menggunakan Fitur "Import Soal dari Gambar" (AI Vision)
 Fitur revolusioner ini sangat menghemat waktu Anda jika Anda memiliki soal dari buku cetak atau PDF ujian tahun lalu.
@@ -98,11 +100,11 @@ Alih-alih mengetik pembahasan yang rumit satu per satu, manfaatkan tombol Ajaib 
 
 Panel Admin memegang kendali atas infrastruktur sekolah, hak akses (*roles*), dan pengaturan kapabilitas AI yang mendasari semua fitur *smart* di aplikasi ini.
 
-### A. Manajemen User (Pengguna)
-1. Buka menu **Manajemen Pengguna**.
-2. Anda akan melihat sub-menu untuk Siswa dan Guru.
-3. Klik **Tambah User** untuk mendaftarkan akun baru.
-4. Di panel ini juga, Admin memiliki otoritas tertinggi untuk mereset kata sandi atau memblokir akun pengguna yang bermasalah.
+### A. Data Master (User, Mata Pelajaran, Siswa, dan Guru)
+1. Buka menu **Data Master** di sidebar Admin.
+2. Gunakan tab di bagian atas untuk berpindah antara **Kelola User**, **Mata Pelajaran**, **Data Siswa**, dan **Data Guru**.
+3. Klik **Tambah User** untuk mendaftarkan akun baru (`ADMIN`, `GURU`, `SISWA`, atau `DEMO_VIEWER` jika mode demo diaktifkan).
+4. Di tab **Kelola User**, Admin juga dapat mereset kata sandi, memaksa logout, atau menonaktifkan akun pengguna.
 
 ### B. Konfigurasi Mesin Kecerdasan Buatan (AI)
 Sistem ini mendukung transisi mulus antara AI berbasis Cloud dan Offline.
@@ -117,7 +119,8 @@ Sistem ini mendukung transisi mulus antara AI berbasis Cloud dan Offline.
 2. Jika Anda menjadikan Laptop/PC Anda sebagai *Server Ujian* (dengan menjalankan skrip `run_server.py`), panel ini akan otomatis melacak IP Lokal Anda (contoh: `http://192.168.1.15:5173`).
 3. Berikan alamat frontend tersebut kepada pengguna. Perangkat harus terhubung ke jaringan yang sama dan dapat menjangkau server; akses tetap memerlukan koneksi jaringan lokal.
 
-### D. Backup Database
-Backup dan pemulihan database dilakukan melalui layanan PostgreSQL/provider atau prosedur PostgreSQL yang dikelola operator. Aplikasi tidak menyediakan fitur backup/restore bawaan. Pastikan jadwal backup aktif dan uji pemulihan pada lingkungan terpisah secara berkala.
+### D. Pembaruan Skema & Backup Database
+1. Jika aplikasi menampilkan banner peringatan bahwa versi skema database tertinggal, buka **Pengaturan → Pembaruan Database** (atau klik tombol **Perbarui Database** pada banner di Dashboard Admin), lalu konfirmasi pembaruan.
+2. Untuk backup/restore: pada deployment native tzserver tersedia tab **Backup Database**; pada deployment Vercel/Neon, backup dan pemulihan dikelola melalui layanan PostgreSQL/Neon yang digunakan. Pastikan jadwal backup aktif secara berkala.
 
 > **Catatan:** Dokumentasi gambar antarmuka selain halaman login belum tersedia di repository. Nama menu atau susunan tab dapat berubah mengikuti versi UI.

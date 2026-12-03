@@ -64,6 +64,9 @@ function toSelectedItem(question, position) {
     points: 1,
     question_text: question.question_text || "",
     difficulty: question.difficulty || "",
+    materi: question.materi || "",
+    sub_materi: question.sub_materi || "",
+    kelas: question.kelas || "",
     question_type: question.question_type || "MULTIPLE_CHOICE",
     has_image: Boolean(question.has_image),
     is_active: true,
@@ -604,6 +607,24 @@ function TryoutQuestionPicker({
       .length,
   }));
 
+  const materiBreakdown = useMemo(() => {
+    const countsByMateri = new Map();
+    for (const item of selected) {
+      const label = (item.materi || "").trim() || "Belum ditandai";
+      countsByMateri.set(label, (countsByMateri.get(label) || 0) + 1);
+    }
+    return Array.from(countsByMateri.entries()).sort((a, b) => b[1] - a[1]);
+  }, [selected]);
+
+  const kelasBreakdown = useMemo(() => {
+    const countsByKelas = new Map();
+    for (const item of selected) {
+      const label = (item.kelas || "").trim() || "Belum ditandai";
+      countsByKelas.set(label, (countsByKelas.get(label) || 0) + 1);
+    }
+    return Array.from(countsByKelas.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [selected]);
+
   const hasActiveFilter = Boolean(query.search || query.difficulty);
 
   const firstShown = data && data.total > 0
@@ -1079,13 +1100,25 @@ function TryoutQuestionPicker({
           </div>
 
           {selected.length > 0 && (
-            <div className="tqp-breakdown">
-              {selectedBreakdown.map((item) => (
-                <span key={item.value}>
-                  {item.label} {item.count}
+            <>
+              <div className="tqp-breakdown">
+                {selectedBreakdown.map((item) => (
+                  <span key={item.value}>
+                    {item.label} {item.count}
+                  </span>
+                ))}
+              </div>
+              <div className="tqp-breakdown" style={{ borderTop: "1px dashed var(--line)", paddingTop: 6 }}>
+                <span>
+                  <strong>Kelas:</strong>{" "}
+                  {kelasBreakdown.map(([label, count]) => `${label} (${count})`).join(", ")}
                 </span>
-              ))}
-            </div>
+                <span>
+                  <strong>Materi:</strong>{" "}
+                  {materiBreakdown.map(([label, count]) => `${label} (${count})`).join(", ")}
+                </span>
+              </div>
+            </>
           )}
 
           <div className="tqp-list">

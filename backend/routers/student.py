@@ -8,6 +8,8 @@ from models import (
     Answer,
     Attempt,
     Notification,
+    Practice,
+    PracticeQuestion,
     Question,
     QuestionOption,
     Result,
@@ -19,7 +21,12 @@ from models import (
 )
 from roles import Role
 from pydantic import BaseModel
-from schemas import StudentProfileUpdate, SubjectWeaknessAnalysis
+from schemas import (
+    RecommendedPracticeItem,
+    StudentProfileUpdate,
+    SubjectWeaknessAnalysis,
+    TopicWeaknessAnalysis,
+)
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -2277,4 +2284,131 @@ def get_weakness_analysis(
     # Sort by lowest accuracy (weakest first)
     result.sort(key=lambda x: x["accuracy_percentage"])
     
+    return result
+
+
+@router.get("/topic-weakness-analysis", response_model=list[TopicWeaknessAnalysis])
+def get_topic_weakness_analysis(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    student = get_student(current_user, db)
+
+    attempts = db.query(Attempt.id).filter(
+        Attempt.student_id == student.id,
+        Attempt.finished_at != None,
+        Attempt.score != None,
+    ).all()
+
+    if not attempts:
+        return []
+
+    attempt_ids = [a.id for a in attempts]
+    answers = (
+        db.query(
+            Answer.selected_option,
+            Answer.is_correct,
+            Question.subject_id,
+            Question.materi,
+            Question.sub_materi,
+        )
+        .join(Question, Answer.question_id == Question.id)
+        .filter(
+            Answer.attempt_id.in_(attempt_ids),
+            Question.materi != None,
+            Question.materi != "",
+        )
+        .all()
+    )
+
+    if not answers:
+        return []
+
+    topic_stats: dict[tuple[int, str, str | None], dict[str, int]] = {}
+    for selected_option, is_correct, subj_id, materi, sub_materi in answers:
+        key = (subj_id, materi, sub_materi)
+        if key not in topic_stats:
+            topic_stats[key] = {
+                "total_answered": 0,
+                "correct_count": 0,
+                "wrong_count": 0,
+                "blank_count": 0,
+            }
+        topic_stats[key]["total_answered"] += 1
+        if not selected_option:
+            topic_stats[key]["blank_count"] += 1
+        elif is_correct:
+            topic_stats[key]["correct_count"] += 1
+        else:
+            topic_stats[key]["wrong_count"] += 1
+
+    subject_ids = {key[0] for key in topic_stats}
+    materi_values = {key[1] for key in topic_stats}
+    subjects = db.query(Subject).filter(Subject.id.in_(subject_ids)).all()
+    subject_map = {s.id: s.name for s in subjects}
+
+    practice_rows = (
+        db.query(
+            Practice.id,
+            Practice.title,
+            Practice.subject_id,
+            Question.materi,
+            Question.sub_materi,
+        )
+        .join(PracticeQuestion, PracticeQuestion.practice_id == Practice.id)
+        .join(Question, Question.id == PracticeQuestion.question_id)
+        .filter(
+            Practice.status == "PUBLISHED",
+            Practice.subject_id.in_(subject_ids),
+            Question.materi.in_(materi_values),
+        )
+        .distinct()
+        .all()
+    )
+
+    by_subtopic: dict[tuple[int, str, str | None], dict[int, str]] = {}
+    by_topic: dict[tuple[int, str], dict[int, str]] = {}
+    for pid, ptitle, psubj, pmateri, psub in practice_rows:
+        by_subtopic.setdefault((psubj, pmateri, psub), {})[pid] = ptitle
+        by_topic.setdefault((psubj, pmateri), {})[pid] = ptitle
+
+    result: list[TopicWeaknessAnalysis] = []
+    for (subj_id, materi, sub_materi), stats in topic_stats.items():
+        total = stats["total_answered"]
+        acc = round((stats["correct_count"] / total) * 100, 1) if total > 0 else 0.0
+        subj_name = subject_map.get(subj_id, "Tidak Diketahui")
+
+        recommendations: list[RecommendedPracticeItem] = []
+        if acc < 70.0:
+            matched: dict[int, str] = {}
+            for pid, ptitle in by_subtopic.get((subj_id, materi, sub_materi), {}).items():
+                matched[pid] = ptitle
+            for pid, ptitle in by_topic.get((subj_id, materi), {}).items():
+                if pid not in matched:
+                    matched[pid] = ptitle
+            for pid, ptitle in list(matched.items())[:3]:
+                recommendations.append(
+                    RecommendedPracticeItem(
+                        practice_id=pid,
+                        title=ptitle,
+                        subject_name=subj_name,
+                    )
+                )
+
+        result.append(
+            TopicWeaknessAnalysis(
+                subject_id=subj_id,
+                subject_name=subj_name,
+                materi=materi,
+                sub_materi=sub_materi,
+                total_answered=total,
+                correct_count=stats["correct_count"],
+                wrong_count=stats["wrong_count"],
+                blank_count=stats["blank_count"],
+                accuracy_percentage=acc,
+                recommended_practices=recommendations,
+            )
+        )
+
+    result.sort(key=lambda x: (x.accuracy_percentage, -x.total_answered))
     return result

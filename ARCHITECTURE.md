@@ -30,11 +30,11 @@ Dalam mode pengembangan, `run.py` menjalankan backend dan frontend untuk kompute
 
 ## Backend
 
-- `backend/main.py` membentuk aplikasi FastAPI, mengatur CORS dan penanganan validasi, menjalankan pembuatan tabel/bootstrap saat startup, lalu memasang router.
-- Router dipisahkan berdasarkan domain: autentikasi, pengguna, admin, mata pelajaran, soal, tryout, attempt, siswa, guru, pengaturan, notifikasi, sistem, dan impor gambar.
-- `backend/schemas.py` berisi kontrak validasi request/response; `backend/models.py` berisi model SQLAlchemy; `backend/dependencies.py` dan `backend/auth.py` menangani dependensi autentikasi serta otorisasi.
-- Operasi ORM menggunakan `Session` SQLAlchemy sinkron melalui `get_db()` dan sesi ditutup setelah request. Database engine memakai pooling SQLAlchemy; `pool_pre_ping` dinyalakan untuk PostgreSQL. Ini tidak berarti setiap request pasti membuat koneksi fisik baru.
-- Logika provider AI terpusat di `backend/ai_providers.py`, dengan registry provider dan panggilan HTTP asinkron. Pemrosesan gambar dan dokumen dibantu modul `ai_vision.py`, `document_parser.py`, dan layanan impor terkait.
+- `backend/main.py` membentuk aplikasi FastAPI, mengatur CORS, middleware `enforce_demo_read_only` untuk akun demo, dan penanganan validasi, menjalankan pembuatan tabel/bootstrap saat startup, lalu memasang router.
+- Router dipisahkan berdasarkan domain: autentikasi, pengguna, admin, mata pelajaran, soal, tryout, latihan, attempt, siswa, guru, pengaturan, notifikasi, sistem, dan impor gambar.
+- `backend/schemas.py` berisi kontrak validasi request/response; `backend/models.py` berisi model SQLAlchemy; `backend/roles.py`, `backend/dependencies.py`, `backend/auth.py`, dan `backend/demo_access.py` menangani peran, autentikasi, serta kebijakan read-only demo.
+- Operasi ORM menggunakan `Session` SQLAlchemy sinkron melalui `get_db()` (yang memilih `DemoSessionLocal` read-only untuk token `DEMO_VIEWER` dan `SessionLocal` untuk pengguna reguler) dan sesi ditutup setelah request. Database engine memakai pooling SQLAlchemy; `pool_pre_ping` dinyalakan untuk PostgreSQL.
+- Logika provider AI terpusat di `backend/ai_providers.py`, dengan registry provider dan panggilan HTTP asinkron. Pemrosesan gambar, dokumen, dan klasifikasi kurikulum dibantu modul `ai_vision.py`, `document_parser.py`, `curriculum_catalog.py`, dan layanan impor terkait.
 
 ## Domain data
 
@@ -42,26 +42,28 @@ Model utama di `backend/models.py` meliputi:
 
 - Identitas dan peran: `User`, `Student`, `Teacher`.
 - Materi: `Subject`, `Question`, `QuestionOption`.
-- Ujian: `Tryout`, `TryoutQuestion`, `Attempt`, `Answer`, `Result`.
+- Ujian & Latihan: `Tryout`, `TryoutQuestion`, `Attempt`, `Answer`, `Result`, `Practice`, `PracticeQuestion`, `PracticeAttempt`, `PracticeAnswer`.
 - Pendukung aplikasi: `Notification`, `AppSetting`.
 
 Relasi antarentitas dan aturan database menjadi sumber kebenaran untuk integritas data. Daftar kolom dan relasi rinci dapat dilihat di `backend/models.py`, `SCHEMA_DOCS.md`, dan `ERD.mermaid`.
 
 ## Cakupan fitur dan peran
 
-- **Admin** mengelola pengguna dan data master, memantau dashboard, melihat rekap nilai seluruh tryout, serta mengatur layanan AI dan konfigurasi aplikasi.
-- **Guru** mengelola mata pelajaran yang menjadi kewenangannya, bank soal dan paket tryout, peserta, rekap nilai, laporan analitik, serta profil.
-- **Siswa** melihat tryout, mengerjakan ujian dengan timer yang divalidasi backend, dan mengakses riwayat nilai serta pembahasan.
+- **Admin** mengelola pengguna, mata pelajaran, siswa, dan guru melalui menu **Data Master**, mengelola bank soal, paket tryout, dan latihan, memantau dashboard, melihat rekap nilai seluruh tryout, menjalankan pembaruan skema database, serta mengatur layanan AI dan konfigurasi aplikasi.
+- **Guru** mengelola mata pelajaran yang menjadi kewenangannya, bank soal, paket tryout, dan latihan buatannya sendiri, peserta, rekap nilai, laporan analitik, serta profil.
+- **Siswa** melihat tryout dan latihan, mengerjakan ujian dengan timer yang divalidasi backend, mengerjakan latihan berulang, dan mengakses riwayat nilai serta pembahasan.
+- **Demo Viewer (`DEMO_VIEWER`)** mengakses portal demo read-only (`/demo/:module`) melalui koneksi database read-only terpisah dengan penyamaran identitas serta penyembunyian kunci jawaban/pembahasan.
 - Tipe soal yang didukung mencakup pilihan ganda (`MULTIPLE_CHOICE`), pilihan ganda kompleks/MCMA (`MULTIPLE_RESPONSE`), dan kategori Benar/Salah (`TRUE_FALSE`) dengan label yang dapat dikustomisasi.
-- Fitur pendukung mencakup impor soal dari dokumen/gambar, bantuan AI untuk membuat soal dan pembahasan, pemindaian duplikat, notifikasi, ekspor rekap nilai, dan pencatatan perpindahan tab saat ujian.
+- Fitur pendukung mencakup impor soal dari dokumen/gambar, bantuan AI untuk membuat soal, pembahasan, serta auto-tag metadata kurikulum (`materi`, `sub_materi`, `fase`, `kelas`), pemindaian duplikat, notifikasi, ekspor rekap nilai, dan pencatatan perpindahan tab saat ujian.
 
 Rute frontend dibatasi menurut peran, tetapi otorisasi sebenarnya tetap ditegakkan oleh backend:
 
 | Peran | Cakupan utama |
 |---|---|
-| Admin | `/dashboard`, `/users`, `/students`, `/teachers`, `/subjects`, `/questions`, `/tryouts`, `/admin/scores`, `/admin/reports`, `/admin/settings` |
-| Guru | `/dashboard`, `/subjects`, `/questions`, `/tryouts`, `/teacher/students`, `/teacher/scores`, `/teacher/reports`, `/teacher/profile` |
-| Siswa | `/dashboard`, `/student/tryouts`, `/student/attempt/:id`, `/student/history`, `/student/profile` |
+| Admin | `/dashboard`, `/master`, `/questions`, `/tryouts`, `/practices`, `/admin/scores`, `/admin/reports`, `/admin/settings` |
+| Guru | `/dashboard`, `/subjects`, `/questions`, `/tryouts`, `/practices`, `/teacher/students`, `/teacher/scores`, `/teacher/reports`, `/teacher/profile` |
+| Siswa | `/dashboard`, `/student/tryouts`, `/student/attempt/:id`, `/student/practices`, `/student/practice-attempts/:id`, `/student/history`, `/student/profile` |
+| Demo Viewer | `/demo/:module` (`dashboard`, `questions`, `tryouts`, `students`, `teachers`, `scores`, `reports`, `practices`) |
 
 ## Alur autentikasi dan pengerjaan tryout
 
@@ -76,8 +78,8 @@ Rute frontend dibatasi menurut peran, tetapi otorisasi sebenarnya tetap ditegakk
 
 - `backend/config.py` membaca file konfigurasi yang ditunjuk `ENV_FILE` (default `.env`) dan mewajibkan `DATABASE_URL` PostgreSQL.
 - `backend/database.py` membuat engine PostgreSQL SQLAlchemy dengan `pool_pre_ping`.
-- `Base.metadata.create_all()` saat startup membuat tabel yang belum ada. `backend/main.py` juga memiliki migrasi kolom startup terbatas; mekanisme ini bukan pengganti migrasi skema umum.
-- SQL migrasi berada di `migrations/`. Terdapat berkas sampai `v04`, sedangkan `scripts/run_migrations.py` saat ini hanya mendaftarkan/menerapkan migrasi sampai `v03`. Periksa dukungan runner sebelum mengandalkan migrasi `v04`.
+- `Base.metadata.create_all()` saat startup membuat tabel yang belum ada. Penambahan kolom dan index aplikasi dikelola melalui `backend/db_migrations.py` (`v1–v3`) yang dapat dijalankan oleh Admin dari **Pengaturan → Pembaruan Database**.
+- Skrip migrasi SQL historis tersedia di `migrations/` (`v01–v06`) bersama runner `scripts/run_migrations.py`.
 - Pengujian backend harus memakai database tes yang terisolasi. `backend/scripts/run_tests.ps1` saat ini memakai `.env` dan path relatif dari folder `backend`; jangan menganggapnya otomatis aman untuk database produksi.
 
 ## Integrasi AI dan berkas

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
 import StatCard from "../components/StatCard";
@@ -20,6 +21,7 @@ import {
   getAttemptResultDetail,
   getMyProfile,
   getStudentWeaknessAnalysis,
+  getStudentTopicWeaknessAnalysis,
 } from "../services/api";
 
 
@@ -37,9 +39,11 @@ import {
 // =====================================================
 
 function StudentHistory() {
+  const navigate = useNavigate();
 
   const [attempts, setAttempts] = useState([]);
   const [weaknesses, setWeaknesses] = useState([]);
+  const [topicWeaknesses, setTopicWeaknesses] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState("");
@@ -58,9 +62,10 @@ function StudentHistory() {
     try {
       setLoading(true);
 
-      const [data, weaknessData] = await Promise.all([
+      const [data, weaknessData, topicWeaknessData] = await Promise.all([
         getAttemptHistory(),
-        getStudentWeaknessAnalysis()
+        getStudentWeaknessAnalysis(),
+        getStudentTopicWeaknessAnalysis().catch(() => []),
       ]);
 
       // ScoreTable (dipakai bersama Nilai admin/guru) memakai nama
@@ -74,6 +79,7 @@ function StudentHistory() {
         }))
       );
       setWeaknesses(weaknessData);
+      setTopicWeaknesses(Array.isArray(topicWeaknessData) ? topicWeaknessData : []);
     } catch (err) {
       console.error("LOAD HISTORY ERROR:", err);
       toast.error(err.message || "Gagal memuat riwayat tryout", { id: "load-student-history" });
@@ -268,6 +274,79 @@ function StudentHistory() {
                       <td className="is-center">{w.correct_count} / {w.total_answered}</td>
                       <td className="is-center">{w.wrong_count}</td>
                       <td className="is-center">{w.blank_count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ANALISIS KELEMAHAN PER MATERI & REKOMENDASI LATIHAN */}
+      {!loading && topicWeaknesses.length > 0 && (
+        <div className="dashboard-card" style={{ marginBottom: 24 }}>
+          <div className="card-header">
+            <div>
+              <h3>Penguasaan Materi &amp; Rekomendasi Latihan</h3>
+              <p>Rincian akurasi per materi dan sub materi dari tryout yang telah selesai</p>
+            </div>
+          </div>
+          <div style={{ padding: "6px 18px 18px" }}>
+            <div className="table-container">
+              <table className="score-table is-compact">
+                <thead>
+                  <tr>
+                    <th className="is-left">Materi / Sub Materi</th>
+                    <th className="is-left">Mata Pelajaran</th>
+                    <th>Akurasi (%)</th>
+                    <th>Benar / Total</th>
+                    <th className="is-left">Rekomendasi Latihan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topicWeaknesses.map((item, idx) => (
+                    <tr key={`${item.subject_id}-${item.materi}-${item.sub_materi || ""}-${idx}`}>
+                      <td>
+                        <div className="score-primary is-strong">{item.materi}</div>
+                        {item.sub_materi && (
+                          <div className="score-secondary">{item.sub_materi}</div>
+                        )}
+                      </td>
+                      <td>{item.subject_name}</td>
+                      <td
+                        className="is-center"
+                        style={{
+                          color: item.accuracy_percentage < 70 ? "var(--danger)" : "inherit",
+                          fontWeight: item.accuracy_percentage < 70 ? 600 : 400,
+                        }}
+                      >
+                        {item.accuracy_percentage}%
+                      </td>
+                      <td className="is-center">
+                        {item.correct_count} / {item.total_answered}
+                      </td>
+                      <td>
+                        {item.recommended_practices?.length > 0 ? (
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            {item.recommended_practices.map((rec) => (
+                              <button
+                                key={rec.practice_id}
+                                type="button"
+                                className="secondary-button"
+                                style={{ padding: "4px 10px", fontSize: 12 }}
+                                onClick={() => navigate("/student/practices")}
+                              >
+                                Latihan: {rec.title}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="score-secondary">
+                            {item.accuracy_percentage >= 70 ? "Sudah baik" : "Belum ada latihan terkait"}
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

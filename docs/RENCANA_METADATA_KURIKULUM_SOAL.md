@@ -41,12 +41,12 @@ Pemetaan fase mengacu pada `frontend/src/data/panduanSoal.js`:
 - [x] Buat katalog kurikulum tertutup di backend (`backend/curriculum_catalog.py`, disinkronkan dengan `frontend/src/data/panduanSoal.js`).
 - [x] Buat endpoint auto-tag AI per soal (`POST /api/questions/{id}/auto-tag`, dipanggil otomatis di belakang layar setelah simpan soal manual) dan batch (`POST /api/questions/auto-tag-batch`, 15 soal per panggilan AI).
 - [x] Tambah tombol **✨ Klasifikasi Otomatis (AI)** di halaman Bank Soal untuk melengkapi soal lama yang metadatanya masih kosong, lengkap dengan indikator progres.
-- [x] Tampilkan badge `Fase · Kelas` dan `Materi` di tabel & preview Bank Soal.
+- [x] Tampilkan metadata ringkas di tabel & preview Bank Soal (disederhanakan menjadi 2 baris: menampilkan `Kelas` & `Sub Materi` sejajar dengan `#id · Mapel · Tipe` + badge `Bergambar`, tanpa menampilkan label `Fase A/B/C`).
 
 ### Fase 2 — Auto-Tag Langsung saat Generate AI & Impor + Koreksi Opsional *(Selesai)*
 - [x] Sertakan `materi`, `sub_materi`, `fase`, dan `kelas` langsung dalam JSON output **Generate Soal AI**, **Impor Dokumen**, dan **Impor Gambar** (tanpa panggilan AI tambahan).
 - [x] Sediakan input opsional di modal Edit Soal agar guru dapat mengoreksi hasil tag AI bila diperlukan.
 
-### Fase 3 — Filter Fase/Kelas & Materi di Bank Soal & Tryout/Latihan *(Selesai)*
-- [x] Tambah filter **Fase / Kelas** dan **Materi** pada endpoint `GET /api/questions` dan UI Bank Soal.
-- [x] Tambah filter **Fase / Kelas** dan **Materi** pada pemilih soal **Paket Tryout** dan **Latihan** (`GET /api/tryouts/available/questions`, `GET /api/practices/question-bank`, dan `TryoutQuestionPicker`).
+### Fase 3 — Pencarian Kurikulum di Bank Soal & Tryout/Latihan *(Selesai)*
+- [x] Gabungkan pencarian `materi`, `sub_materi`, `fase`, dan `kelas` ke dalam kolom pencarian teks (`search`) pada `GET /api/questions`, `GET /api/tryouts/available/questions`, dan `GET /api/practices/question-bank` (tanpa menambah filter dropdown/input terpisah agar UI tetap ringkas).
+- [x] Hilangkan tampilan/caption label `Fase A/B/C` pada baris tabel, preview soal, dan `TryoutQuestionPicker` (cukup tampilkan `Kelas` dan `Sub Materi` / `Materi`).

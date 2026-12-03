@@ -6,6 +6,24 @@ Semua perubahan penting pada proyek **TKA-AI (TKA Tryout)** didokumentasikan di 
 
 ---
 
+## [v04] - 2026-12-03 (Mode Demo Read-Only, Data Master, Optimasi Bank Soal & Metadata Kurikulum AI)
+
+### Ditambahkan
+- **Modul Latihan Siswa**: Alur latihan terpisah dari Tryout resmi (`t_practice`, `t_practice_question`, `t_practice_attempt`, `t_practice_answer`) untuk Admin, Guru, dan Siswa.
+- **Mode Demo Read-Only (`DEMO_VIEWER`)**: Role demo terpusat (`backend/roles.py`, `frontend/src/constants/roles.js`), koneksi database read-only terpisah (`DEMO_DATABASE_URL`, `DEMO_SECRET_KEY`), middleware allowlist & penyamaran identitas/kunci jawaban (`backend/demo_access.py`), serta portal viewer (`/demo/:module`).
+- **Menu Terpadu Data Master**: Menggabungkan menu *Kelola User*, *Mata Pelajaran*, *Data Siswa*, dan *Data Guru* untuk Admin menjadi satu halaman bertab (`/master`).
+- **Pembaruan Skema Database di Pengaturan**: Modul migrasi berversi (`backend/db_migrations.py`, `v1–v3`), endpoint `GET/POST /api/settings/db-schema`, tab **Pembaruan Database** di Pengaturan Admin, dan banner peringatan otomatis di Dashboard Admin.
+- **Metadata Kurikulum & Auto-Tag AI**: Katalog kurikulum tertutup (`backend/curriculum_catalog.py`), kolom `materi`, `sub_materi`, `fase`, `kelas` pada `t_question`, auto-tag non-blocking setelah simpan soal manual, klasifikasi batch soal lama (`✨ Klasifikasi Otomatis (AI)`), serta auto-tag langsung pada Generate Soal AI, Impor Dokumen, dan Impor Gambar.
+
+### Diubah
+- **Optimasi Bank Soal (PostgreSQL/Neon)**: `GET /api/questions` kini men-`defer` kolom `image_data` (`BYTEA`), menggunakan index relasi/filter, dan frontend beralih ke paginasi server-side dengan pencarian teks (*debounce* 300 ms) yang mencakup teks soal, mapel, materi, sub materi, fase, dan kelas.
+- **Tampilan Tabel Bank Soal**: Baris soal diringkas menjadi 2 baris (teks soal + baris metadata `#id · Mapel · Tipe · Kelas · Sub Materi` sejajar dengan badge `Bergambar`, tanpa menampilkan label `Fase A/B/C`).
+
+### Diperbaiki
+- **Opsi PG Kompleks (`MULTIPLE_RESPONSE`)**: Memperbaiki inisialisasi kode opsi saat mengganti tipe soal manual ke PG Kompleks agar memakai kode numerik `1–4` sesuai validasi backend.
+
+---
+
 ## [v03.1] - 2026-10-22 (Fitur Zoom Gambar Soal, Proteksi Database & Kebijakan Testing)
 
 ### Ditambahkan

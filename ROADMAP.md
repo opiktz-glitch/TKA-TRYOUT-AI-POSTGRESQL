@@ -9,9 +9,8 @@ Roadmap ini adalah usulan prioritas berdasarkan kondisi repository saat ini, buk
   - Gunakan path absolut/berdasarkan lokasi skrip agar pemanggilan konsisten dari root maupun folder `backend`.
   - Dokumentasikan cara menyiapkan database tes tanpa mengekspos kredensial.
 - [x] **Selaraskan migrasi skema**
-  - `scripts/run_migrations.py` mendukung migrasi berurutan sampai `v06`; prosedur SQL manual versi sebelumnya, pemeriksaan, dan pencadangan didokumentasikan untuk PostgreSQL.
+  - `scripts/run_migrations.py` mendukung migrasi SQL historis sampai `v06`, dan `backend/db_migrations.py` (`v1–v3`) menyediakan pembaruan skema berversi langsung dari **Pengaturan → Pembaruan Database** lengkap dengan peringatan versi.
   - Panduan Neon mencatat migrasi `v06` selesai berdasarkan konfirmasi pengguna pada 8 November 2026; database tzserver tetap perlu diperiksa secara terpisah.
-  - Hindari mengandalkan migrasi kolom startup yang terbatas sebagai satu-satunya mekanisme perubahan skema.
 - [ ] **Perkuat pengelolaan konfigurasi deployment**
   - Tegaskan pemisahan konfigurasi development, tes, LAN, dan production.
   - Pastikan secret kuat dan kredensial admin awal ditetapkan secara eksplisit untuk deployment baru.
@@ -59,6 +58,11 @@ Roadmap ini adalah usulan prioritas berdasarkan kondisi repository saat ini, buk
   - Sediakan ringkasan validasi/pratinjau dan cara melanjutkan atau mengulang bagian yang gagal.
 - [ ] **Tingkatkan analitik tryout**
   - Kembangkan laporan berdasarkan kebutuhan guru/admin, dengan definisi metrik yang konsisten dan akses berbasis role.
+- [x] **Manfaatkan metadata kurikulum soal pada Tryout dan Latihan**
+  - [x] **Ringkasan sebaran Materi & Kelas di pembuat Tryout/Latihan**: tampilkan komposisi soal terpilih per `materi` dan `kelas` di `TryoutQuestionPicker` agar penyusunan kisi-kisi lebih seimbang.
+  - [x] **Analisis kelemahan siswa per Materi / Sub Materi**: kelompokkan akurasi hasil Tryout berdasarkan `materi` dan `sub_materi`, lalu rekomendasikan paket Latihan yang relevan untuk materi yang masih lemah (`GET /api/student/topic-weakness-analysis` + kartu di `StudentHistory.jsx`).
+  - [x] **Label Kelas & Materi pada Daftar Latihan Siswa**: tampilkan cakupan materi/kelas utama pada kartu Latihan agar siswa mudah memilih latihan tematik sesuai kebutuhan.
+  - [x] **Filter jenjang/kelas Tryout & Latihan**: tambahkan filter `grade`/`kelas` dan penanda kelas siswa pada `StudentTryoutList.jsx` serta toolbar filter pencarian/mapel/kelas pada `StudentPractices.jsx`.
 - [ ] **Tambahkan fitur Latihan Siswa yang terpisah dari Tryout**
   1. [x] **Rancang alur dan aturan:** Admin mengelola semua latihan; Guru mengelola latihan dan soal buatannya sendiri; latihan terbit tersedia untuk semua siswa tanpa relasi penugasan guru-siswa.
   2. [x] **Bangun pengelolaan Admin:** buat, edit, pratinjau, terbitkan, dan arsipkan latihan.

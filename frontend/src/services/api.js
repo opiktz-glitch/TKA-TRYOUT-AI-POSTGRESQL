@@ -1976,6 +1976,10 @@ export async function getStudentWeaknessAnalysis() {
 
 
 
+export async function getStudentTopicWeaknessAnalysis() {
+  return apiFetch("/api/student/topic-weakness-analysis");
+}
+
 export async function getAttemptResultDetail(attemptId) {
 
   return apiFetch(`/api/student/attempts/${attemptId}/result`);

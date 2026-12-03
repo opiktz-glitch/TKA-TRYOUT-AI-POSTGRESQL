@@ -601,6 +601,8 @@ class PracticeStudentListItem(BaseModel):
     attempt_count: int
     completed_attempt_count: int
     active_attempt_id: int | None = None
+    kelas_list: list[str] = Field(default_factory=list)
+    materi_list: list[str] = Field(default_factory=list)
 
 
 class PracticeStudentListResponse(BaseModel):
@@ -1022,6 +1024,25 @@ class SubjectWeaknessAnalysis(BaseModel):
     wrong_count: int
     blank_count: int
     accuracy_percentage: float
+
+
+class RecommendedPracticeItem(BaseModel):
+    practice_id: int
+    title: str
+    subject_name: str
+
+
+class TopicWeaknessAnalysis(BaseModel):
+    subject_id: int
+    subject_name: str
+    materi: str
+    sub_materi: str | None = None
+    total_answered: int
+    correct_count: int
+    wrong_count: int
+    blank_count: int
+    accuracy_percentage: float
+    recommended_practices: list[RecommendedPracticeItem] = Field(default_factory=list)
 
 
 # ==========================================

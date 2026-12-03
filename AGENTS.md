@@ -1,5 +1,7 @@
 # Panduan Pengembangan TKA TryOut AI
 
+Bertindaklah sebagai programmer senior yang berpengalaman.
+
 ## Prinsip perubahan kode
 
 - Buat perubahan yang terarah dan sesuai pola yang sudah digunakan proyek. Jangan mengubah hal di luar kebutuhan.

@@ -250,6 +250,9 @@ def get_practice_review(
             Question.question_text,
             Question.question_type,
             Question.difficulty,
+            Question.materi,
+            Question.sub_materi,
+            Question.kelas,
             Question.is_active,
             Question.true_label,
             Question.false_label,
@@ -292,6 +295,9 @@ def get_practice_review(
                 "question_text": question.question_text,
                 "question_type": question.question_type,
                 "difficulty": question.difficulty,
+                "materi": question.materi,
+                "sub_materi": question.sub_materi,
+                "kelas": question.kelas,
                 "is_active": question.is_active,
                 "true_label": question.true_label or "Benar",
                 "false_label": question.false_label or "Salah",
@@ -701,6 +707,19 @@ def list_student_practices(
         .all()
     )
 
+    kelas_by_practice: dict[int, set[str]] = defaultdict(set)
+    materi_by_practice: dict[int, set[str]] = defaultdict(set)
+    for pid, q_kelas, q_materi in (
+        db.query(PracticeQuestion.practice_id, Question.kelas, Question.materi)
+        .join(Question, Question.id == PracticeQuestion.question_id)
+        .filter(PracticeQuestion.practice_id.in_(practice_ids))
+        .all()
+    ):
+        if q_kelas and q_kelas.strip():
+            kelas_by_practice[pid].add(q_kelas.strip())
+        if q_materi and q_materi.strip():
+            materi_by_practice[pid].add(q_materi.strip())
+
     return PracticeStudentListResponse(
         practices=[
             PracticeStudentListItem(
@@ -713,6 +732,8 @@ def list_student_practices(
                 attempt_count=all_attempt_counts.get(practice.id, 0),
                 completed_attempt_count=completed_attempt_counts.get(practice.id, 0),
                 active_attempt_id=active_attempt_ids.get(practice.id),
+                kelas_list=sorted(kelas_by_practice.get(practice.id, set())),
+                materi_list=sorted(materi_by_practice.get(practice.id, set()))[:3],
             )
             for practice, subject_name in practices
             if question_counts.get(practice.id, 0) > 0

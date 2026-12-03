@@ -8,7 +8,7 @@ Terima kasih telah berkontribusi pada TKA TryOut AI. Panduan ini melengkapi inst
 - Validasi input backend dengan schema Pydantic. Untuk SQL, gunakan ORM atau parameter binding; jangan membangun query dari input pengguna.
 - Letakkan konfigurasi backend baru di `backend/config.py` dan dokumentasikan variabel environment tanpa nilai rahasia.
 - Perubahan otorisasi harus diperiksa di backend. Pembatasan route di frontend bukan pengganti pemeriksaan server.
-- Perubahan skema harus ditargetkan ke PostgreSQL dan disertai migrasi yang sesuai. `create_all()` hanya membuat tabel yang belum ada dan migrasi startup hanya menangani kolom tertentu.
+- Perubahan skema harus ditargetkan ke PostgreSQL dan didaftarkan sebagai migrasi berversi yang idempoten di `backend/db_migrations.py` agar dapat diterapkan dari **Pengaturan → Pembaruan Database** (`create_all()` hanya membuat tabel yang belum ada).
 
 ## Frontend
 
@@ -37,6 +37,7 @@ Jalankan tes hanya jika konfigurasi tes menunjuk ke database tes terisolasi dan 
 Repository memiliki pemeriksaan frontend dan beberapa suite backend:
 
 - `frontend`: `npm run build` untuk memvalidasi bundle production; `npm run lint` untuk lint Oxlint.
+- `tests/test_demo_access_policy.py`, `tests/test_db_migrations.py`, `tests/test_curriculum_catalog.py`: unit test terisolasi menggunakan SQLite in-memory (aman dijalankan tanpa database production).
 - `tests/test_frontend_pages_integrity.py`: pemeriksaan integritas route/halaman frontend.
 - `tests/test_database_migrations.py`: pemeriksaan struktur skema dan migrasi.
 - `tests/test_impacted_features.py`: pemeriksaan alur fitur yang terdampak.
@@ -52,7 +53,7 @@ Sebelum migrasi skema:
 3. Pastikan migrasi serta rollback/pemulihan terdokumentasi.
 4. Verifikasi kolom dan indeks pada database uji sebelum deployment.
 
-Perhatikan bahwa migration files tersedia sampai `v04`, tetapi `scripts/run_migrations.py` saat ini hanya mengimplementasikan sampai `v03`.
+Perhatikan bahwa file SQL historis di `migrations/` tersedia sampai `v06` (dengan `scripts/run_migrations.py`), sedangkan migrasi skema in-app terbaru dikelola di `backend/db_migrations.py` (`v1–v3`).
 
 ## Kontribusi Git
 

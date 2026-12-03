@@ -90,6 +90,7 @@ function StudentTryoutList() {
   const [search, setSearch] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("");
   const [difficultyFilter, setDifficultyFilter] = useState("");
+  const [gradeFilter, setGradeFilter] = useState("");
 
   // =====================================================
   // LOAD DATA
@@ -182,6 +183,14 @@ function StudentTryoutList() {
   // FILTER TRYOUT
   // =====================================================
 
+  const availableGrades = useMemo(
+    () =>
+      Array.from(
+        new Set(tryouts.map((t) => (t.grade || "").trim()).filter(Boolean))
+      ).sort(),
+    [tryouts]
+  );
+
   const filteredTryouts = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
@@ -189,12 +198,14 @@ function StudentTryoutList() {
       const subjectName = getSubjectName(tryout.subject_id).toLowerCase();
       const title = (tryout.title || "").toLowerCase();
       const description = (tryout.description || "").toLowerCase();
+      const gradeText = (tryout.grade || "").toLowerCase();
 
       const matchesSearch =
         !keyword ||
         title.includes(keyword) ||
         description.includes(keyword) ||
-        subjectName.includes(keyword);
+        subjectName.includes(keyword) ||
+        gradeText.includes(keyword);
 
       const matchesSubject =
         !subjectFilter || String(tryout.subject_id) === String(subjectFilter);
@@ -202,22 +213,26 @@ function StudentTryoutList() {
       const matchesDifficulty =
         !difficultyFilter || tryout.difficulty === difficultyFilter;
 
-      return matchesSearch && matchesSubject && matchesDifficulty;
+      const matchesGrade =
+        !gradeFilter || (tryout.grade || "").trim() === gradeFilter;
+
+      return matchesSearch && matchesSubject && matchesDifficulty && matchesGrade;
     });
-  }, [tryouts, subjects, search, subjectFilter, difficultyFilter]);
+  }, [tryouts, subjects, search, subjectFilter, difficultyFilter, gradeFilter]);
 
   const hasActiveFilter = Boolean(
-    search.trim() || subjectFilter || difficultyFilter
+    search.trim() || subjectFilter || difficultyFilter || gradeFilter
   );
 
   function resetFilters() {
     setSearch("");
     setSubjectFilter("");
     setDifficultyFilter("");
+    setGradeFilter("");
   }
 
   // Filter berubah -> kembali ke halaman 1.
-  const resetKey = [search.trim(), subjectFilter, difficultyFilter].join("|");
+  const resetKey = [search.trim(), subjectFilter, difficultyFilter, gradeFilter].join("|");
   const [lastResetKey, setLastResetKey] = useState(resetKey);
 
   if (lastResetKey !== resetKey) {
@@ -407,6 +422,22 @@ function StudentTryoutList() {
             ))}
           </select>
 
+          {availableGrades.length > 0 && (
+            <select
+              className={`score-select${gradeFilter ? " is-active" : ""}`}
+              aria-label="Filter kelas"
+              value={gradeFilter}
+              onChange={(e) => setGradeFilter(e.target.value)}
+            >
+              <option value="">Semua Kelas</option>
+              {availableGrades.map((grade) => (
+                <option key={grade} value={grade}>
+                  Kelas {grade}
+                </option>
+              ))}
+            </select>
+          )}
+
           <button
             type="button"
             className="secondary-button"
@@ -472,9 +503,24 @@ function StudentTryoutList() {
 
                   <tbody>
                     {paginatedTryouts.map((tryout) => {
+                      const normalizedProfileGrade = (profile?.grade || "")
+                        .replace(/^kelas\s+/i, "")
+                        .trim()
+                        .toLowerCase();
+                      const normalizedTryoutGrade = (tryout.grade || "")
+                        .replace(/^kelas\s+/i, "")
+                        .trim()
+                        .toLowerCase();
+                      const matchesStudentGrade = Boolean(
+                        normalizedProfileGrade &&
+                          normalizedTryoutGrade &&
+                          normalizedProfileGrade === normalizedTryoutGrade
+                      );
+
                       const meta = [
                         getSubjectName(tryout.subject_id),
                         tryout.grade ? `Kelas ${tryout.grade}` : null,
+                        matchesStudentGrade ? "Sesuai kelasmu" : null,
                       ]
                         .filter(Boolean)
                         .join(" · ");

@@ -10,7 +10,7 @@ Saat ini model mendefinisikan **17 tabel**:
 
 ### `t_user`
 
-Akun autentikasi dan role (`ADMIN`, `GURU`, atau `SISWA`), status akun, serta data sesi aktif yang digunakan untuk membatasi satu sesi aktif per akun.
+Akun autentikasi dan role (`ADMIN`, `GURU`, `SISWA`, atau `DEMO_VIEWER`), status akun, serta data sesi aktif yang digunakan untuk membatasi satu sesi aktif per akun (akun `DEMO_VIEWER` tidak menulis sesi ke database).
 
 ### `t_student`
 
@@ -28,7 +28,7 @@ Data mata pelajaran yang dapat dikaitkan dengan soal dan paket tryout.
 
 ### `t_question`
 
-Bank soal, termasuk jenis soal, teks, penjelasan, label untuk soal Benar/Salah, dan data gambar bila tersedia. Jenis yang digunakan aplikasi mencakup `MULTIPLE_CHOICE`, `MULTIPLE_RESPONSE` (PGK-MCMA), dan `TRUE_FALSE`.
+Bank soal, termasuk jenis soal, teks, penjelasan, metadata kurikulum (`materi`, `sub_materi`, `fase`, `kelas`), label untuk soal Benar/Salah, dan data gambar (`BYTEA`) bila tersedia. Jenis yang digunakan aplikasi mencakup `MULTIPLE_CHOICE`, `MULTIPLE_RESPONSE` (PGK-MCMA), dan `TRUE_FALSE`. Query daftar soal menggunakan `defer(image_data)` agar blob gambar tidak ikut diunduh.
 
 ### `t_question_option`
 
@@ -90,8 +90,11 @@ Penyimpanan konfigurasi aplikasi berbentuk key-value, termasuk pemilihan/provide
 
 - Relasi, kolom, tipe data, nilai default, dan indeks lengkap ditentukan di `backend/models.py`.
 - `Base.metadata.create_all()` membuat tabel yang belum ada, tetapi tidak menambahkan kolom baru ke tabel yang sudah ada.
-- `backend/main.py` menjalankan penambahan beberapa kolom tertentu saat startup. Ini bukan migrasi umum dan tidak menggantikan pemeriksaan skema.
-- File migrasi SQL yang tersedia:
+- Pembaruan kolom dan index terbaru dikelola secara berversi melalui `backend/db_migrations.py` (mencatat `db_schema_version` di `t_app_setting`) dan dapat dijalankan langsung oleh Admin lewat **Pengaturan → Pembaruan Database**:
+  - **v1**: Kolom sesi pengguna, `tab_switches_count`, tipe soal, label Benar/Salah, dan media gambar soal.
+  - **v2**: Index optimasi filter dan pagination Bank Soal (`t_question`, `t_question_option`).
+  - **v3**: Kolom metadata kurikulum soal (`materi`, `sub_materi`, `fase`, `kelas`) dan index-nya.
+- File migrasi SQL historis yang tersedia:
 
   | File | Perubahan utama |
   |---|---|
