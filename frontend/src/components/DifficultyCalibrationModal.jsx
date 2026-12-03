@@ -201,13 +201,13 @@ function DifficultyCalibrationModal({ subjects = [], onClose, onApplied }) {
       aria-modal="true"
       aria-labelledby="difficulty-calibration-title"
     >
-      <div className="modal-card" style={{ maxWidth: 880, width: "95%" }}>
+      <div className="modal" style={{ maxWidth: 880, width: "95%" }}>
         <div className="modal-header">
           <div>
             <h2 id="difficulty-calibration-title">
               Kalibrasi &amp; Evaluasi Tingkat Kesulitan
             </h2>
-            <p className="modal-subtitle">
+            <p>
               Perbarui tingkat kesulitan soal secara akurat dari data jawaban siswa atau evaluasi ulang AI.
             </p>
           </div>
@@ -221,7 +221,7 @@ function DifficultyCalibrationModal({ subjects = [], onClose, onApplied }) {
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="modal-content">
           <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
             <button
               type="button"
