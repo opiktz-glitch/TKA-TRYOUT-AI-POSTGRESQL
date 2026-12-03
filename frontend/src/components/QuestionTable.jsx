@@ -42,26 +42,34 @@ export default function QuestionTable({
                               >
                                 {question.question_text}
                               </div>
-                              <div className="score-secondary score-ellipsis">
-                                #{question.id} · {getSubjectName(question.subject_id)} · {question.question_type === 'TRUE_FALSE' ? 'PGK-Kategori' : question.question_type === 'MULTIPLE_RESPONSE' ? 'PGK-MCMA' : 'PG'}
-                              </div>
-
-                              {question.has_image && (
-                                <span className="score-badge is-image management-badge-spaced">
-                                  Bergambar
-                                </span>
-                              )}
-                              {(question.kelas || question.materi || question.sub_materi) && (
-                                <div className="score-secondary score-ellipsis" style={{ marginTop: 4 }}>
+                              <div
+                                className="score-secondary"
+                                style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+                                title={[question.kelas, question.materi, question.sub_materi]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              >
+                                <span className="score-ellipsis" style={{ minWidth: 0 }}>
                                   {[
+                                    `#${question.id}`,
+                                    getSubjectName(question.subject_id),
+                                    question.question_type === "TRUE_FALSE"
+                                      ? "PGK-Kategori"
+                                      : question.question_type === "MULTIPLE_RESPONSE"
+                                        ? "PGK-MCMA"
+                                        : "PG",
                                     question.kelas,
-                                    question.materi,
-                                    question.sub_materi,
+                                    question.sub_materi || question.materi,
                                   ]
                                     .filter(Boolean)
                                     .join(" · ")}
-                                </div>
-                              )}
+                                </span>
+                                {question.has_image && (
+                                  <span className="score-badge is-image">
+                                    Bergambar
+                                  </span>
+                                )}
+                              </div>
                             </td>
 
                             <td className="is-center is-nowrap">
