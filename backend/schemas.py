@@ -149,7 +149,9 @@ class QuestionOptionResponse(BaseModel):
 
 class QuestionCreate(BaseModel):
     subject_id: int
+    stimulus_text: str | None = None
     question_text: str
+    image_position: str = "AFTER_STIMULUS"
     question_type: str = "MULTIPLE_CHOICE"
     difficulty: str = "MEDIUM"
     true_label: str | None = "Benar"
@@ -166,7 +168,9 @@ class QuestionCreate(BaseModel):
 
 class QuestionUpdate(BaseModel):
     subject_id: int
+    stimulus_text: str | None = None
     question_text: str
+    image_position: str = "AFTER_STIMULUS"
     question_type: str = "MULTIPLE_CHOICE"
     difficulty: str = "MEDIUM"
     true_label: str | None = "Benar"
@@ -217,7 +221,9 @@ class AIPromptPreviewResponse(BaseModel):
 
 class AIQuestionGenerateResponse(BaseModel):
     subject_id: int
+    stimulus_text: str | None = None
     question_text: str
+    image_position: str = "AFTER_STIMULUS"
     question_type: str = "MULTIPLE_CHOICE"
     difficulty: str
     explanation: str | None = None
@@ -629,7 +635,9 @@ class PracticeAttemptQuestionOption(BaseModel):
 class PracticeAttemptQuestion(BaseModel):
     id: int
     question_number: int
+    stimulus_text: str | None = None
     question_text: str
+    image_position: str = "AFTER_STIMULUS"
     question_type: str
     true_label: str | None = None
     false_label: str | None = None
@@ -695,7 +703,9 @@ class PracticeAttemptFinishResponse(BaseModel):
 class QuestionResponse(BaseModel):
     id: int
     subject_id: int
+    stimulus_text: str | None = None
     question_text: str
+    image_position: str = "AFTER_STIMULUS"
     question_type: str
     difficulty: str
     true_label: str | None = "Benar"

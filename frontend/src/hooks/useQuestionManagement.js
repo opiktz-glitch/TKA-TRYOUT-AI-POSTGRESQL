@@ -297,7 +297,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
   const createEmptyForm = (qType = "MULTIPLE_CHOICE") => ({
     subject_id: "",
+    stimulus_text: "",
     question_text: "",
+    image_position: "AFTER_STIMULUS",
     question_type: qType,
     difficulty: "MEDIUM",
     true_label: "Benar",
@@ -466,7 +468,11 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setForm({
       subject_id: String(question.subject_id),
 
+      stimulus_text: question.stimulus_text || "",
+
       question_text: question.question_text || "",
+
+      image_position: question.image_position || "AFTER_STIMULUS",
 
       question_type: question.question_type || "MULTIPLE_CHOICE",
 
@@ -766,7 +772,11 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
       setForm((prev) => ({
         subject_id: String(result.subject_id),
 
+        stimulus_text: result.stimulus_text || "",
+
         question_text: result.question_text,
+
+        image_position: result.image_position || "AFTER_STIMULUS",
 
         question_type: result.question_type || "MULTIPLE_CHOICE",
 
@@ -1011,7 +1021,11 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
       const payload = {
         subject_id: Number(form.subject_id),
 
+        stimulus_text: (form.stimulus_text || "").trim() || null,
+
         question_text: form.question_text.trim(),
+
+        image_position: form.image_position || "AFTER_STIMULUS",
 
         question_type: form.question_type,
 

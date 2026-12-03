@@ -248,6 +248,8 @@ def get_tryout(
             db.query(
                 Question.id,
                 Question.question_text,
+                Question.stimulus_text,
+                Question.image_position,
                 Question.difficulty,
                 Question.materi,
                 Question.sub_materi,
@@ -277,6 +279,8 @@ def get_tryout(
                 _shorten_text(info.question_text)
                 if info else None
             ),
+            "stimulus_text": info.stimulus_text if info else None,
+            "image_position": (info.image_position or "AFTER_STIMULUS") if info else "AFTER_STIMULUS",
             "difficulty": info.difficulty if info else None,
             "materi": info.materi if info else None,
             "sub_materi": info.sub_materi if info else None,
@@ -373,7 +377,9 @@ def get_tryout_review(
         questions_payload.append({
             "question_number": tryout_question.question_number,
             "question_id": question.id,
+            "stimulus_text": question.stimulus_text,
             "question_text": question.question_text,
+            "image_position": question.image_position or "AFTER_STIMULUS",
             "question_type": question.question_type,
             "true_label": getattr(question, "true_label", "Benar") or "Benar",
             "false_label": getattr(question, "false_label", "Salah") or "Salah",

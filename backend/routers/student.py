@@ -1662,7 +1662,9 @@ def get_attempt_result_detail(
         questions.append({
             "question_number": tq.question_number,
             "question_id": question.id,
+            "stimulus_text": question.stimulus_text,
             "question_text": question.question_text,
+            "image_position": question.image_position or "AFTER_STIMULUS",
             "has_image": question.image_data is not None,
             "explanation": question.explanation,
 
@@ -1865,6 +1867,8 @@ def get_attempt(
             "points": tq.points,
 
             "has_image": question.image_data is not None,
+            "stimulus_text": question.stimulus_text,
+            "image_position": question.image_position or "AFTER_STIMULUS",
 
             "options": [
                 {

@@ -1,4 +1,4 @@
-import QuestionImage from "./QuestionImage";
+import QuestionContent from "./QuestionContent";
 
 // ======================================================
 // PREVIEW SOAL (lihat soal + kunci jawaban + pembahasan)
@@ -57,17 +57,13 @@ function QuestionPreviewModal({ question, subjectName, difficultyLabel, onClose 
 
           <div className="review-print-questions">
             <div className="review-print-question">
-              {question.has_image && (
-                <QuestionImage
-                  questionId={question.id}
-                  alt="Gambar soal"
-                  className="review-print-image"
-                />
-              )}
-
-              <div className="review-print-question-text">
-                <span style={{ whiteSpace: "pre-wrap" }}>{question.question_text}</span>
-              </div>
+              <QuestionContent
+                question={question}
+                imageId={question.id}
+                imageAlt="Gambar soal"
+                imageClassName="review-print-image"
+                textClassName="review-print-question-text"
+              />
 
               <div className="review-print-options">
                 {question.question_type === "TRUE_FALSE" ? (

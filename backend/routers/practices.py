@@ -253,6 +253,8 @@ def get_practice_review(
             Question.materi,
             Question.sub_materi,
             Question.kelas,
+            Question.stimulus_text,
+            Question.image_position,
             Question.is_active,
             Question.true_label,
             Question.false_label,
@@ -292,7 +294,9 @@ def get_practice_review(
             {
                 "question_number": question.question_number,
                 "question_id": question.question_id,
+                "stimulus_text": question.stimulus_text,
                 "question_text": question.question_text,
+                "image_position": question.image_position or "AFTER_STIMULUS",
                 "question_type": question.question_type,
                 "difficulty": question.difficulty,
                 "materi": question.materi,
@@ -1004,7 +1008,9 @@ def _attempt_detail(
             PracticeAttemptQuestion(
                 id=question.id,
                 question_number=question_number,
+                stimulus_text=question.stimulus_text,
                 question_text=question.question_text,
+                image_position=question.image_position or "AFTER_STIMULUS",
                 question_type=question.question_type,
                 true_label=question.true_label,
                 false_label=question.false_label,

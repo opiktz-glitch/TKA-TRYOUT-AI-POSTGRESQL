@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import QuestionImage from "../components/QuestionImage";
+import QuestionContent from "../components/QuestionContent";
 import {
   answerPracticeQuestion,
   finishPracticeAttempt,
@@ -366,8 +366,11 @@ function StudentPracticeAttempt() {
               <span>Soal {question.question_number}</span>
               <span>{question.question_type.replaceAll("_", " ")}</span>
             </div>
-            <p className="student-attempt-question-text">{question.question_text}</p>
-            {question.has_image && <QuestionImage questionId={question.id} />}
+            <QuestionContent
+              question={question}
+              imageId={question.id}
+              textClassName="student-attempt-question-text"
+            />
 
             <form onSubmit={submitAnswer}>
               <div className="student-attempt-options">

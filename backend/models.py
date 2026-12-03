@@ -216,9 +216,20 @@ class Question(Base):
         index=True
     )
 
+    stimulus_text = Column(
+        Text,
+        nullable=True
+    )
+
     question_text = Column(
         Text,
         nullable=False
+    )
+
+    image_position = Column(
+        String(30),
+        nullable=False,
+        default="AFTER_STIMULUS"
     )
 
     question_type = Column(

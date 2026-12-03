@@ -114,6 +114,21 @@ def _migrate_v3_question_curriculum_metadata(conn, inspector, tables: set[str]) 
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_kelas ON t_question (kelas)"))
 
 
+def _migrate_v4_question_stimulus_layout(conn, inspector, tables: set[str]) -> None:
+    if "t_question" not in tables:
+        return
+
+    q_cols = {c["name"] for c in inspector.get_columns("t_question")}
+    if "stimulus_text" not in q_cols:
+        conn.execute(text("ALTER TABLE t_question ADD COLUMN stimulus_text TEXT"))
+    if "image_position" not in q_cols:
+        conn.execute(
+            text(
+                "ALTER TABLE t_question ADD COLUMN image_position VARCHAR(30) DEFAULT 'AFTER_STIMULUS'"
+            )
+        )
+
+
 MIGRATIONS: list[dict[str, object]] = [
     {
         "version": 1,
@@ -129,6 +144,11 @@ MIGRATIONS: list[dict[str, object]] = [
         "version": 3,
         "description": "Metadata kurikulum soal (materi, sub_materi, fase, kelas) dan index",
         "apply": _migrate_v3_question_curriculum_metadata,
+    },
+    {
+        "version": 4,
+        "description": "Kolom stimulus_text dan image_position pada t_question untuk variasi tata letak soal",
+        "apply": _migrate_v4_question_stimulus_layout,
     },
 ]
 

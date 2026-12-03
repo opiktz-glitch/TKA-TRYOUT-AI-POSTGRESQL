@@ -912,7 +912,11 @@ async def reclassify_difficulty_batch(
             "subject_name": subjects_by_id.get(q.subject_id, "Umum"),
             "kelas": q.kelas,
             "fase": q.fase,
-            "question_text": q.question_text,
+            "question_text": "\n".join(
+                part.strip()
+                for part in (q.stimulus_text, q.question_text)
+                if part and part.strip()
+            ),
         }
         for q in batch_questions
     ]
@@ -1071,7 +1075,11 @@ def build_ai_prompt(
         if with_image else ""
     )
 
-    image_field_line = (
+    stimulus_field_line = (
+        '  "stimulus_text": "Opsional: teks perintah, deskripsi, atau bacaan pengantar sebelum gambar/pertanyaan (isi null jika tidak diperlukan)",\n'
+    )
+
+    image_field_line = stimulus_field_line + (
         '  "image_description": "Deskripsi visual/ilustrasi yang '
         'mendampingi soal untuk digambar atau dicari asetnya",\n'
         if with_image else ""
@@ -1785,9 +1793,18 @@ async def generate_question_ai(
         ai_result.get("kelas"),
     )
 
+    stimulus_text_raw = ai_result.get("stimulus_text")
+    stimulus_text = (
+        stimulus_text_raw.strip()
+        if isinstance(stimulus_text_raw, str) and stimulus_text_raw.strip()
+        else None
+    )
+
     return AIQuestionGenerateResponse(
         subject_id=subject.id,
+        stimulus_text=stimulus_text,
         question_text=question_text,
+        image_position="AFTER_STIMULUS",
         question_type=request_data.question_type,
         difficulty=request_data.difficulty,
         explanation=explanation,
@@ -3052,7 +3069,17 @@ def create_question(
 
     question = Question(
         subject_id=question_data.subject_id,
+        stimulus_text=(
+            question_data.stimulus_text.strip()
+            if question_data.stimulus_text and question_data.stimulus_text.strip()
+            else None
+        ),
         question_text=question_data.question_text.strip(),
+        image_position=(
+            question_data.image_position
+            if question_data.image_position in ("AFTER_STIMULUS", "AFTER_QUESTION")
+            else "AFTER_STIMULUS"
+        ),
         question_type=question_data.question_type,
         difficulty=question_data.difficulty,
         explanation=question_data.explanation,
@@ -3187,8 +3214,20 @@ def update_question(
         question_data.subject_id
     )
 
+    question.stimulus_text = (
+        question_data.stimulus_text.strip()
+        if question_data.stimulus_text and question_data.stimulus_text.strip()
+        else None
+    )
+
     question.question_text = (
         question_data.question_text.strip()
+    )
+
+    question.image_position = (
+        question_data.image_position
+        if question_data.image_position in ("AFTER_STIMULUS", "AFTER_QUESTION")
+        else "AFTER_STIMULUS"
     )
 
     question.question_type = (
@@ -3608,7 +3647,11 @@ async def auto_tag_questions_batch(
         {
             "id": q.id,
             "subject_name": subjects_by_id.get(q.subject_id, "Umum"),
-            "question_text": q.question_text,
+            "question_text": "\n".join(
+                part.strip()
+                for part in (q.stimulus_text, q.question_text)
+                if part and part.strip()
+            ),
         }
         for q in batch_questions
     ]
@@ -3690,7 +3733,11 @@ async def auto_tag_single_question(
             {
                 "id": question.id,
                 "subject_name": subject_name or "Umum",
-                "question_text": question.question_text,
+                "question_text": "\n".join(
+                    part.strip()
+                    for part in (question.stimulus_text, question.question_text)
+                    if part and part.strip()
+                ),
             }
         ]
     )

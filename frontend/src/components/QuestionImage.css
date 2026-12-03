@@ -233,3 +233,15 @@
     display: none;
   }
 }
+
+.question-stimulus-box {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--accent, #0f766e);
+  background: var(--bg-soft, #f8fafc);
+  border-radius: 0 8px 8px 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #1f2937;
+  white-space: pre-wrap;
+}

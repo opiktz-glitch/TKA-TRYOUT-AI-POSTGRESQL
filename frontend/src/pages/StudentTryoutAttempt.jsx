@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 import { IconClock, IconCheck } from "../components/Icons";
-import QuestionImage from "../components/QuestionImage";
+import QuestionContent from "../components/QuestionContent";
 
 import {
   getStudentAttempt,
@@ -580,19 +580,14 @@ function StudentTryoutAttempt() {
                     </span>
                   </div>
 
-                  <p style={{ fontSize: 15, lineHeight: 1.65, marginBottom: 20, whiteSpace: "pre-wrap" }}>
-                    {currentQuestion.question_text}
-                  </p>
-
-                  {currentQuestion.has_image && (
-                    <div style={{ textAlign: "center", marginBottom: 20 }}>
-                      <QuestionImage
-                        questionId={currentQuestion.question_id}
-                        alt={`Gambar soal ${currentQuestion.question_number}`}
-                        className="question-image-attempt"
-                      />
-                    </div>
-                  )}
+                  <QuestionContent
+                    question={currentQuestion}
+                    imageId={currentQuestion.question_id}
+                    imageAlt={`Gambar soal ${currentQuestion.question_number}`}
+                    imageClassName="question-image-attempt"
+                    textStyle={{ fontSize: 15, lineHeight: 1.65, marginBottom: 20 }}
+                    imageWrapperStyle={{ textAlign: "center", marginBottom: 20 }}
+                  />
 
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     {currentQuestion.question_type === "TRUE_FALSE" ? (

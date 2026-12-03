@@ -211,19 +211,55 @@ showModal,
               )}
 
               <div className="form-group">
-                <label htmlFor="question-text">Pertanyaan *</label>
+                <label htmlFor="question-stimulus-text">
+                  Teks Pengantar / Perintah / Deskripsi (opsional — tampil di paling atas)
+                </label>
+
+                <textarea
+                  id="question-stimulus-text"
+                  name="stimulus_text"
+                  value={form.stimulus_text || ""}
+                  onChange={handleChange}
+                  placeholder="Contoh: Perhatikan gambar berikut! atau tuliskan teks bacaan/deskripsi pengantar..."
+                  rows="3"
+                  disabled={saving}
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="question-text">Pertanyaan Inti *</label>
 
                 <textarea
                   id="question-text"
                   name="question_text"
                   value={form.question_text}
                   onChange={handleChange}
-                  placeholder="Tuliskan pertanyaan..."
+                  placeholder="Tuliskan pertanyaan inti..."
                   rows="4"
                   disabled={saving}
                   required
                 />
               </div>
+
+              {(imagePreviewUrl || (!removeExistingImage && editingQuestion?.has_image)) && (
+                <div className="form-group">
+                  <label htmlFor="question-image-position">Posisi Gambar</label>
+                  <select
+                    id="question-image-position"
+                    name="image_position"
+                    value={form.image_position || "AFTER_STIMULUS"}
+                    onChange={handleChange}
+                    disabled={saving}
+                  >
+                    <option value="AFTER_STIMULUS">
+                      Di atas pertanyaan (Pengantar → Gambar → Pertanyaan)
+                    </option>
+                    <option value="AFTER_QUESTION">
+                      Di bawah pertanyaan (Pengantar → Pertanyaan → Gambar)
+                    </option>
+                  </select>
+                </div>
+              )}
 
               <div className="form-group">
                 <label htmlFor="question-image">Gambar Soal (opsional)</label>
