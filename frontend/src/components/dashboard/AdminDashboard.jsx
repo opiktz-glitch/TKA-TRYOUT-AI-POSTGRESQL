@@ -8,6 +8,9 @@ import {
   IconCpu,
   IconGraduationCap,
   IconNotebook,
+  IconSettings,
+  IconTarget,
+  IconTrendingUp,
 } from "../Icons";
 import { truncateText, MIN_QUESTIONS_PER_CELL, getBankBadgeClass, formatBytes, attentionBadgeStyle } from "../../utils/dashboardUtils";
 
@@ -123,7 +126,14 @@ export default function AdminDashboard({ data }) {
                       {questionBank.subjects.map((subject) => (
                         <tr key={subject.subject_id}>
                           <td>
-                            <strong>{subject.name}</strong>
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => navigate("/questions")}
+                              style={{ fontWeight: 600 }}
+                            >
+                              {subject.name}
+                            </button>
                           </td>
 
                           <td className="align-center">
@@ -181,8 +191,15 @@ export default function AdminDashboard({ data }) {
 
                   {questionBank.totalActive > 0 && (
                     <div>
-                      Secara keseluruhan, {questionBank.unusedCount > 0
-                        ? `${questionBank.unusedCount} dari ${questionBank.totalActive} soal aktif belum masuk paket tryout mana pun.`
+                      Sumber soal aktif:{" "}
+                      <strong>{questionBank.sourceBreakdown?.manual ?? 0}</strong> Manual ·{" "}
+                      <strong>{questionBank.sourceBreakdown?.ai ?? 0}</strong> AI
+                      {(questionBank.sourceBreakdown?.other ?? 0) > 0
+                        ? ` · ${questionBank.sourceBreakdown.other} Lainnya`
+                        : ""}
+                      .{" "}
+                      {questionBank.unusedCount > 0
+                        ? `${questionBank.unusedCount} dari ${questionBank.totalActive} soal aktif belum masuk paket tryout.`
                         : "Semua soal aktif sudah dipakai di paket tryout."}
                     </div>
                   )}
@@ -355,6 +372,80 @@ export default function AdminDashboard({ data }) {
                         ? "N/A"
                         : formatBytes(attention.questionTableSize.bytes)}
                 </span>
+              </button>
+
+              <button
+                type="button"
+                className="quick-menu-item"
+                onClick={() => navigate("/practices")}
+              >
+                <span>
+                  <IconTarget size={20} />
+                </span>
+
+                <div>
+                  <strong>Paket Latihan Mandiri</strong>
+
+                  <small>
+                    {dashLoading
+                      ? "Memuat…"
+                      : dashFailed
+                        ? "Gagal dimuat"
+                        : `${adminStats.draftPractices ?? 0} draf · ${adminStats.practiceAttemptsCompleted ?? 0} pengerjaan selesai`}
+                  </small>
+                </div>
+
+                <span
+                  style={attentionBadgeStyle(
+                    dashLoading || dashFailed
+                      ? "info"
+                      : (adminStats.publishedPractices ?? 0) > 0
+                        ? "ok"
+                        : "warn",
+                  )}
+                >
+                  {dashLoading
+                    ? "…"
+                    : dashFailed
+                      ? "–"
+                      : `${adminStats.publishedPractices ?? 0} terbit`}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="quick-menu-item"
+                onClick={() => navigate("/admin/reports")}
+              >
+                <span>
+                  <IconTrendingUp size={20} />
+                </span>
+
+                <div>
+                  <strong>Laporan &amp; Analisis</strong>
+
+                  <small>Statistik hasil tryout, siswa, dan kualitas butir soal</small>
+                </div>
+
+                <span style={attentionBadgeStyle("info")}>Buka →</span>
+              </button>
+
+              <button
+                type="button"
+                className="quick-menu-item"
+                onClick={() => navigate("/admin/settings?tab=system")}
+              >
+                <span>
+                  <IconSettings size={20} />
+                </span>
+
+                <div>
+                  <strong>Status Sistem &amp; AI</strong>
+
+                  <small>Cek koneksi API, database, dan provider AI aktif</small>
+                </div>
+
+                <span style={attentionBadgeStyle("info")}>Pengaturan →</span>
               </button>
             </div>
           </section>

@@ -19,6 +19,8 @@ export default function StudentDashboard({ data }) {
     dashLoading,
     show,
     navigate,
+    studentPracticePreview,
+    studentPracticeSummary,
     studentScoreTrend,
     studentSubjectBreakdown,
   } = data;
@@ -29,7 +31,7 @@ export default function StudentDashboard({ data }) {
             icon={<IconClipboard />}
             title="Tryout Tersedia"
             value={show(studentStats.tryoutTersedia)}
-            description="Siap dikerjakan"
+            description="Tryout resmi siap dikerjakan"
           />
 
           <StatCard
@@ -175,6 +177,7 @@ export default function StudentDashboard({ data }) {
 
             <div className="quick-menu">
               <button
+                type="button"
                 className="quick-menu-item"
                 onClick={() => navigate("/student/tryouts")}
               >
@@ -185,11 +188,34 @@ export default function StudentDashboard({ data }) {
                 <div>
                   <strong>Mulai Tryout</strong>
 
-                  <small>Ikuti tryout tersedia</small>
+                  <small>Tryout resmi berbatas waktu</small>
                 </div>
               </button>
 
               <button
+                type="button"
+                className="quick-menu-item"
+                onClick={() => navigate("/student/practices")}
+              >
+                <span>
+                  <IconTarget size={20} />
+                </span>
+
+                <div>
+                  <strong>Latihan Mandiri</strong>
+
+                  <small>
+                    {dashLoading
+                      ? "Memuat latihan..."
+                      : dashFailed
+                        ? "Latihan soal dengan pembahasan"
+                        : `${studentPracticeSummary.publishedCount} paket latihan tersedia`}
+                  </small>
+                </div>
+              </button>
+
+              <button
+                type="button"
                 className="quick-menu-item"
                 onClick={() => navigate("/student/history")}
               >
@@ -441,81 +467,197 @@ export default function StudentDashboard({ data }) {
           </div>
         </div>
 
-        <div className="dashboard-card">
-          <div className="card-header">
-            <div>
-              <h3>Nilai per Mata Pelajaran</h3>
+        <div className="dashboard-grid">
+          <section className="dashboard-card">
+            <div className="card-header">
+              <div>
+                <h3>Latihan Mandiri</h3>
 
-              <p>
-                Rata-rata dari percobaan terakhir tiap tryout, diurutkan dari
-                yang paling lemah
-              </p>
-            </div>
-          </div>
-
-          <div className="activity-list">
-            {studentSubjectBreakdown.length === 0 && (
-              <div className="activity-item">
-                <div className="activity-icon">
-                  <IconBarChart size={18} />
-                </div>
-
-                <div className="activity-content">
-                  <strong>
-                    {dashLoading
-                      ? "Memuat nilai..."
-                      : dashFailed
-                        ? "Gagal memuat nilai"
-                        : "Belum ada nilai"}
-                  </strong>
-
-                  <span>
-                    {dashLoading
-                      ? "Mengambil nilai per mata pelajaran"
-                      : dashFailed
-                      ? "Gunakan tombol Coba lagi di bagian atas dashboard"
-                      : "Kerjakan tryout untuk melihat breakdown nilai per mata pelajaran"}
-                  </span>
-                </div>
+                <p>
+                  {studentPracticeSummary.inProgressCount > 0
+                    ? `${studentPracticeSummary.inProgressCount} latihan sedang berlangsung · pembahasan langsung`
+                    : "Latihan soal bebas waktu dengan pembahasan langsung"}
+                </p>
               </div>
-            )}
+              <Link to="/student/practices" className="link-button">
+                Lihat semua →
+              </Link>
+            </div>
 
-            {studentSubjectBreakdown.map((subject, index) => {
-              const badgeClass = scoreTier(subject.avg_score);
-
-              return (
-                <div className="subject-breakdown-row" key={subject.subject_id}>
-                  <div className="subject-breakdown-head">
-                    <span className="subject-breakdown-name">
-                      {subject.subject_name}
-                      {index === 0 && studentSubjectBreakdown.length > 1 && (
-                        <span className="subject-breakdown-flag">
-                          Paling lemah
-                        </span>
-                      )}
-                    </span>
-
-                    <span className={`score-badge ${badgeClass}`}>
-                      {subject.avg_score}
-                    </span>
+            <div className="activity-list">
+              {studentPracticePreview.length === 0 && (
+                <div className="activity-item">
+                  <div className="activity-icon">
+                    <IconTarget size={18} />
                   </div>
 
-                  <div className="subject-breakdown-track">
-                    <div
-                      className={`subject-breakdown-fill ${badgeClass}`}
-                      style={{
-                        width: `${Math.max(0, Math.min(100, subject.avg_score))}%`,
-                      }}
-                    />
-                  </div>
+                  <div className="activity-content">
+                    <strong>
+                      {dashLoading
+                        ? "Memuat latihan..."
+                        : dashFailed
+                          ? "Gagal memuat latihan"
+                          : "Belum ada paket latihan"}
+                    </strong>
 
-                  <span className="subject-breakdown-meta">
-                    Dari {subject.attempt_count} tryout
-                  </span>
+                    <span>
+                      {dashLoading
+                        ? "Mengambil paket latihan yang diterbitkan"
+                        : dashFailed
+                          ? "Gunakan tombol Coba lagi di bagian atas dashboard"
+                          : "Paket latihan yang diterbitkan guru akan muncul di sini"}
+                    </span>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+              )}
+
+              {studentPracticePreview.map((practice) => {
+                const isInProgress = practice.attempt_status === "IN_PROGRESS";
+                const isCompleted = practice.attempt_status === "COMPLETED";
+
+                return (
+                  <Link
+                    to="/student/practices"
+                    className={`activity-item activity-item-clickable${
+                      isInProgress ? " activity-item-urgent" : ""
+                    }`}
+                    key={practice.id}
+                  >
+                    <div className="activity-icon">
+                      <IconTarget size={18} />
+                    </div>
+
+                    <div className="activity-content">
+                      <strong>{practice.title}</strong>
+
+                      <span>
+                        {practice.subject_name || "-"} · {practice.question_count} soal
+                      </span>
+                    </div>
+
+                    {isCompleted && (
+                      <span className="score-badge is-pass">
+                        Selesai ({practice.correct_count ?? 0} benar)
+                      </span>
+                    )}
+
+                    {isInProgress && (
+                      <span className="score-badge is-incomplete">
+                        Sedang dikerjakan
+                      </span>
+                    )}
+
+                    {!practice.attempt_status && (
+                      <span className="score-badge is-none">
+                        Belum dikerjakan
+                      </span>
+                    )}
+
+                    {isInProgress && (
+                      <span className="activity-cta">
+                        Lanjutkan
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="dashboard-card">
+            <div className="card-header">
+              <div>
+                <h3>Nilai per Mata Pelajaran</h3>
+
+                <p>
+                  Rata-rata tryout resmi, diurutkan dari yang paling lemah
+                </p>
+              </div>
+            </div>
+
+            <div className="activity-list">
+              {studentSubjectBreakdown.length === 0 && (
+                <div className="activity-item">
+                  <div className="activity-icon">
+                    <IconBarChart size={18} />
+                  </div>
+
+                  <div className="activity-content">
+                    <strong>
+                      {dashLoading
+                        ? "Memuat nilai..."
+                        : dashFailed
+                          ? "Gagal memuat nilai"
+                          : "Belum ada nilai"}
+                    </strong>
+
+                    <span>
+                      {dashLoading
+                        ? "Mengambil nilai per mata pelajaran"
+                        : dashFailed
+                        ? "Gunakan tombol Coba lagi di bagian atas dashboard"
+                        : "Kerjakan tryout untuk melihat breakdown nilai per mata pelajaran"}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {studentSubjectBreakdown.map((subject, index) => {
+                const badgeClass = scoreTier(subject.avg_score);
+
+                return (
+                  <div className="subject-breakdown-row" key={subject.subject_id}>
+                    <div className="subject-breakdown-head">
+                      <span className="subject-breakdown-name">
+                        {subject.subject_name}
+                        {index === 0 && studentSubjectBreakdown.length > 1 && (
+                          <span className="subject-breakdown-flag">
+                            Paling lemah
+                          </span>
+                        )}
+                      </span>
+
+                      <span className={`score-badge ${badgeClass}`}>
+                        {subject.avg_score}
+                      </span>
+                    </div>
+
+                    <div className="subject-breakdown-track">
+                      <div
+                        className={`subject-breakdown-fill ${badgeClass}`}
+                        style={{
+                          width: `${Math.max(0, Math.min(100, subject.avg_score))}%`,
+                        }}
+                      />
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span className="subject-breakdown-meta">
+                        Dari {subject.attempt_count} tryout
+                      </span>
+                      {index === 0 && (
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => navigate("/student/practices")}
+                        >
+                          Latih mapel ini →
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         </div>
     </>
   );

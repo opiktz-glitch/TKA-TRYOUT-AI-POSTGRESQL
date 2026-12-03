@@ -16,18 +16,18 @@ export default function QuestionTable({
                   <div className="table-container">
                     <table className="score-table">
                       <colgroup>
-                        <col style={{ width: "44%" }} />
-                        <col style={{ width: "14%" }} />
+                        <col style={{ width: "54%" }} />
+                        <col style={{ width: "9%" }} />
                         <col style={{ width: "10%" }} />
-                        <col style={{ width: "14%" }} />
-                        <col style={{ width: "18%" }} />
+                        <col style={{ width: "11%" }} />
+                        <col style={{ width: "16%" }} />
                       </colgroup>
 
                       <thead>
                         <tr>
                           <th className="is-left">Soal</th>
                           <th>Tingkat</th>
-                          <th>Bobot</th>
+                          <th>Sumber</th>
                           <th>Status</th>
                           <th>Aksi</th>
                         </tr>
@@ -70,29 +70,6 @@ export default function QuestionTable({
                                     Bergambar
                                   </span>
                                 )}
-                                <span
-                                  className="score-badge"
-                                  style={{
-                                    background:
-                                      question.source === "AI_GENERATED"
-                                        ? "#eef2ff"
-                                        : question.source === "IMPORT_DOCUMENT"
-                                          ? "#fef3c7"
-                                          : question.source === "IMPORT_IMAGE"
-                                            ? "#ecfeff"
-                                            : "#f3f4f6",
-                                    color:
-                                      question.source === "AI_GENERATED"
-                                        ? "#4338ca"
-                                        : question.source === "IMPORT_DOCUMENT"
-                                          ? "#b45309"
-                                          : question.source === "IMPORT_IMAGE"
-                                            ? "#0e7490"
-                                            : "#4b5563",
-                                  }}
-                                >
-                                  {getSourceLabel(question.source)}
-                                </span>
                               </div>
                             </td>
 
@@ -105,7 +82,29 @@ export default function QuestionTable({
                             </td>
 
                             <td className="is-center is-nowrap">
-                              <span className="score-value">{question.points}</span>
+                              <span
+                                className="score-badge"
+                                style={{
+                                  background:
+                                    question.source === "AI_GENERATED"
+                                      ? "#eef2ff"
+                                      : question.source === "IMPORT_DOCUMENT"
+                                        ? "#fef3c7"
+                                        : question.source === "IMPORT_IMAGE"
+                                          ? "#ecfeff"
+                                          : "#f3f4f6",
+                                  color:
+                                    question.source === "AI_GENERATED"
+                                      ? "#4338ca"
+                                      : question.source === "IMPORT_DOCUMENT"
+                                        ? "#b45309"
+                                        : question.source === "IMPORT_IMAGE"
+                                          ? "#0e7490"
+                                          : "#4b5563",
+                                }}
+                              >
+                                {getSourceLabel(question.source)}
+                              </span>
                             </td>
 
                             <td className="is-center">
@@ -125,7 +124,10 @@ export default function QuestionTable({
                             </td>
 
                             <td className="is-center is-nowrap">
-                              <div className="action-buttons management-table-actions">
+                              <div
+                                className="action-buttons management-table-actions"
+                                style={{ flexWrap: "nowrap", gap: 6 }}
+                              >
                                 <button
                                   type="button"
                                   className="review-button"

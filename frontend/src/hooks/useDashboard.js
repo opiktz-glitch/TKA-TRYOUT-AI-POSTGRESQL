@@ -6,7 +6,6 @@ import {
   getAdminLiveSummary,
   getTeacherDashboardSummary,
   getStudentDashboardSummary,
-  getSystemStatus,
   getAIStatus,
   getDbSchemaStatus,
 } from "../services/api";
@@ -47,6 +46,9 @@ export function useDashboard() {
         totalStudents: 0,
         totalTryouts: 0,
         activeTryouts: 0,
+        publishedPractices: 0,
+        draftPractices: 0,
+        practiceAttemptsCompleted: 0,
       }
   );
 
@@ -66,6 +68,7 @@ export function useDashboard() {
         subjects: [],
         totalActive: 0,
         unusedCount: 0,
+        sourceBreakdown: { manual: 0, ai: 0, other: 0 },
       }
   );
 
@@ -83,6 +86,9 @@ export function useDashboard() {
     () => cached.teacher?.stats ?? {
         totalSoal: 0,
         totalTryout: 0,
+        totalLatihan: 0,
+        publishedLatihan: 0,
+        soalTanpaPembahasan: 0,
         totalPeserta: 0,
         totalHasil: 0,
       }
@@ -92,6 +98,7 @@ export function useDashboard() {
     () => cached.teacher?.activity ?? {
         latestQuestion: null,
         latestTryout: null,
+        latestPractice: null,
       }
   );
 
@@ -118,13 +125,21 @@ export function useDashboard() {
     () => cached.student?.scoreTrend ?? []
   );
 
-  // INFORMASI SISTEM (API, Database, Auth, AI/Ollama)
-  const [dbSchemaStatus, setDbSchemaStatus] = useState(null);
-  const [systemStatus, setSystemStatus] = useState(
-    () => cached.system ?? null
+  const [studentPracticeSummary, setStudentPracticeSummary] = useState(
+    () =>
+      cached.student?.practiceSummary ?? {
+        publishedCount: 0,
+        inProgressCount: 0,
+        completedCount: 0,
+      }
   );
-  const [systemLoading, setSystemLoading] = useState(() => !cached.system);
-  const [systemError, setSystemError] = useState("");
+
+  const [studentPracticePreview, setStudentPracticePreview] = useState(
+    () => cached.student?.practicePreview ?? []
+  );
+
+  // INFORMASI SISTEM (Status DB Schema & AI untuk Guru)
+  const [dbSchemaStatus, setDbSchemaStatus] = useState(null);
 
   // Kartu "Status AI" milik GURU -- ringkasan, bukan status sistem
   // penuh (lihat loadAiCardStatus dan GET /api/settings/ai-status).
@@ -163,13 +178,9 @@ export function useDashboard() {
       return;
     }
 
-    // Kartu "Informasi Sistem" cuma untuk ADMIN (lengkap) dan GURU
-    // (ringkas, guru perlu tahu AI hidup untuk membuat soal). SISWA
-    // tidak melihat kartu ini sama sekali, jadi tidak ada panggilan API.
-    if (user.role === ROLES.ADMIN) {
-      // Sudah ada status lama -> perbarui diam-diam (tanpa "Memeriksa...").
-      loadSystemStatus({ silent: Boolean(readDashboardCache(user.id).system) });
-    } else if (user.role === ROLES.GURU) {
+    // Kartu ringkas "Status AI" hanya untuk GURU (guru perlu tahu AI hidup
+    // sebelum membuka generator soal); Admin punya tab Pengaturan -> Sistem.
+    if (user.role === ROLES.GURU) {
       loadAiCardStatus({ silent: Boolean(readDashboardCache(user.id).aiCard) });
     }
      
@@ -236,37 +247,8 @@ export function useDashboard() {
     };
   }, [user?.role, user?.id]);
 
-  // silent = true: sudah ada data lama di layar, jadi tidak menampilkan
-  // "Memeriksa..." dan kegagalan tidak menimpa data lama (cukup dicatat
-  // di console). Tombol "Cek Ulang" memanggilnya TANPA silent karena itu
-  // permintaan eksplisit dari user.
-  async function loadSystemStatus({ silent = false } = {}) {
-    try {
-      if (!silent) {
-        setSystemLoading(true);
-      }
-
-      setSystemError("");
-
-      const data = await getSystemStatus();
-      setSystemStatus(data);
-      writeDashboardCache(user?.id, "system", data);
-    } catch (err) {
-      console.error("LOAD SYSTEM STATUS ERROR:", err);
-
-      if (!silent) {
-        setSystemError(
-          err.message || "Gagal memuat status sistem"
-        );
-      }
-    } finally {
-      setSystemLoading(false);
-    }
-  }
-
-  // Sama seperti loadSystemStatus di atas, tapi untuk kartu ringkas
-  // GURU: cuma memanggil GET /api/settings/ai-status (tidak membawa
-  // detail infrastruktur seperti direktori DB / alamat server AI).
+  // Untuk kartu ringkas GURU: cuma memanggil GET /api/settings/ai-status
+  // (tidak membawa detail infrastruktur seperti direktori DB / alamat server AI).
   async function loadAiCardStatus({ silent = false } = {}) {
     try {
       if (!silent) {
@@ -337,12 +319,20 @@ export function useDashboard() {
       totalStudents: data.stats.total_students,
       totalTryouts: data.stats.total_tryouts,
       activeTryouts: data.stats.active_tryouts,
+      publishedPractices: data.stats.published_practices ?? 0,
+      draftPractices: data.stats.draft_practices ?? 0,
+      practiceAttemptsCompleted: data.stats.practice_attempts_completed ?? 0,
     };
 
     const nextQuestionBank = {
       subjects: data.question_bank.subjects,
       totalActive: data.question_bank.total_active,
       unusedCount: data.question_bank.unused_count,
+      sourceBreakdown: data.question_bank.source_breakdown ?? {
+        manual: 0,
+        ai: 0,
+        other: 0,
+      },
     };
 
     const nextAttention = {
@@ -369,6 +359,9 @@ export function useDashboard() {
     const nextStats = {
       totalSoal: data.stats.total_soal,
       totalTryout: data.stats.total_tryout,
+      totalLatihan: data.stats.total_latihan ?? 0,
+      publishedLatihan: data.stats.published_latihan ?? 0,
+      soalTanpaPembahasan: data.stats.soal_tanpa_pembahasan ?? 0,
       totalPeserta: data.stats.total_peserta,
       totalHasil: data.stats.total_hasil,
     };
@@ -376,6 +369,7 @@ export function useDashboard() {
     const nextActivity = {
       latestQuestion: data.activity.latest_question,
       latestTryout: data.activity.latest_tryout,
+      latestPractice: data.activity.latest_practice ?? null,
     };
 
     setTeacherStats(nextStats);
@@ -398,16 +392,27 @@ export function useDashboard() {
       lastAttemptDate: data.stats.last_attempt_date,
     };
 
+    const nextPracticeSummary = {
+      publishedCount: data.practice_summary?.published_count ?? 0,
+      inProgressCount: data.practice_summary?.in_progress_count ?? 0,
+      completedCount: data.practice_summary?.completed_count ?? 0,
+    };
+    const nextPracticePreview = data.practice_preview ?? [];
+
     setStudentStats(nextStats);
     setStudentTryoutsPreview(data.preview);
     setStudentSubjectBreakdown(data.subject_breakdown ?? []);
     setStudentScoreTrend(data.score_trend ?? []);
+    setStudentPracticeSummary(nextPracticeSummary);
+    setStudentPracticePreview(nextPracticePreview);
 
     writeDashboardCache(currentUser.id, "student", {
       stats: nextStats,
       preview: data.preview,
       subjectBreakdown: data.subject_breakdown ?? [],
       scoreTrend: data.score_trend ?? [],
+      practiceSummary: nextPracticeSummary,
+      practicePreview: nextPracticePreview,
     });
   }
 
@@ -445,12 +450,11 @@ export function useDashboard() {
     retryDashboardData,
     show,
     sortedStudentPreview,
+    studentPracticePreview,
+    studentPracticeSummary,
     studentScoreTrend,
     studentStats,
     studentSubjectBreakdown,
-    systemStatus,
-    systemLoading,
-    systemError,
     teacherActivity,
     teacherStats,
     user

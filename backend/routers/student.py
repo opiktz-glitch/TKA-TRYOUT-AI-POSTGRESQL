@@ -9,6 +9,7 @@ from models import (
     Attempt,
     Notification,
     Practice,
+    PracticeAttempt,
     PracticeQuestion,
     Question,
     QuestionOption,
@@ -882,6 +883,128 @@ def get_student_dashboard_summary(
             ),
         })
 
+    # --- Ringkasan & preview Latihan Mandiri (PUBLISHED) ---
+
+    published_practices_base = (
+        db.query(Practice)
+        .join(Subject, Subject.id == Practice.subject_id)
+        .filter(Practice.status == "PUBLISHED")
+        .filter(Subject.is_active.is_(True))
+    )
+
+    practice_published_count = published_practices_base.count()
+
+    practice_in_progress_count = (
+        db.query(PracticeAttempt.id)
+        .join(Practice, Practice.id == PracticeAttempt.practice_id)
+        .join(Subject, Subject.id == Practice.subject_id)
+        .filter(
+            PracticeAttempt.student_id == student.id,
+            PracticeAttempt.status == "IN_PROGRESS",
+            Practice.status == "PUBLISHED",
+            Subject.is_active.is_(True),
+        )
+        .count()
+    )
+
+    practice_completed_count = (
+        db.query(func.count(func.distinct(PracticeAttempt.practice_id)))
+        .filter(
+            PracticeAttempt.student_id == student.id,
+            PracticeAttempt.status == "COMPLETED",
+        )
+        .scalar()
+        or 0
+    )
+
+    # Prioritaskan latihan yang sedang dikerjakan (IN_PROGRESS), lalu terbaru.
+    in_progress_practice_ids = [
+        row[0]
+        for row in (
+            db.query(PracticeAttempt.practice_id)
+            .join(Practice, Practice.id == PracticeAttempt.practice_id)
+            .join(Subject, Subject.id == Practice.subject_id)
+            .filter(
+                PracticeAttempt.student_id == student.id,
+                PracticeAttempt.status == "IN_PROGRESS",
+                Practice.status == "PUBLISHED",
+                Subject.is_active.is_(True),
+            )
+            .order_by(PracticeAttempt.started_at.desc())
+            .limit(3)
+            .all()
+        )
+    ]
+
+    preview_practice_rows = []
+    if in_progress_practice_ids:
+        preview_practice_rows.extend(
+            db.query(Practice, Subject.name)
+            .join(Subject, Subject.id == Practice.subject_id)
+            .filter(Practice.id.in_(in_progress_practice_ids))
+            .all()
+        )
+
+    if len(preview_practice_rows) < 3:
+        remaining_limit = 3 - len(preview_practice_rows)
+        extra_query = (
+            db.query(Practice, Subject.name)
+            .join(Subject, Subject.id == Practice.subject_id)
+            .filter(Practice.status == "PUBLISHED")
+            .filter(Subject.is_active.is_(True))
+        )
+        if in_progress_practice_ids:
+            extra_query = extra_query.filter(
+                ~Practice.id.in_(in_progress_practice_ids)
+            )
+        preview_practice_rows.extend(
+            extra_query.order_by(Practice.created_at.desc())
+            .limit(remaining_limit)
+            .all()
+        )
+
+    preview_practice_ids = [practice.id for practice, _ in preview_practice_rows]
+    practice_q_counts = {}
+    latest_practice_attempts = {}
+
+    if preview_practice_ids:
+        practice_q_counts = dict(
+            db.query(
+                PracticeQuestion.practice_id,
+                func.count(PracticeQuestion.id),
+            )
+            .filter(PracticeQuestion.practice_id.in_(preview_practice_ids))
+            .group_by(PracticeQuestion.practice_id)
+            .all()
+        )
+
+        attempt_rows = (
+            db.query(PracticeAttempt)
+            .filter(
+                PracticeAttempt.student_id == student.id,
+                PracticeAttempt.practice_id.in_(preview_practice_ids),
+            )
+            .order_by(PracticeAttempt.started_at.desc(), PracticeAttempt.id.desc())
+            .all()
+        )
+        for p_attempt in attempt_rows:
+            if p_attempt.practice_id not in latest_practice_attempts:
+                latest_practice_attempts[p_attempt.practice_id] = p_attempt
+
+    practice_preview = []
+    for practice, subject_name in preview_practice_rows:
+        p_attempt = latest_practice_attempts.get(practice.id)
+        practice_preview.append({
+            "id": practice.id,
+            "title": practice.title,
+            "subject_id": practice.subject_id,
+            "subject_name": subject_name,
+            "question_count": practice_q_counts.get(practice.id, 0),
+            "attempt_status": p_attempt.status if p_attempt else None,
+            "correct_count": p_attempt.correct_count if p_attempt else None,
+            "wrong_count": p_attempt.wrong_count if p_attempt else None,
+        })
+
     return {
 
         "stats": {
@@ -894,11 +1017,19 @@ def get_student_dashboard_summary(
             "last_attempt_date": last_attempt_date,
         },
 
+        "practice_summary": {
+            "published_count": practice_published_count,
+            "in_progress_count": practice_in_progress_count,
+            "completed_count": practice_completed_count,
+        },
+
         "subject_breakdown": subject_breakdown,
 
         "score_trend": score_trend,
 
         "preview": preview,
+
+        "practice_preview": practice_preview,
 
     }
 

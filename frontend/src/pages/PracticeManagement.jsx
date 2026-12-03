@@ -14,7 +14,7 @@ import {
   getSubjects,
   updatePractice,
 } from "../services/api";
-import { IconEdit, IconEye, IconHistory, IconTrash } from "../components/Icons";
+import { IconArchive, IconEdit, IconEye, IconHistory, IconTrash } from "../components/Icons";
 import { formatDateTime } from "../utils/date";
 import "../components/ScoreTable.css";
 import "./PracticeManagement.css";
@@ -441,16 +441,16 @@ function PracticeManagement() {
               </div>
             ) : (
               <div className="table-container">
-                <table className="score-table">
+                <table className="score-table management-fit-table">
                   <colgroup>
-                    <col style={{ width: user?.role === ROLES.ADMIN ? "23%" : "32%" }} />
-                    <col style={{ width: user?.role === ROLES.ADMIN ? "13%" : "17%" }} />
-                    {user?.role === ROLES.ADMIN && <col style={{ width: "10%" }} />}
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "24%" : "32%" }} />
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "13%" : "16%" }} />
+                    {user?.role === ROLES.ADMIN && <col style={{ width: "11%" }} />}
                     <col style={{ width: user?.role === ROLES.ADMIN ? "7%" : "8%" }} />
                     <col style={{ width: user?.role === ROLES.ADMIN ? "7%" : "8%" }} />
-                    <col style={{ width: "8%" }} />
-                    <col style={{ width: user?.role === ROLES.ADMIN ? "10%" : "9%" }} />
-                    <col style={{ width: user?.role === ROLES.ADMIN ? "22%" : "18%" }} />
+                    <col style={{ width: "9%" }} />
+                    <col style={{ width: "10%" }} />
+                    <col style={{ width: user?.role === ROLES.ADMIN ? "19%" : "17%" }} />
                   </colgroup>
                   <thead>
                     <tr>
@@ -511,7 +511,10 @@ function PracticeManagement() {
                           </span>
                         </td>
                         <td className="is-center is-nowrap">
-                          <div className="action-buttons management-table-actions">
+                          <div
+                            className="action-buttons management-table-actions"
+                            style={{ flexWrap: "nowrap", gap: 4 }}
+                          >
                             <button
                               type="button"
                               className="review-button"
@@ -552,13 +555,17 @@ function PracticeManagement() {
                             {practice.status !== "ARCHIVED" && (
                               <button
                                 type="button"
-                                className="practice-archive-button"
+                                className="icon-button"
                                 onClick={() => handleArchivePractice(practice)}
                                 disabled={Boolean(actionPracticeId)}
+                                title={
+                                  actionPracticeId === practice.id
+                                    ? "Memproses..."
+                                    : `Arsipkan ${practice.title}`
+                                }
+                                aria-label={`Arsipkan ${practice.title}`}
                               >
-                                {actionPracticeId === practice.id
-                                  ? "Memproses..."
-                                  : "Arsipkan"}
+                                <IconArchive size={16} />
                               </button>
                             )}
                             {practice.status === "DRAFT" &&

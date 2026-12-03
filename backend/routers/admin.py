@@ -329,6 +329,24 @@ def get_admin_dashboard_summary(
         .count()
     )
 
+    published_practices = (
+        db.query(Practice)
+        .filter(Practice.status == "PUBLISHED")
+        .count()
+    )
+
+    draft_practices = (
+        db.query(Practice)
+        .filter(Practice.status == "DRAFT")
+        .count()
+    )
+
+    practice_attempts_completed = (
+        db.query(PracticeAttempt)
+        .filter(PracticeAttempt.status == "COMPLETED")
+        .count()
+    )
+
     # ------------------------------------------------------------
     # KOMPOSISI BANK SOAL
     #
@@ -399,6 +417,24 @@ def get_admin_dashboard_summary(
         )
         .scalar()
     ) or 0
+
+    source_rows = (
+        db.query(
+            func.upper(func.coalesce(Question.source, "MANUAL")),
+            func.count(Question.id),
+        )
+        .join(Subject, Subject.id == Question.subject_id)
+        .filter(
+            Question.is_active == True,
+            Subject.is_active == True,
+        )
+        .group_by(func.upper(func.coalesce(Question.source, "MANUAL")))
+        .all()
+    )
+    source_counts = {str(src): count for src, count in source_rows}
+    manual_count = source_counts.get("MANUAL", 0)
+    ai_count = source_counts.get("AI", 0)
+    other_source_count = max(0, total_active_questions - manual_count - ai_count)
 
     # ------------------------------------------------------------
     # PANEL "PERLU PERHATIAN"
@@ -484,12 +520,20 @@ def get_admin_dashboard_summary(
             "total_students": total_students,
             "total_tryouts": total_tryouts,
             "active_tryouts": active_tryouts,
+            "published_practices": published_practices,
+            "draft_practices": draft_practices,
+            "practice_attempts_completed": practice_attempts_completed,
         },
 
         "question_bank": {
             "subjects": question_bank_subjects,
             "total_active": total_active_questions,
             "unused_count": unused_questions,
+            "source_breakdown": {
+                "manual": manual_count,
+                "ai": ai_count,
+                "other": other_source_count,
+            },
         },
 
         "attention": _compose_attention(

@@ -6,6 +6,21 @@ Semua perubahan penting pada proyek **TKA-AI (TKA Tryout)** didokumentasikan di 
 
 ---
 
+## [v04.1] - 2026-12-03 (Pembaruan Dashboard Siswa/Guru/Admin, Penyelarasan UI & Tabel Aksi)
+
+### Ditambahkan
+- **Integrasi Modul Latihan pada Dashboard**:
+  - **Dashboard Siswa** ([StudentDashboard.jsx](frontend/src/components/dashboard/StudentDashboard.jsx), [student.py](backend/routers/student.py)): menambahkan kartu pratinjau **Latihan Mandiri**, tombol pintas ke `/student/practices`, serta tautan aksi *"Latih mapel ini →"* pada mata pelajaran paling lemah.
+  - **Dashboard Guru** ([TeacherDashboard.jsx](frontend/src/components/dashboard/TeacherDashboard.jsx), [teacher.py](backend/routers/teacher.py)): menambahkan ringkasan paket Latihan, jumlah soal tanpa pembahasan, badge **Status AI** (`aiCardStatus`), serta shortcut ke **Kelola Latihan** (`/practices`) dan **Laporan & Analisis** (`/teacher/reports`).
+  - **Dashboard Admin** ([AdminDashboard.jsx](frontend/src/components/dashboard/AdminDashboard.jsx), [admin.py](backend/routers/admin.py)): menambahkan ringkasan **Paket Latihan Mandiri**, proporsi sumber soal aktif (**Manual** vs **AI**), tautan mapel di **Komposisi Bank Soal**, serta akses cepat ke **Laporan & Analisis** dan **Status Sistem & AI**.
+
+### Diubah
+- **Penyelarasan Tab Database Pengaturan** ([DbSchemaTab.jsx](frontend/src/components/settings/DbSchemaTab.jsx)): menyamakan gaya kartu, tipografi, peringatan, dan tombol aksi dengan tab **Keamanan** (`settings.css`).
+- **Tata Letak Filter & Tabel Manajemen**: menyederhanakan filter Bank Soal menjadi 2 baris ([QuestionFilters.jsx](frontend/src/components/QuestionFilters.jsx)), memperlebar kolom teks soal ([QuestionTable.jsx](frontend/src/components/QuestionTable.jsx)), dan menata tombol aksi agar tetap 1 baris tanpa scroll horizontal pada Bank Soal, Paket Tryout ([TryoutTable.jsx](frontend/src/components/TryoutTable.jsx)), dan Manajemen Latihan ([PracticeManagement.jsx](frontend/src/pages/PracticeManagement.jsx)).
+- **Optimasi Load Dashboard Admin** ([useDashboard.js](frontend/src/hooks/useDashboard.js)): menghapus pemanggilan `getSystemStatus()` yang tidak terpakai saat membuka Dashboard Admin agar tidak memicu pengecekan jaringan provider AI berulang.
+
+---
+
 ## [v04] - 2026-12-03 (Mode Demo Read-Only, Data Master, Optimasi Bank Soal & Metadata Kurikulum AI)
 
 ### Ditambahkan

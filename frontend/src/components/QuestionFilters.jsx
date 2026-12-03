@@ -34,6 +34,22 @@ export default function QuestionFilters({
                     ))}
                   </select>
                 </div>
+
+                <div className="filter-group">
+                  <select
+                    value={sourceFilter}
+                    onChange={(e) => setSourceFilter(e.target.value)}
+                    className="search-input"
+                    aria-label="Filter sumber soal"
+                  >
+                    <option value="">Semua Sumber</option>
+                    {QUESTION_SOURCES.map((src) => (
+                      <option key={src.value} value={src.value}>
+                        {src.filterLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <button
@@ -122,22 +138,6 @@ export default function QuestionFilters({
                     <option value="WITH_IMAGE">Ada Gambar</option>
 
                     <option value="WITHOUT_IMAGE">Tanpa Gambar</option>
-                  </select>
-                </div>
-
-                <div className="filter-group">
-                  <select
-                    value={sourceFilter}
-                    onChange={(e) => setSourceFilter(e.target.value)}
-                    className="search-input"
-                    aria-label="Filter sumber soal"
-                  >
-                    <option value="">Semua Sumber</option>
-                    {QUESTION_SOURCES.map((src) => (
-                      <option key={src.value} value={src.value}>
-                        {src.filterLabel}
-                      </option>
-                    ))}
                   </select>
                 </div>
               </div>

@@ -103,14 +103,14 @@ export default function TryoutTable({
         </div>
       ) : (
         <div className="table-container">
-          <table className="score-table">
+          <table className="score-table management-fit-table">
             <colgroup>
-              <col style={{ width: "32%" }} />
-              <col style={{ width: "9%" }} />
-              <col style={{ width: "11%" }} />
-              <col style={{ width: "20%" }} />
-              <col style={{ width: "11%" }} />
-              <col style={{ width: "17%" }} />
+              <col style={{ width: "29%" }} />
+              <col style={{ width: "7%" }} />
+              <col style={{ width: "10%" }} />
+              <col style={{ width: "18%" }} />
+              <col style={{ width: "10%" }} />
+              <col style={{ width: "26%" }} />
             </colgroup>
 
             <thead>
@@ -179,7 +179,10 @@ export default function TryoutTable({
                     </td>
 
                     <td className="is-center is-nowrap">
-                      <div className="action-buttons management-table-actions">
+                      <div
+                        className="action-buttons management-table-actions"
+                        style={{ flexWrap: "nowrap", gap: 4 }}
+                      >
                         <button
                           className="edit-button"
                           onClick={() => openEditModal(tryout)}

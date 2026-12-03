@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import (
     Answer,
     Attempt,
+    Practice,
     Question,
     Result,
     Student,
@@ -17,7 +18,7 @@ from models import (
 )
 from roles import Role
 from schemas import TeacherProfileUpdate
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -225,6 +226,32 @@ def get_teacher_dashboard_summary(
         .count()
     )
 
+    total_latihan = (
+        db.query(Practice)
+        .filter(Practice.created_by == current_user.id)
+        .count()
+    )
+
+    published_latihan = (
+        db.query(Practice)
+        .filter(Practice.created_by == current_user.id)
+        .filter(Practice.status == "PUBLISHED")
+        .count()
+    )
+
+    soal_tanpa_pembahasan = (
+        db.query(Question)
+        .filter(Question.created_by == current_user.id)
+        .filter(Question.is_active.is_(True))
+        .filter(
+            or_(
+                Question.explanation.is_(None),
+                func.trim(Question.explanation) == "",
+            )
+        )
+        .count()
+    )
+
     completed_attempts_query = (
         db.query(Attempt)
         .join(Tryout, Tryout.id == Attempt.tryout_id)
@@ -255,11 +282,21 @@ def get_teacher_dashboard_summary(
         .first()
     )
 
+    latest_practice = (
+        db.query(Practice)
+        .filter(Practice.created_by == current_user.id)
+        .order_by(Practice.id.desc())
+        .first()
+    )
+
     return {
 
         "stats": {
             "total_soal": total_soal,
             "total_tryout": total_tryout,
+            "total_latihan": total_latihan,
+            "published_latihan": published_latihan,
+            "soal_tanpa_pembahasan": soal_tanpa_pembahasan,
             "total_peserta": total_peserta,
             "total_hasil": total_hasil,
         },
@@ -280,6 +317,15 @@ def get_teacher_dashboard_summary(
                     "title": latest_tryout.title,
                 }
                 if latest_tryout else None
+            ),
+
+            "latest_practice": (
+                {
+                    "id": latest_practice.id,
+                    "title": latest_practice.title,
+                    "status": latest_practice.status,
+                }
+                if latest_practice else None
             ),
 
         },

@@ -4,13 +4,19 @@ import "../ScoreTable.css";
 import {
   IconBarChart,
   IconClipboard,
+  IconCpu,
   IconGraduationCap,
   IconNotebook,
+  IconTarget,
+  IconTrendingUp,
 } from "../Icons";
 import { truncateText } from "../../utils/dashboardUtils";
 
 export default function TeacherDashboard({ data }) {
   const {
+    aiCardError,
+    aiCardLoading,
+    aiCardStatus,
     teacherStats,
     teacherActivity,
     dashFailed,
@@ -18,6 +24,18 @@ export default function TeacherDashboard({ data }) {
     show,
     navigate,
   } = data;
+
+  const aiBadgeClass = aiCardLoading
+    ? "is-none"
+    : aiCardError || !aiCardStatus?.online
+      ? "is-fail"
+      : "is-pass";
+
+  const aiBadgeLabel = aiCardLoading
+    ? "Memeriksa AI..."
+    : aiCardError || !aiCardStatus?.online
+      ? "AI Tidak Terhubung"
+      : `AI Siap (${aiCardStatus.active_provider || "Aktif"})`;
   return (
     <>
         <div className="stat-grid dashboard-stat-grid">
@@ -25,14 +43,28 @@ export default function TeacherDashboard({ data }) {
             icon={<IconNotebook />}
             title="Soal Saya"
             value={show(teacherStats.totalSoal)}
-            description="Soal dibuat"
+            description={
+              dashLoading
+                ? "Memuat…"
+                : dashFailed
+                  ? "Gagal dimuat"
+                  : teacherStats.soalTanpaPembahasan > 0
+                    ? `${teacherStats.soalTanpaPembahasan} tanpa pembahasan`
+                    : "Semua soal aktif berpembahasan"
+            }
           />
 
           <StatCard
             icon={<IconClipboard />}
             title="Tryout Saya"
             value={show(teacherStats.totalTryout)}
-            description="Paket tryout"
+            description={
+              dashLoading
+                ? "Memuat…"
+                : dashFailed
+                  ? "Gagal dimuat"
+                  : `${teacherStats.publishedLatihan ?? 0}/${teacherStats.totalLatihan ?? 0} latihan terbit`
+            }
           />
 
           <StatCard
@@ -62,6 +94,14 @@ export default function TeacherDashboard({ data }) {
 
                 <p>Aktivitas pengelolaan pembelajaran</p>
               </div>
+              <span
+                className={`score-badge ${aiBadgeClass}`}
+                title={aiCardStatus?.reason || aiCardError || "Status layanan generator soal AI"}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <IconCpu size={14} />
+                {aiBadgeLabel}
+              </span>
             </div>
 
             <div className="activity-list">
@@ -125,6 +165,35 @@ export default function TeacherDashboard({ data }) {
                   </span>
                 )}
               </Link>
+
+              <Link
+                to="/practices"
+                className="activity-item activity-item-clickable"
+              >
+                <div className="activity-icon">
+                  <IconTarget size={18} />
+                </div>
+
+                <div className="activity-content">
+                  <strong>Latihan Mandiri</strong>
+
+                  <span>
+                    {dashLoading
+                      ? "Memuat aktivitas latihan..."
+                      : dashFailed
+                        ? "Gagal dimuat"
+                        : teacherActivity.latestPractice
+                          ? `${teacherActivity.latestPractice.title} (${teacherStats.publishedLatihan ?? 0} terbit)`
+                          : "Belum ada latihan yang Anda buat"}
+                  </span>
+                </div>
+
+                {!dashLoading && !dashFailed && !teacherActivity.latestPractice && (
+                  <span className="activity-cta">
+                    + Buat Latihan
+                  </span>
+                )}
+              </Link>
             </div>
           </section>
 
@@ -139,6 +208,7 @@ export default function TeacherDashboard({ data }) {
 
             <div className="quick-menu">
               <button
+                type="button"
                 className="quick-menu-item"
                 onClick={() => navigate("/questions")}
               >
@@ -149,11 +219,12 @@ export default function TeacherDashboard({ data }) {
                 <div>
                   <strong>Bank Soal</strong>
 
-                  <small>Kelola soal</small>
+                  <small>Kelola &amp; generate soal</small>
                 </div>
               </button>
 
               <button
+                type="button"
                 className="quick-menu-item"
                 onClick={() => navigate("/tryouts")}
               >
@@ -162,13 +233,30 @@ export default function TeacherDashboard({ data }) {
                 </span>
 
                 <div>
-                  <strong>Buat Tryout</strong>
+                  <strong>Paket Tryout</strong>
 
-                  <small>Buat paket tryout</small>
+                  <small>Buat &amp; kelola tryout</small>
                 </div>
               </button>
 
               <button
+                type="button"
+                className="quick-menu-item"
+                onClick={() => navigate("/practices")}
+              >
+                <span>
+                  <IconTarget size={20} />
+                </span>
+
+                <div>
+                  <strong>Kelola Latihan</strong>
+
+                  <small>Latihan mandiri siswa</small>
+                </div>
+              </button>
+
+              <button
+                type="button"
                 className="quick-menu-item"
                 onClick={() => navigate("/teacher/scores")}
               >
@@ -180,6 +268,22 @@ export default function TeacherDashboard({ data }) {
                   <strong>Hasil Peserta</strong>
 
                   <small>Lihat hasil tryout</small>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="quick-menu-item"
+                onClick={() => navigate("/teacher/reports")}
+              >
+                <span>
+                  <IconTrendingUp size={20} />
+                </span>
+
+                <div>
+                  <strong>Laporan &amp; Analisis</strong>
+
+                  <small>Statistik &amp; butir soal</small>
                 </div>
               </button>
             </div>
