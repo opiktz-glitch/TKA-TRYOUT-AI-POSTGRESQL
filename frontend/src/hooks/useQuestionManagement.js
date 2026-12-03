@@ -540,7 +540,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
   // OPEN / CLOSE MODAL GENERATE SOAL AI
   // ======================================================
 
-  function openAiModal() {
+  function openAiModal(prefill = null) {
     // Mode TAMBAH: pastikan tidak "menempel" ke soal manapun,
     // supaya hasil generate nanti disimpan sebagai soal BARU.
     setEditingQuestion(null);
@@ -548,7 +548,19 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
     setAiReplaceMode(false);
 
-    setAiForm(createEmptyAiForm());
+    const baseForm = createEmptyAiForm();
+    if (prefill && typeof prefill === "object") {
+      setAiForm({
+        ...baseForm,
+        subject_id: prefill.subject_id ? String(prefill.subject_id) : baseForm.subject_id,
+        difficulty: prefill.difficulty || baseForm.difficulty,
+        materi: prefill.materi || baseForm.materi,
+        additional_instruction:
+          prefill.additional_instruction || baseForm.additional_instruction,
+      });
+    } else {
+      setAiForm(baseForm);
+    }
 
     setAiError("");
 

@@ -1148,3 +1148,28 @@ class DifficultyReclassifyBatchResponse(BaseModel):
     next_after_id: int
     items: list[DifficultyReclassifyItem] = Field(default_factory=list)
     message: str
+
+
+class TopicCoverageItem(BaseModel):
+    materi: str
+    sub_materi: str
+    fase: str | None = None
+    kelas: str | None = None
+    in_catalog: bool = True
+    total_questions: int = 0
+    easy_count: int = 0
+    medium_count: int = 0
+    hard_count: int = 0
+
+
+class QuestionCoverageResponse(BaseModel):
+    subject_id: int
+    subject_name: str
+    has_catalog: bool
+    total_questions: int
+    unclassified_count: int
+    catalog_total_topics: int
+    catalog_covered_topics: int
+    catalog_missing_topics: int
+    catalog_items: list[TopicCoverageItem] = Field(default_factory=list)
+    other_items: list[TopicCoverageItem] = Field(default_factory=list)

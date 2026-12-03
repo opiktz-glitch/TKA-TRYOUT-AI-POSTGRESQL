@@ -2510,3 +2510,16 @@ export async function reclassifyDifficultyBatch({
     },
   });
 }
+
+export async function getQuestionCoverageSummary({
+  subjectId,
+  onlyMine = false,
+} = {}) {
+  const params = new URLSearchParams({
+    subject_id: String(subjectId),
+  });
+  if (onlyMine) {
+    params.set("only_mine", "true");
+  }
+  return apiFetch(`/api/questions/coverage-summary?${params.toString()}`);
+}

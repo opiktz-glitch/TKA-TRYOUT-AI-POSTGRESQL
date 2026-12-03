@@ -14,6 +14,7 @@ import ImportDocumentModal from "../components/ImportDocumentModal";
 import ImportImageButton from "../components/ImportImageButton";
 import DuplicateScanner from "../components/DuplicateScanner";
 import DifficultyCalibrationModal from "../components/DifficultyCalibrationModal";
+import QuestionCoverageModal from "../components/QuestionCoverageModal";
 import { OPTION_CODES, OPTION_CODES_MCMA, DIFFICULTIES } from "../data/questionConstants";
 import { useQuestionManagement } from "../hooks/useQuestionManagement";
 
@@ -142,6 +143,7 @@ function QuestionManagement() {
   const [showDuplicateScanner, setShowDuplicateScanner] = React.useState(false);
 
   const [showCalibrationModal, setShowCalibrationModal] = React.useState(false);
+  const [showCoverageModal, setShowCoverageModal] = React.useState(false);
   const [openActionMenu, setOpenActionMenu] = React.useState(null);
   const actionsContainerRef = React.useRef(null);
 
@@ -246,6 +248,17 @@ function QuestionManagement() {
                     }}
                   >
                     📊 Kalibrasi &amp; Evaluasi Kesulitan
+                  </button>
+                  <button
+                    type="button"
+                    className="management-action-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenActionMenu(null);
+                      setShowCoverageModal(true);
+                    }}
+                  >
+                    📚 Ringkasan &amp; Cakupan Materi
                   </button>
                 </div>
               </div>
@@ -483,6 +496,16 @@ function QuestionManagement() {
           subjects={subjects}
           onClose={() => setShowCalibrationModal(false)}
           onApplied={() => loadQuestions()}
+        />
+      )}
+
+      {showCoverageModal && (
+        <QuestionCoverageModal
+          subjects={subjects}
+          initialSubjectId={subjectFilter}
+          onlyMine={onlyMine}
+          onClose={() => setShowCoverageModal(false)}
+          onCreateAiForTopic={(prefill) => aiGate.run(() => openAiModal(prefill))}
         />
       )}
 

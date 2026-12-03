@@ -45,6 +45,8 @@ from schemas import (
     DifficultyReclassifyBatchRequest,
     DifficultyReclassifyBatchResponse,
     DifficultyReclassifyItem,
+    QuestionCoverageResponse,
+    TopicCoverageItem,
     QuestionCreate,
     QuestionListResponse,
     QuestionResponse,
@@ -585,6 +587,138 @@ def get_questions(
         "data": questions,
         "total": total
     }
+
+
+@router.get("/coverage-summary", response_model=QuestionCoverageResponse)
+def get_question_coverage_summary(
+    subject_id: int = Query(...),
+    only_mine: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
+):
+    subject = db.query(Subject).filter(Subject.id == subject_id).first()
+    if not subject:
+        raise HTTPException(status_code=404, detail="Mata pelajaran tidak ditemukan")
+
+    query = (
+        db.query(
+            Question.materi,
+            Question.sub_materi,
+            Question.fase,
+            Question.kelas,
+            Question.difficulty,
+            func.count(Question.id).label("cnt"),
+        )
+        .filter(
+            Question.subject_id == subject_id,
+            Question.is_active == True,
+        )
+    )
+    if current_user.role == Role.GURU or only_mine:
+        query = query.filter(Question.created_by == current_user.id)
+
+    rows = query.group_by(
+        Question.materi,
+        Question.sub_materi,
+        Question.fase,
+        Question.kelas,
+        Question.difficulty,
+    ).all()
+
+    total_questions = 0
+    unclassified_count = 0
+    grouped_counts: dict[tuple[str, str], dict] = {}
+
+    for row in rows:
+        cnt = int(row.cnt or 0)
+        total_questions += cnt
+        materi_clean = (row.materi or "").strip()
+        sub_clean = (row.sub_materi or "").strip()
+
+        if not materi_clean:
+            unclassified_count += cnt
+            continue
+
+        key = (materi_clean.lower(), sub_clean.lower())
+        bucket = grouped_counts.setdefault(
+            key,
+            {
+                "materi": materi_clean,
+                "sub_materi": sub_clean or "-",
+                "fase": row.fase,
+                "kelas": row.kelas,
+                "total": 0,
+                "EASY": 0,
+                "MEDIUM": 0,
+                "HARD": 0,
+            },
+        )
+        bucket["total"] += cnt
+        diff = (row.difficulty or "").strip().upper()
+        if diff in ("EASY", "MEDIUM", "HARD"):
+            bucket[diff] += cnt
+
+    catalog = curriculum_catalog.find_subject_catalog(subject.name)
+    catalog_items: list[TopicCoverageItem] = []
+    matched_keys: set[tuple[str, str]] = set()
+
+    if catalog:
+        for elemen in catalog.get("elemen", []):
+            materi_name = elemen["materi"]
+            for sub_name, fase_name, kelas_name in elemen.get("topics", []):
+                key = (materi_name.lower(), sub_name.lower())
+                matched_keys.add(key)
+                stats = grouped_counts.get(key)
+                catalog_items.append(
+                    TopicCoverageItem(
+                        materi=materi_name,
+                        sub_materi=sub_name,
+                        fase=fase_name,
+                        kelas=kelas_name,
+                        in_catalog=True,
+                        total_questions=stats["total"] if stats else 0,
+                        easy_count=stats["EASY"] if stats else 0,
+                        medium_count=stats["MEDIUM"] if stats else 0,
+                        hard_count=stats["HARD"] if stats else 0,
+                    )
+                )
+
+    other_items: list[TopicCoverageItem] = []
+    for key, stats in grouped_counts.items():
+        if key in matched_keys:
+            continue
+        other_items.append(
+            TopicCoverageItem(
+                materi=stats["materi"],
+                sub_materi=stats["sub_materi"],
+                fase=stats["fase"],
+                kelas=stats["kelas"],
+                in_catalog=False,
+                total_questions=stats["total"],
+                easy_count=stats["EASY"],
+                medium_count=stats["MEDIUM"],
+                hard_count=stats["HARD"],
+            )
+        )
+
+    other_items.sort(key=lambda item: (-item.total_questions, item.materi, item.sub_materi))
+
+    catalog_total_topics = len(catalog_items)
+    catalog_covered_topics = sum(1 for item in catalog_items if item.total_questions > 0)
+    catalog_missing_topics = catalog_total_topics - catalog_covered_topics
+
+    return QuestionCoverageResponse(
+        subject_id=subject.id,
+        subject_name=subject.name,
+        has_catalog=bool(catalog),
+        total_questions=total_questions,
+        unclassified_count=unclassified_count,
+        catalog_total_topics=catalog_total_topics,
+        catalog_covered_topics=catalog_covered_topics,
+        catalog_missing_topics=catalog_missing_topics,
+        catalog_items=catalog_items,
+        other_items=other_items,
+    )
 
 
 def _suggest_empirical_difficulty(accuracy_percentage: float) -> str:
