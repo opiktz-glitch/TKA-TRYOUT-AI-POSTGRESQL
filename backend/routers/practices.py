@@ -366,6 +366,9 @@ def list_practice_question_bank(
     page: int = 1,
     limit: int = 100,
     search: str | None = None,
+    fase: str | None = None,
+    kelas: str | None = None,
+    materi: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
 ):
@@ -385,6 +388,12 @@ def list_practice_question_bank(
         query = query.filter(Question.created_by == current_user.id)
     if search and search.strip():
         query = query.filter(Question.question_text.ilike(f"%{search.strip()}%"))
+    if fase:
+        query = query.filter(Question.fase == fase)
+    if kelas:
+        query = query.filter(Question.kelas == kelas)
+    if materi and materi.strip():
+        query = query.filter(Question.materi.ilike(f"%{materi.strip()}%"))
 
     total = query.count()
     questions = (

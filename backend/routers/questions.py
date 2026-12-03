@@ -3,6 +3,7 @@ import random
 import re
 
 import ai_providers
+import curriculum_catalog
 import document_parser
 import image_service
 from database import get_db
@@ -34,6 +35,9 @@ from schemas import (
     AIQuestionGenerateResponse,
     AIVerifyAnswerRequest,
     AIVerifyAnswerResponse,
+    AutoTagBatchRequest,
+    AutoTagBatchResponse,
+    AutoTagQuestionResponse,
     QuestionCreate,
     QuestionListResponse,
     QuestionResponse,
@@ -476,6 +480,9 @@ def get_questions(
     subject_id: int | None = None,
     question_type: str | None = None,
     difficulty: str | None = None,
+    fase: str | None = None,
+    kelas: str | None = None,
+    materi: str | None = None,
     is_active: bool | None = None,
     explanation_status: str | None = None,
     has_image: bool | None = None,
@@ -502,6 +509,15 @@ def get_questions(
 
     if difficulty:
         query = query.filter(Question.difficulty == difficulty)
+
+    if fase:
+        query = query.filter(Question.fase == fase)
+
+    if kelas:
+        query = query.filter(Question.kelas == kelas)
+
+    if materi and materi.strip():
+        query = query.filter(Question.materi.ilike(f"%{materi.strip()}%"))
 
     if is_active is not None:
         query = query.filter(Question.is_active == is_active)
@@ -669,6 +685,8 @@ def build_ai_prompt(
         if with_image else ""
     )
 
+    curriculum_instruction = curriculum_catalog.format_curriculum_instruction(subject_name)
+
     if question_type == "TRUE_FALSE":
         return f"""Bertindaklah sebagai Ahli Penyusun Kurikulum dan Pembuat Soal Evaluasi Pendidikan (TKA / Tes Kompetensi Akademik) untuk tingkat SD Kelas 6.
 Tolong buatkan SATU butir soal Pilihan Ganda Kompleks (Kategori Benar-Salah){image_kind_word} untuk mata pelajaran {subject_name}, dengan topik materi: "{materi.strip()}".
@@ -681,10 +699,15 @@ Setiap soal harus mengikuti struktur dan kriteria berikut:
 - Pernyataan: Buatlah TEPAT 4 pernyataan (options) terpisah yang berkaitan dengan stimulus tersebut. Tuliskan teks pernyataannya langsung di dalam array `options`.
 - Pembahasan: JANGAN menyebut abjad opsi (seperti "Jawaban A" atau "Opsi 1"), karena urutan akan diacak sistem. Sebutkan langsung isi teks/nilainya dalam penjelasan.
 {instruction_line}
+- {curriculum_instruction}
 
 Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, dengan format persis seperti ini:
 {{
 {image_field_line}  "question_text": "Tuliskan narasi stimulus/kasus diikuti dengan kalimat instruksinya di sini (gabungkan jadi satu string panjang).",
+  "materi": "Nama elemen materi",
+  "sub_materi": "Nama sub materi/topik",
+  "fase": "Fase C",
+  "kelas": "Kelas 6",
   "options": [
     {{"option_code": "1", "option_text": "...", "is_correct": true}},
     {{"option_code": "2", "option_text": "...", "is_correct": false}},
@@ -707,12 +730,17 @@ Setiap soal harus mengikuti struktur dan kriteria berikut:
 - Pilihan Jawaban: Buatlah TEPAT 4 pilihan jawaban (1, 2, 3, 4) yang berisi teks berbeda satu sama lain.
 - Pembahasan: JANGAN menyebut kode opsi (seperti "Jawaban 1" atau "Opsi 2"), karena urutan akan diacak sistem. Sebutkan langsung isi teks/nilainya dalam penjelasan.
 {instruction_line}
+- {curriculum_instruction}
 
 PENTING: Karena ini soal Pilihan Ganda Kompleks, HARUS ADA LEBIH DARI SATU jawaban yang benar (is_correct: true). Tandai mana saja opsi yang benar. Sertakan juga pembahasan singkat yang logis.
 
 Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, dengan format persis seperti ini:
 {{
 {image_field_line}  "question_text": "Tuliskan narasi stimulus/cerita diikuti dengan kalimat pertanyaannya di sini.",
+  "materi": "Nama elemen materi",
+  "sub_materi": "Nama sub materi/topik",
+  "fase": "Fase C",
+  "kelas": "Kelas 6",
   "options": [
     {{"option_code": "1", "option_text": "...", "is_correct": true}},
     {{"option_code": "2", "option_text": "...", "is_correct": false}},
@@ -735,6 +763,7 @@ Setiap soal harus mengikuti struktur dan kriteria berikut:
 - Pilihan Jawaban: Keempat pilihan (A-D) harus berisi teks yang BERBEDA satu sama lain, jangan ada dua pilihan dengan isi yang sama persis atau hanya beda kata sedikit tapi maknanya identik.
 - Pembahasan: JANGAN menyebut abjad opsi (seperti "Jawaban A" atau "Opsi B"), karena urutan A-D akan diacak otomatis oleh sistem. Sebutkan langsung isi teks/nilainya dalam penjelasan.
 {instruction_line}
+- {curriculum_instruction}
 
 Soal harus memiliki tepat 4 pilihan jawaban dengan kode A, B, C, D, dan hanya SATU pilihan yang benar. Sertakan juga pembahasan singkat yang menjelaskan kenapa jawaban itu benar.
 
@@ -743,6 +772,10 @@ PENTING - urutan berpikir: Tentukan dan HITUNG dulu jawaban yang benar secara ma
 Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, dengan format persis seperti ini:
 {{
 {image_field_line}  "question_text": "Tuliskan narasi cerita atau stimulus diikuti dengan kalimat tanya di sini.",
+  "materi": "Nama elemen materi",
+  "sub_materi": "Nama sub materi/topik",
+  "fase": "Fase C",
+  "kelas": "Kelas 6",
   "correct_answer_text": "isi jawaban yang benar, sama persis dengan salah satu option_text di bawah",
   "options": [
     {{"option_code": "A", "option_text": "...", "is_correct": false}},
@@ -1354,12 +1387,24 @@ async def generate_question_ai(
                 db, question_text, options, flagged_code,
             )
 
+    tags = curriculum_catalog.normalize_curriculum_tags(
+        subject.name,
+        ai_result.get("materi"),
+        ai_result.get("sub_materi"),
+        ai_result.get("fase"),
+        ai_result.get("kelas"),
+    )
+
     return AIQuestionGenerateResponse(
         subject_id=subject.id,
         question_text=question_text,
         question_type=request_data.question_type,
         difficulty=request_data.difficulty,
         explanation=explanation,
+        materi=tags["materi"],
+        sub_materi=tags["sub_materi"],
+        fase=tags["fase"],
+        kelas=tags["kelas"],
         points=1,
         options=options,
         image_description=image_description,
@@ -2113,6 +2158,8 @@ def build_document_extract_prompt(subject_name: str, chunk_text: str, question_t
     independen -- lihat build_explanation_prompt).
     """
 
+    curriculum_instruction = curriculum_catalog.format_curriculum_instruction(subject_name)
+
     if question_type == "TRUE_FALSE":
         return f"""Anda sedang membantu seorang guru mata pelajaran {subject_name} memindahkan soal-soal BENAR-SALAH MAJEMUK (Pilihan Ganda Kompleks) yang SUDAH ADA di sebuah dokumen lama ke sistem baru.
 
@@ -2129,12 +2176,17 @@ Untuk SETIAP soal Benar-Salah yang Anda temukan di teks di atas (bisa 0 kalau me
 - Untuk soal dengan pilihan/kategori benar/salah (mis. "Sesuai / Tidak Sesuai", "Fakta / Opini"), salin label positifnya ke "true_label" (mis. "Sesuai") dan label negatifnya ke "false_label" (mis. "Tidak Sesuai"). Jika tidak disebutkan eksplisit di soal, isi dengan "Benar" dan "Salah".
 - JANGAN menandai atau menebak pernyataan mana yang benar atau salah, walaupun dokumen mencantumkannya -- itu akan ditentukan guru secara manual setelah diimpor.
 - JANGAN sertakan pembahasan/penjelasan apa pun.
+- {curriculum_instruction}
 
 Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, format persis seperti ini:
 {{
   "questions": [
     {{
       "question_text": "...",
+      "materi": "...",
+      "sub_materi": "...",
+      "fase": "Fase C",
+      "kelas": "Kelas 6",
       "true_label": "Benar",
       "false_label": "Salah",
       "options": [
@@ -2159,12 +2211,17 @@ Untuk SETIAP soal Pilihan Ganda Kompleks yang Anda temukan di teks di atas (bisa
 - Salin SETIAP opsi/pilihan jawabannya ke dalam array "options", masing-masing dengan "option_code" (1, 2, 3, 4) dan "option_text" (isi pilihannya). Jika dokumen aslinya memakai A/B/C/D, ubahlah menjadi 1/2/3/4 secara berurutan.
 - Walaupun ini soal pilihan ganda kompleks, JANGAN menandai atau menebak opsi mana yang benar, biarkan guru yang menandainya nanti.
 - JANGAN sertakan pembahasan/penjelasan apa pun.
+- {curriculum_instruction}
 
 Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, format persis seperti ini:
 {{
   "questions": [
     {{
       "question_text": "...",
+      "materi": "...",
+      "sub_materi": "...",
+      "fase": "Fase C",
+      "kelas": "Kelas 6",
       "options": [
         {{
           "option_code": "1",
@@ -2194,12 +2251,17 @@ Untuk SETIAP soal pilihan ganda yang Anda temukan di teks di atas (bisa 0 kalau 
 - Salin SEMUA pilihan jawaban yang ada (boleh kurang dari 4 kalau memang begitu di dokumen aslinya) ke "options", masing-masing dengan "option_code" (huruf sesuai dokumen, atau A/B/C/D berurutan kalau dokumen tidak memberi huruf) dan "option_text".
 - JANGAN menandai atau menebak jawaban mana yang benar, walaupun dokumen mencantumkan kunci jawabannya -- itu akan ditentukan guru secara manual setelah diimpor.
 - JANGAN sertakan pembahasan/penjelasan apa pun.
+- {curriculum_instruction}
 
 Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, format persis seperti ini:
 {{
   "questions": [
     {{
       "question_text": "...",
+      "materi": "...",
+      "sub_materi": "...",
+      "fase": "Fase C",
+      "kelas": "Kelas 6",
       "options": [
         {{"option_code": "A", "option_text": "..."}}
       ]
@@ -2510,12 +2572,24 @@ async def process_document_chunk(
             str(raw_question.get("explanation", "")).strip()
         ) or None
 
+        tags = curriculum_catalog.normalize_curriculum_tags(
+            subject.name,
+            raw_question.get("materi"),
+            raw_question.get("sub_materi"),
+            raw_question.get("fase"),
+            raw_question.get("kelas"),
+        )
+
         extracted_questions.append(
             AIExtractedQuestion(
                 question_text=question_text,
                 question_type=payload.question_type,
                 difficulty="MEDIUM",
                 explanation=explanation,
+                materi=tags["materi"],
+                sub_materi=tags["sub_materi"],
+                fase=tags["fase"],
+                kelas=tags["kelas"],
                 points=1,
                 options=options,
                 warning=options_warning,
@@ -2578,12 +2652,24 @@ def create_question(
             detail="Mata pelajaran tidak aktif"
         )
 
+    tags = curriculum_catalog.normalize_curriculum_tags(
+        subject.name,
+        question_data.materi,
+        question_data.sub_materi,
+        question_data.fase,
+        question_data.kelas,
+    )
+
     question = Question(
         subject_id=question_data.subject_id,
         question_text=question_data.question_text.strip(),
         question_type=question_data.question_type,
         difficulty=question_data.difficulty,
         explanation=question_data.explanation,
+        materi=tags["materi"],
+        sub_materi=tags["sub_materi"],
+        fase=tags["fase"],
+        kelas=tags["kelas"],
         points=question_data.points,
         true_label=getattr(question_data, "true_label", None),
         false_label=getattr(question_data, "false_label", None),
@@ -2726,6 +2812,27 @@ def update_question(
     question.explanation = (
         question_data.explanation
     )
+
+    if any(
+        val is not None
+        for val in (
+            question_data.materi,
+            question_data.sub_materi,
+            question_data.fase,
+            question_data.kelas,
+        )
+    ):
+        tags = curriculum_catalog.normalize_curriculum_tags(
+            subject.name,
+            question_data.materi,
+            question_data.sub_materi,
+            question_data.fase,
+            question_data.kelas,
+        )
+        question.materi = tags["materi"]
+        question.sub_materi = tags["sub_materi"]
+        question.fase = tags["fase"]
+        question.kelas = tags["kelas"]
 
     question.points = (
         question_data.points
@@ -3056,6 +3163,167 @@ def delete_question_image(
     )
 
     return question
+
+
+def _parse_auto_tag_items(ai_result) -> list[dict]:
+    if isinstance(ai_result, dict):
+        items = ai_result.get("items")
+        if isinstance(items, list):
+            return [item for item in items if isinstance(item, dict)]
+        if "question_id" in ai_result or "materi" in ai_result:
+            return [ai_result]
+    elif isinstance(ai_result, list):
+        return [item for item in ai_result if isinstance(item, dict)]
+    return []
+
+
+@router.post("/auto-tag-batch", response_model=AutoTagBatchResponse)
+async def auto_tag_questions_batch(
+    request_data: AutoTagBatchRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
+    base_query = db.query(Question).filter(
+        (Question.materi == None)
+        | (Question.materi == "")
+        | (Question.fase == None)
+        | (Question.fase == "")
+        | (Question.kelas == None)
+        | (Question.kelas == "")
+    )
+    if current_user.role == Role.GURU or request_data.only_mine:
+        base_query = base_query.filter(Question.created_by == current_user.id)
+    if request_data.subject_id is not None:
+        base_query = base_query.filter(Question.subject_id == request_data.subject_id)
+
+    total_untagged = base_query.count()
+    if total_untagged == 0:
+        return AutoTagBatchResponse(
+            processed_count=0,
+            remaining_count=0,
+            items=[],
+            message="Semua soal sudah memiliki metadata kurikulum.",
+        )
+
+    batch_questions = (
+        base_query.order_by(Question.id.desc()).limit(request_data.limit).all()
+    )
+    subject_ids = {q.subject_id for q in batch_questions}
+    subjects_by_id = {
+        s.id: s.name
+        for s in db.query(Subject).filter(Subject.id.in_(subject_ids)).all()
+    }
+
+    prompt_items = [
+        {
+            "id": q.id,
+            "subject_name": subjects_by_id.get(q.subject_id, "Umum"),
+            "question_text": q.question_text,
+        }
+        for q in batch_questions
+    ]
+    prompt = curriculum_catalog.build_auto_tag_prompt(prompt_items)
+    ai_result = await ai_providers.call_active_provider(prompt, db, larger_output=True)
+    parsed_items = _parse_auto_tag_items(ai_result)
+    parsed_by_id = {}
+    for item in parsed_items:
+        qid = item.get("question_id")
+        if qid is not None:
+            try:
+                parsed_by_id[int(qid)] = item
+            except (TypeError, ValueError):
+                continue
+
+    updated_items: list[AutoTagQuestionResponse] = []
+    for question in batch_questions:
+        raw_tag = parsed_by_id.get(question.id)
+        if not raw_tag:
+            continue
+        tags = curriculum_catalog.normalize_curriculum_tags(
+            subjects_by_id.get(question.subject_id),
+            raw_tag.get("materi"),
+            raw_tag.get("sub_materi"),
+            raw_tag.get("fase"),
+            raw_tag.get("kelas"),
+        )
+        question.materi = tags["materi"]
+        question.sub_materi = tags["sub_materi"]
+        question.fase = tags["fase"]
+        question.kelas = tags["kelas"]
+        updated_items.append(
+            AutoTagQuestionResponse(
+                question_id=question.id,
+                materi=question.materi,
+                sub_materi=question.sub_materi,
+                fase=question.fase,
+                kelas=question.kelas,
+            )
+        )
+
+    db.commit()
+    remaining = max(0, total_untagged - len(updated_items))
+    return AutoTagBatchResponse(
+        processed_count=len(updated_items),
+        remaining_count=remaining,
+        items=updated_items,
+        message=(
+            f"{len(updated_items)} soal berhasil diklasifikasikan"
+            + (f", tersisa {remaining} soal lagi." if remaining > 0 else ".")
+        ),
+    )
+
+
+@router.post("/{question_id}/auto-tag", response_model=AutoTagQuestionResponse)
+async def auto_tag_single_question(
+    question_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
+    question = db.query(Question).filter(Question.id == question_id).first()
+    if not question:
+        raise HTTPException(status_code=404, detail="Soal tidak ditemukan")
+    if current_user.role == Role.GURU and question.created_by != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Guru hanya dapat mengklasifikasikan soal yang dibuat sendiri.",
+        )
+
+    subject = db.query(Subject).filter(Subject.id == question.subject_id).first()
+    subject_name = subject.name if subject else None
+
+    prompt = curriculum_catalog.build_auto_tag_prompt(
+        [
+            {
+                "id": question.id,
+                "subject_name": subject_name or "Umum",
+                "question_text": question.question_text,
+            }
+        ]
+    )
+    ai_result = await ai_providers.call_active_provider(prompt, db, larger_output=False)
+    parsed_items = _parse_auto_tag_items(ai_result)
+    raw_tag = parsed_items[0] if parsed_items else {}
+
+    tags = curriculum_catalog.normalize_curriculum_tags(
+        subject_name,
+        raw_tag.get("materi"),
+        raw_tag.get("sub_materi"),
+        raw_tag.get("fase"),
+        raw_tag.get("kelas"),
+    )
+    question.materi = tags["materi"]
+    question.sub_materi = tags["sub_materi"]
+    question.fase = tags["fase"]
+    question.kelas = tags["kelas"]
+    db.commit()
+
+    return AutoTagQuestionResponse(
+        question_id=question.id,
+        materi=question.materi,
+        sub_materi=question.sub_materi,
+        fase=question.fase,
+        kelas=question.kelas,
+    )
 
 
 import difflib

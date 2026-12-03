@@ -350,7 +350,77 @@ showModal,
                 </div>
               </div>
 
-
+              <details style={{ marginTop: 8, marginBottom: 12 }}>
+                <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                  Metadata Kurikulum (Opsional — terisi otomatis oleh AI)
+                </summary>
+                <div className="form-row" style={{ marginTop: 10 }}>
+                  <div className="form-group">
+                    <label htmlFor="question-fase">Fase</label>
+                    <select
+                      id="question-fase"
+                      name="fase"
+                      value={form.fase || ""}
+                      onChange={handleChange}
+                      disabled={saving}
+                    >
+                      <option value="">Otomatis (AI)</option>
+                      <option value="Fase A">Fase A (Kelas 1-2)</option>
+                      <option value="Fase B">Fase B (Kelas 3-4)</option>
+                      <option value="Fase C">Fase C (Kelas 5-6)</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="question-kelas">Kelas</label>
+                    <select
+                      id="question-kelas"
+                      name="kelas"
+                      value={form.kelas || ""}
+                      onChange={handleChange}
+                      disabled={saving}
+                    >
+                      <option value="">Otomatis (AI)</option>
+                      <option value="Kelas 1">Kelas 1</option>
+                      <option value="Kelas 2">Kelas 2</option>
+                      <option value="Kelas 3">Kelas 3</option>
+                      <option value="Kelas 4">Kelas 4</option>
+                      <option value="Kelas 5">Kelas 5</option>
+                      <option value="Kelas 6">Kelas 6</option>
+                      <option value="Kelas 1-2">Kelas 1-2</option>
+                      <option value="Kelas 3-4">Kelas 3-4</option>
+                      <option value="Kelas 5-6">Kelas 5-6</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label htmlFor="question-materi">Materi</label>
+                    <input
+                      id="question-materi"
+                      type="text"
+                      name="materi"
+                      value={form.materi || ""}
+                      onChange={handleChange}
+                      placeholder="Kosongkan untuk diisi otomatis AI"
+                      maxLength={150}
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="question-sub-materi">Sub Materi</label>
+                    <input
+                      id="question-sub-materi"
+                      type="text"
+                      name="sub_materi"
+                      value={form.sub_materi || ""}
+                      onChange={handleChange}
+                      placeholder="Kosongkan untuk diisi otomatis AI"
+                      maxLength={150}
+                      disabled={saving}
+                    />
+                  </div>
+                </div>
+              </details>
 
               <div className="modal-footer">
                 <button

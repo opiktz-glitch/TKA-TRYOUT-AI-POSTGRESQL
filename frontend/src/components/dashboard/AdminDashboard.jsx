@@ -12,9 +12,39 @@ import {
 import { truncateText, MIN_QUESTIONS_PER_CELL, getBankBadgeClass, formatBytes, attentionBadgeStyle } from "../../utils/dashboardUtils";
 
 export default function AdminDashboard({ data }) {
-  const { adminStats, attention, dashFailed, dashLoading, show, navigate, liveStats, questionBank } = data;
+  const { adminStats, attention, dashFailed, dashLoading, dbSchemaStatus, show, navigate, liveStats, questionBank } = data;
   return (
     <>
+        {dbSchemaStatus?.needs_update && (
+          <div
+            className="warning-message"
+            role="alert"
+            style={{
+              marginBottom: 16,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+            }}
+          >
+            <span>
+              <strong>Database belum diperbarui:</strong> skema database saat ini{" "}
+              {dbSchemaStatus.current_version === 0
+                ? "v0 (belum tercatat)"
+                : `v${dbSchemaStatus.current_version}`}
+              , sedangkan aplikasi membutuhkan <strong>v{dbSchemaStatus.target_version}</strong>.
+            </span>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => navigate("/admin/settings?tab=database")}
+            >
+              Perbarui Database
+            </button>
+          </div>
+        )}
+
         <div className="stat-grid dashboard-stat-grid">
           <StatCard
             icon={<IconGraduationCap />}

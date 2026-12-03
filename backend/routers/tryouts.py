@@ -462,7 +462,15 @@ def _validate_scope(scope: str):
         )
 
 
-def _bank_filters(current_user, subject_id, scope, search):
+def _bank_filters(
+    current_user,
+    subject_id,
+    scope,
+    search,
+    fase: str | None = None,
+    kelas: str | None = None,
+    materi: str | None = None,
+):
     """Kumpulan kondisi WHERE bank soal (tanpa filter kesulitan)."""
 
     conditions = [
@@ -473,6 +481,20 @@ def _bank_filters(current_user, subject_id, scope, search):
     if scope == "mine":
         conditions.append(
             Question.created_by == current_user.id
+        )
+
+    if fase:
+        conditions.append(Question.fase == fase)
+
+    if kelas:
+        conditions.append(Question.kelas == kelas)
+
+    if materi and materi.strip():
+        conditions.append(
+            Question.materi.ilike(
+                f"%{_escape_like(materi.strip())}%",
+                escape="\\",
+            )
         )
 
     keyword = (search or "").strip()
@@ -513,6 +535,10 @@ def _bank_query(db: Session):
             Question.question_text,
             Question.question_type,
             Question.difficulty,
+            Question.materi,
+            Question.sub_materi,
+            Question.fase,
+            Question.kelas,
             Question.created_by,
             Question.image_data.is_not(None).label("has_image"),
             User.full_name.label("creator_full_name"),
@@ -529,6 +555,10 @@ def _bank_item(row, current_user):
         "question_text": _shorten_text(row.question_text),
         "question_type": row.question_type,
         "difficulty": row.difficulty,
+        "materi": row.materi,
+        "sub_materi": row.sub_materi,
+        "fase": row.fase,
+        "kelas": row.kelas,
         "has_image": bool(row.has_image),
         "created_by": row.created_by,
         "created_by_name": (
@@ -548,6 +578,9 @@ def get_available_questions(
     difficulty: str | None = None,
     scope: str = "all",
     search: str | None = None,
+    fase: str | None = None,
+    kelas: str | None = None,
+    materi: str | None = None,
     page: int = 1,
     page_size: int = 25,
     db: Session = Depends(get_db),
@@ -567,7 +600,7 @@ def get_available_questions(
     page_size = max(1, min(page_size, BANK_PAGE_SIZE_MAX))
 
     conditions = _bank_filters(
-        current_user, subject_id, scope, search
+        current_user, subject_id, scope, search, fase, kelas, materi
     )
 
     # -----------------------------------------------------
@@ -1233,4 +1266,4 @@ def get_item_analysis(
         "tryout_title": tryout.title,
         "total_attempts": total_attempts,
         "questions": questions_stats
-    }
+    }

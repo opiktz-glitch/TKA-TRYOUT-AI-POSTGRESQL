@@ -4,6 +4,9 @@
 
 - Buat perubahan yang terarah dan sesuai pola yang sudah digunakan proyek. Jangan mengubah hal di luar kebutuhan.
 - Periksa seluruh pemakaian terkait agar perubahan konsisten di backend, frontend, dan database.
+- Tangani akar masalah secara tuntas, hindari duplikasi logika, dan jaga agar setiap perubahan bebas error (lint, build, sintaks, dan tes unit terkait harus lulus sebelum selesai).
+- Untuk query daftar di PostgreSQL (Neon), hindari memuat kolom berat (`BYTEA` seperti `image_data`) atau menarik seluruh tabel ke frontend tanpa paginasi server-side.
+- Setiap penambahan kolom atau index database wajib didaftarkan sebagai migrasi berversi yang idempoten di `backend/db_migrations.py` agar dapat diterapkan lewat **Pengaturan → Pembaruan Database**.
 - Jangan menyatakan build atau tes berhasil jika belum dijalankan dan hasilnya belum diperiksa.
 - Jangan pernah menampilkan, menyalin ke dokumentasi, atau melakukan commit kredensial dari file `.env`.
 

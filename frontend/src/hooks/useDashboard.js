@@ -7,7 +7,8 @@ import {
   getTeacherDashboardSummary,
   getStudentDashboardSummary,
   getSystemStatus,
-  getAIStatus
+  getAIStatus,
+  getDbSchemaStatus,
 } from "../services/api";
 import { readDashboardCache, writeDashboardCache } from "../services/dashboardCache";
 import { LIVE_REFRESH_MS, roleCacheKey } from "../utils/dashboardUtils";
@@ -118,6 +119,7 @@ export function useDashboard() {
   );
 
   // INFORMASI SISTEM (API, Database, Auth, AI/Ollama)
+  const [dbSchemaStatus, setDbSchemaStatus] = useState(null);
   const [systemStatus, setSystemStatus] = useState(
     () => cached.system ?? null
   );
@@ -326,6 +328,9 @@ export function useDashboard() {
   }
 
   async function loadAdminData(currentUser) {
+    getDbSchemaStatus()
+      .then((status) => setDbSchemaStatus(status))
+      .catch(() => {});
     const data = await getAdminDashboardSummary();
 
     const nextStats = {
@@ -433,6 +438,7 @@ export function useDashboard() {
     attention,
     dashFailed,
     dashLoading,
+    dbSchemaStatus,
     liveStats,
     navigate,
     questionBank,

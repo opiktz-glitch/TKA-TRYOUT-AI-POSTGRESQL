@@ -7,9 +7,10 @@ from pathlib import Path
 
 import ai_providers
 import auth
+import db_migrations
 from scripts import backup_postgres
 from config import DATABASE_URL, POSTGRES_BACKUP_ENABLED
-from database import get_db
+from database import engine, get_db
 from dependencies import require_role
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -19,6 +20,8 @@ from schemas import (
     AIProvidersResponse,
     AIProviderUpdate,
     AIStatusResponse,
+    DbSchemaStatusResponse,
+    DbSchemaUpdateResponse,
     PostgresBackupAvailabilityResponse,
     PostgresBackupDeleteResponse,
     PostgresBackupFileResponse,
@@ -881,3 +884,25 @@ def rotate_secret_key(
             "(termasuk sesi Anda saat ini) akan diminta login ulang."
         ),
     )
+
+
+@router.get(
+    "/db-schema",
+    response_model=DbSchemaStatusResponse,
+)
+def get_db_schema_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN)),
+):
+    return db_migrations.get_schema_status(db)
+
+
+@router.post(
+    "/db-schema/update",
+    response_model=DbSchemaUpdateResponse,
+)
+def update_db_schema(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN)),
+):
+    return db_migrations.run_pending_migrations(db, engine)

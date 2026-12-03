@@ -1,10 +1,10 @@
 // Forced Vite Reload - 2026-09-25T14:34:00+07:00
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
-  getSecretKeyStatus, getNetworkInfo, getAIProviders, getPostgresBackupStatus,
-  updateSecretKey, rotateSecretKey, updateActiveProvider, updateProviderConfig, clearProviderConfig,
+  getSecretKeyStatus, getNetworkInfo, getAIProviders, getPostgresBackupStatus, getDbSchemaStatus,
+  updateSecretKey, rotateSecretKey, updateActiveProvider, updateProviderConfig, clearProviderConfig, updateDbSchema,
 } from "../services/api";
 
 
@@ -12,6 +12,7 @@ const TABS = [
   { key: "profile", label: "Profil Saya" },
   { key: "ai-model", label: "AI" },
   { key: "security", label: "Keamanan" },
+  { key: "database", label: "Pembaruan Database" },
   { key: "backup", label: "Backup Database" },
   { key: "network", label: "Jaringan" },
 ];
@@ -19,9 +20,17 @@ const TABS = [
 export function useAdminSettings() {
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { logout } = useAuth();
 
-  const [activeTab, setActiveTab] = useState("profile");
+  const tabParam = searchParams.get("tab");
+  const initialTab = TABS.some((t) => t.key === tabParam) ? tabParam : "profile";
+  const [activeTab, setActiveTabState] = useState(initialTab);
+
+  function setActiveTab(tabKey) {
+    setActiveTabState(tabKey);
+    setSearchParams(tabKey === "profile" ? {} : { tab: tabKey });
+  }
 
   // ======================================================
   // PROVIDER AI — GENERIK
@@ -90,11 +99,18 @@ export function useAdminSettings() {
   const [backupEnabled, setBackupEnabled] = useState(false);
   const [backupStatusError, setBackupStatusError] = useState("");
 
+  const [dbSchemaStatus, setDbSchemaStatus] = useState(null);
+  const [dbSchemaLoading, setDbSchemaLoading] = useState(true);
+  const [dbSchemaError, setDbSchemaError] = useState("");
+  const [dbSchemaUpdating, setDbSchemaUpdating] = useState(false);
+  const [dbSchemaSuccess, setDbSchemaSuccess] = useState("");
+
   useEffect(() => {
     loadProviders();
     loadSecretKeyStatus();
     loadNetworkInfo();
     loadPostgresBackupStatus();
+    loadDbSchemaStatus();
   }, []);
 
   useEffect(() => {
@@ -472,6 +488,36 @@ export function useAdminSettings() {
     }
   }
 
+  async function loadDbSchemaStatus() {
+    setDbSchemaLoading(true);
+    setDbSchemaError("");
+    try {
+      const data = await getDbSchemaStatus();
+      setDbSchemaStatus(data);
+    } catch (err) {
+      console.error("GET DB SCHEMA STATUS ERROR:", err);
+      setDbSchemaError(err.message || "Gagal memeriksa versi skema database.");
+    } finally {
+      setDbSchemaLoading(false);
+    }
+  }
+
+  async function handleUpdateDbSchema() {
+    setDbSchemaUpdating(true);
+    setDbSchemaError("");
+    setDbSchemaSuccess("");
+    try {
+      const result = await updateDbSchema();
+      setDbSchemaSuccess(result.message || "Skema database berhasil diperbarui.");
+      await loadDbSchemaStatus();
+    } catch (err) {
+      console.error("UPDATE DB SCHEMA ERROR:", err);
+      setDbSchemaError(err.message || "Gagal memperbarui skema database.");
+    } finally {
+      setDbSchemaUpdating(false);
+    }
+  }
+
   return {
     activeTab,
     backupStatusError,
@@ -480,6 +526,11 @@ export function useAdminSettings() {
     configError,
     configSaving,
     configSuccess,
+    dbSchemaError,
+    dbSchemaLoading,
+    dbSchemaStatus,
+    dbSchemaSuccess,
+    dbSchemaUpdating,
     forceLogoutAfterSecretKeyChange,
     handleClearProviderConfig,
     handleResetBaseUrl,
@@ -487,6 +538,8 @@ export function useAdminSettings() {
     handleSaveProvider,
     handleSaveProviderConfig,
     handleSaveSecretKey,
+    handleUpdateDbSchema,
+    loadDbSchemaStatus,
     loadNetworkInfo,
     loadPostgresBackupStatus,
     loadProviders,

@@ -141,9 +141,13 @@ function TryoutQuestionPicker({
   // =====================================================
 
   const [searchInput, setSearchInput] = useState("");
+  const [materiInput, setMateriInput] = useState("");
 
   const [query, setQuery] = useState({
     difficulty: "",
+    fase: "",
+    kelas: "",
+    materi: "",
     scope: defaultScope,
     search: "",
     page: 1,
@@ -209,6 +213,9 @@ function TryoutQuestionPicker({
 
     getAvailableQuestions(subjectId, {
       difficulty: query.difficulty,
+      fase: query.fase,
+      kelas: query.kelas,
+      materi: query.materi,
       scope: query.scope,
       search: query.search,
       page: query.page,
@@ -238,14 +245,17 @@ function TryoutQuestionPicker({
   useEffect(() => {
     const timer = setTimeout(() => {
       const keyword = searchInput.trim();
+      const materiKeyword = materiInput.trim();
 
       setQuery((prev) =>
-        prev.search === keyword ? prev : { ...prev, search: keyword, page: 1 }
+        prev.search === keyword && prev.materi === materiKeyword
+          ? prev
+          : { ...prev, search: keyword, materi: materiKeyword, page: 1 }
       );
     }, SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, materiInput]);
 
   // Halaman/daftar berganti -> titik awal shift-klik tidak berlaku lagi.
   useEffect(() => {
@@ -706,6 +716,54 @@ function TryoutQuestionPicker({
         </button>
       </div>
 
+      <div className="tqp-toolbar" style={{ marginTop: 8, gap: 8, flexWrap: "wrap" }}>
+        <select
+          value={query.fase}
+          onChange={(e) =>
+            setQuery((prev) => ({ ...prev, fase: e.target.value, page: 1 }))
+          }
+          disabled={disabled}
+          aria-label="Filter fase soal"
+          style={{ minWidth: 140 }}
+        >
+          <option value="">Semua Fase</option>
+          <option value="Fase A">Fase A (Kls 1-2)</option>
+          <option value="Fase B">Fase B (Kls 3-4)</option>
+          <option value="Fase C">Fase C (Kls 5-6)</option>
+        </select>
+
+        <select
+          value={query.kelas}
+          onChange={(e) =>
+            setQuery((prev) => ({ ...prev, kelas: e.target.value, page: 1 }))
+          }
+          disabled={disabled}
+          aria-label="Filter kelas soal"
+          style={{ minWidth: 130 }}
+        >
+          <option value="">Semua Kelas</option>
+          <option value="Kelas 1">Kelas 1</option>
+          <option value="Kelas 2">Kelas 2</option>
+          <option value="Kelas 3">Kelas 3</option>
+          <option value="Kelas 4">Kelas 4</option>
+          <option value="Kelas 5">Kelas 5</option>
+          <option value="Kelas 6">Kelas 6</option>
+          <option value="Kelas 1-2">Kelas 1-2</option>
+          <option value="Kelas 3-4">Kelas 3-4</option>
+          <option value="Kelas 5-6">Kelas 5-6</option>
+        </select>
+
+        <input
+          type="text"
+          value={materiInput}
+          onChange={(e) => setMateriInput(e.target.value)}
+          placeholder="Filter materi..."
+          disabled={disabled}
+          aria-label="Filter materi soal"
+          style={{ flex: "1 1 180px", minWidth: 160 }}
+        />
+      </div>
+
       {/* ---------------- PILIH ACAK ---------------- */}
 
       {showRandom && (
@@ -902,6 +960,14 @@ function TryoutQuestionPicker({
 
                         {question.has_image && (
                           <span className="tqp-tag">Gambar</span>
+                        )}
+
+                        {(question.fase || question.kelas || question.materi) && (
+                          <span className="tqp-tag">
+                            {[question.fase, question.kelas, question.materi]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
                         )}
 
                         <span className="tqp-tag">

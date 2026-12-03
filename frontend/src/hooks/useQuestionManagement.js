@@ -9,6 +9,8 @@ import {
   deleteQuestionImage,
   generateAIQuestion,
   previewAIPrompt,
+  autoTagQuestion,
+  autoTagQuestionsBatch,
 } from "../services/api";
 import { useAuth } from "../auth/AuthContext";
 import { ROLES } from "../constants/roles";
@@ -68,6 +70,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
   const [saving, setSaving] = useState(false);
 
   const [deletingId, setDeletingId] = useState(null);
+
+  const [autoTaggingBatch, setAutoTaggingBatch] = useState(false);
+  const [autoTagBatchStatus, setAutoTagBatchStatus] = useState("");
 
   // ======================================================
   // AI GENERATE SOAL
@@ -189,6 +194,20 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
   const [difficultyFilter, setDifficultyFilter] = useState("");
 
+  const [faseFilter, setFaseFilter] = useState("");
+
+  const [kelasFilter, setKelasFilter] = useState("");
+
+  const [materiFilter, setMateriFilter] = useState("");
+  const [debouncedMateri, setDebouncedMateri] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedMateri(materiFilter);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [materiFilter]);
+
   const [questionTypeFilter, setQuestionTypeFilter] = useState("");
 
   const [statusFilter, setStatusFilter] = useState("");
@@ -298,6 +317,10 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     true_label: "Benar",
     false_label: "Salah",
     explanation: "",
+    materi: "",
+    sub_materi: "",
+    fase: "",
+    kelas: "",
     points: 1,
     is_active: true,
 
@@ -339,6 +362,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
         search: debouncedSearch.trim(),
         subjectFilter,
         difficultyFilter,
+        faseFilter,
+        kelasFilter,
+        materiFilter: debouncedMateri.trim(),
         questionTypeFilter,
         statusFilter,
         explanationFilter,
@@ -360,6 +386,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     debouncedSearch,
     subjectFilter,
     difficultyFilter,
+    faseFilter,
+    kelasFilter,
+    debouncedMateri,
     questionTypeFilter,
     statusFilter,
     explanationFilter,
@@ -465,6 +494,10 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
       true_label: question.true_label || "Benar",
       false_label: question.false_label || "Salah",
       explanation: question.explanation || "",
+      materi: question.materi || "",
+      sub_materi: question.sub_materi || "",
+      fase: question.fase || "",
+      kelas: question.kelas || "",
       points: question.points ?? 1,
 
       is_active: question.is_active !== false,
@@ -749,6 +782,14 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
         explanation: result.explanation || "",
 
+        materi: result.materi || "",
+
+        sub_materi: result.sub_materi || "",
+
+        fase: result.fase || "",
+
+        kelas: result.kelas || "",
+
         // Mode ganti soal (edit): pertahankan poin & status aktif
         // soal LAMA, karena itu bukan sesuatu yang AI tentukan.
         // Mode tambah baru: pakai default dari hasil AI / 1.
@@ -986,6 +1027,14 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
         explanation: form.explanation.trim() || null,
 
+        materi: (form.materi || "").trim() || null,
+
+        sub_materi: (form.sub_materi || "").trim() || null,
+
+        fase: (form.fase || "").trim() || null,
+
+        kelas: (form.kelas || "").trim() || null,
+
         points: Number(form.points),
 
         is_active: form.is_active,
@@ -1057,6 +1106,12 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
       }
 
       await loadQuestions();
+
+      if (!data.materi || !data.fase || !data.kelas) {
+        autoTagQuestion(data.id)
+          .then(() => loadQuestions())
+          .catch(() => {});
+      }
 
       // Kalau langkah gambar gagal, modal SENGAJA tidak ditutup
       // otomatis -- biarkan guru lihat pesan errornya lalu klik
@@ -1154,6 +1209,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     debouncedSearch,
     subjectFilter,
     difficultyFilter,
+    faseFilter,
+    kelasFilter,
+    debouncedMateri,
     questionTypeFilter,
     statusFilter,
     explanationFilter,
@@ -1183,6 +1241,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     search ||
       subjectFilter ||
       difficultyFilter ||
+      faseFilter ||
+      kelasFilter ||
+      materiFilter ||
       questionTypeFilter ||
       statusFilter ||
       explanationFilter ||
@@ -1195,12 +1256,61 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setDebouncedSearch("");
     setSubjectFilter("");
     setDifficultyFilter("");
+    setFaseFilter("");
+    setKelasFilter("");
+    setMateriFilter("");
+    setDebouncedMateri("");
     setQuestionTypeFilter("");
     setStatusFilter("");
     setExplanationFilter("");
     setOnlyMine(false);
     setHasImageFilter("");
   };
+
+  async function handleAutoTagBatch() {
+    if (autoTaggingBatch) return;
+    setAutoTaggingBatch(true);
+    setAutoTagBatchStatus("Memulai klasifikasi otomatis...");
+    let totalProcessed = 0;
+
+    try {
+      while (true) {
+        const res = await autoTagQuestionsBatch({
+          limit: 15,
+          onlyMine,
+          subjectId: subjectFilter || null,
+        });
+        totalProcessed += res.processed_count || 0;
+
+        if (res.processed_count === 0 && res.remaining_count === 0) {
+          toast.success(res.message || "Semua soal sudah memiliki metadata kurikulum.");
+          break;
+        }
+
+        if (res.processed_count === 0) {
+          toast.error("AI tidak mengembalikan hasil klasifikasi untuk batch ini.");
+          break;
+        }
+
+        await loadQuestions();
+
+        if (res.remaining_count <= 0) {
+          toast.success(`Klasifikasi selesai: ${totalProcessed} soal berhasil ditandai.`);
+          break;
+        }
+
+        setAutoTagBatchStatus(
+          `Mengklasifikasikan... (${totalProcessed} selesai, ${res.remaining_count} tersisa)`
+        );
+      }
+    } catch (err) {
+      console.error("AUTO TAG BATCH ERROR:", err);
+      toast.error(err.message || "Gagal menjalankan klasifikasi otomatis AI");
+    } finally {
+      setAutoTaggingBatch(false);
+      setAutoTagBatchStatus("");
+    }
+  }
 
   // ======================================================
   // RENDER
@@ -1220,6 +1330,8 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     aiPromptLoading,
     aiReplaceMode,
     aiStep,
+    autoTagBatchStatus,
+    autoTaggingBatch,
     canDeleteQuestion,
     closeAiModal,
     closeModal,
@@ -1233,12 +1345,14 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     editAiGate,
     editingQuestion,
     explanationFilter,
+    faseFilter,
     filteredQuestions,
     form,
     getDifficultyLabel,
     getSubjectName,
     handleAiFormChange,
     handleAiGenerate,
+    handleAutoTagBatch,
     handleBackToAiForm,
     handleChange,
     handleCorrectAnswer,
@@ -1255,9 +1369,11 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     imagePreviewUrl,
     imageGate,
     importGate,
+    kelasFilter,
     loadQuestions,
     loadSubjects,
     loading,
+    materiFilter,
     onlyMine,
     openAddModal,
     openAiModal,
@@ -1285,6 +1401,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setCurrentPage,
     setDeletingId,
     setDifficultyFilter,
+    setFaseFilter,
+    setKelasFilter,
+    setMateriFilter,
     questionTypeFilter,
     setQuestionTypeFilter,
     setEditingQuestion,

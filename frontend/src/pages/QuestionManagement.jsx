@@ -42,6 +42,9 @@ function QuestionManagement() {
     currentPage,
     deletingId,
     difficultyFilter,
+    faseFilter,
+    kelasFilter,
+    materiFilter,
     editAiGate,
     editingQuestion,
     explanationFilter,
@@ -55,6 +58,9 @@ function QuestionManagement() {
     handleChange,
     handleCorrectAnswer,
     handleDelete,
+    handleAutoTagBatch,
+    autoTaggingBatch,
+    autoTagBatchStatus,
     handleImageFileChange,
     handleImported,
     handleImportedFromImage,
@@ -97,6 +103,9 @@ function QuestionManagement() {
     setCurrentPage,
     setDeletingId,
     setDifficultyFilter,
+    setFaseFilter,
+    setKelasFilter,
+    setMateriFilter,
     questionTypeFilter,
     setQuestionTypeFilter,
     setEditingQuestion,
@@ -179,6 +188,16 @@ function QuestionManagement() {
               <button
                 type="button"
                 className="secondary-button"
+                onClick={() => aiGate.run(handleAutoTagBatch)}
+                disabled={aiGate.checking || autoTaggingBatch}
+                title="Tandai otomatis Fase, Kelas, Materi, dan Sub Materi untuk soal lama yang belum memiliki metadata"
+              >
+                {autoTaggingBatch ? "Mengklasifikasikan..." : "✨ Klasifikasi Otomatis (AI)"}
+              </button>
+
+              <button
+                type="button"
+                className="secondary-button"
                 onClick={() => aiGate.run(openAiModal)}
                 disabled={aiGate.checking}
               >
@@ -206,6 +225,12 @@ function QuestionManagement() {
               setShowAdvancedFilter={setShowAdvancedFilter}
               difficultyFilter={difficultyFilter}
               setDifficultyFilter={setDifficultyFilter}
+              faseFilter={faseFilter}
+              setFaseFilter={setFaseFilter}
+              kelasFilter={kelasFilter}
+              setKelasFilter={setKelasFilter}
+              materiFilter={materiFilter}
+              setMateriFilter={setMateriFilter}
               questionTypeFilter={questionTypeFilter}
               setQuestionTypeFilter={setQuestionTypeFilter}
               statusFilter={statusFilter}
@@ -216,6 +241,12 @@ function QuestionManagement() {
               setHasImageFilter={setHasImageFilter}
               DIFFICULTIES={DIFFICULTIES}
             />
+
+            {autoTagBatchStatus && (
+              <div className="loading-message" role="status" style={{ marginBottom: 12 }}>
+                {autoTagBatchStatus}
+              </div>
+            )}
 
             {loading && questions.length === 0 && (
               <div className="loading-message">Memuat bank soal...</div>

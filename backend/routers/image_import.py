@@ -39,6 +39,7 @@ dan 2 baris "image_import" di main.py.
 import logging
 
 import ai_vision
+import curriculum_catalog
 import image_import_service
 from database import get_db
 from dependencies import require_role
@@ -157,6 +158,7 @@ def _parse_image_box(raw) -> dict | None:
 
 
 def build_image_extract_prompt(subject_name: str, question_type: str = "MULTIPLE_CHOICE") -> str:
+    curriculum_instruction = curriculum_catalog.format_curriculum_instruction(subject_name)
 
     if question_type == "TRUE_FALSE":
         return f"""Anda sedang membantu seorang guru mata pelajaran {subject_name} memindahkan soal-soal PGK Kategori (Pernyataan Benar/Salah, Ya/Tidak, Setuju/Tidak Setuju) yang SUDAH ADA di sebuah gambar ke sistem baru.
@@ -172,12 +174,17 @@ Untuk SETIAP soal PGK Kategori yang terlihat di gambar:
 - "explanation": Salin pembahasan kalau ada di gambar. Kalau tidak ada, isi string kosong.
 - "gambar_box": Kalau soal ini punya gambar/diagram pelengkap, isi kotak berformat [ymin, xmin, ymax, xmax] skala 0-1000. Kalau tidak ada, isi null.
 - "catatan": Isi pesan peringatan jika ada bagian terpotong/kabur.
+- {curriculum_instruction}
 
 Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, format persis seperti ini:
 {{
   "questions": [
     {{
       "question_text": "...",
+      "materi": "...",
+      "sub_materi": "...",
+      "fase": "Fase C",
+      "kelas": "Kelas 6",
       "true_label": "Benar",
       "false_label": "Salah",
       "options": [
@@ -207,12 +214,17 @@ Aturan penulisan:
 - Kalau soal punya gambar/diagram yang bisa dipotong sebagai satu kotak, cukup isi "gambar_box" -- JANGAN mendeskripsikan gambarnya di "question_text" (gambar akan dilampirkan otomatis). Hanya kalau gambarnya TIDAK bisa dipotong sebagai satu kotak (mis. pilihan jawaban berupa gambar), tulis deskripsi singkat dalam kurung siku di "question_text", mis. [Gambar: grafik batang penjualan 4 bulan], lalu jelaskan di "catatan".
 - Soal yang terpotong di batas atas/bawah gambar: tetap salin bagian yang terbaca, jangan dilengkapi sendiri, dan jelaskan di "catatan".
 - Abaikan teks yang bukan bagian soal (header, footer, nomor halaman, watermark, iklan, tombol aplikasi).
+- {curriculum_instruction}
 
 Jawab HANYA dengan JSON valid, tanpa teks lain, tanpa markdown, format persis seperti ini:
 {{
   "questions": [
     {{
       "question_text": "...",
+      "materi": "...",
+      "sub_materi": "...",
+      "fase": "Fase C",
+      "kelas": "Kelas 6",
       "options": [
         {{"option_code": "A", "option_text": "...", "is_correct": false}}
       ],
@@ -369,6 +381,14 @@ async def extract_questions_from_image(
             # sumbernya gambar.
             warnings.append(options_warning.replace("dokumen", "gambar"))
 
+        tags = curriculum_catalog.normalize_curriculum_tags(
+            subject.name,
+            raw_question.get("materi"),
+            raw_question.get("sub_materi"),
+            raw_question.get("fase"),
+            raw_question.get("kelas"),
+        )
+
         extracted.append(
             ImageExtractedQuestion(
                 question_text=question_text,
@@ -377,6 +397,10 @@ async def extract_questions_from_image(
                 false_label=raw_question.get("false_label", "Salah") if question_type == "TRUE_FALSE" else "Salah",
                 difficulty="MEDIUM",
                 explanation=explanation,
+                materi=tags["materi"],
+                sub_materi=tags["sub_materi"],
+                fase=tags["fase"],
+                kelas=tags["kelas"],
                 points=1,
                 options=options,
                 warning=" ".join(warnings) if warnings else None,

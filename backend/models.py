@@ -258,6 +258,30 @@ class Question(Base):
         nullable=True
     )
 
+    materi = Column(
+        String(150),
+        nullable=True,
+        index=True
+    )
+
+    sub_materi = Column(
+        String(150),
+        nullable=True,
+        index=True
+    )
+
+    fase = Column(
+        String(20),
+        nullable=True,
+        index=True
+    )
+
+    kelas = Column(
+        String(30),
+        nullable=True,
+        index=True
+    )
+
     points = Column(
         Float,
         default=1

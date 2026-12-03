@@ -155,6 +155,10 @@ class QuestionCreate(BaseModel):
     true_label: str | None = "Benar"
     false_label: str | None = "Salah"
     explanation: str | None = None
+    materi: str | None = None
+    sub_materi: str | None = None
+    fase: str | None = None
+    kelas: str | None = None
     points: float = 1
     is_active: bool = True
     options: list[QuestionOptionCreate]
@@ -168,6 +172,10 @@ class QuestionUpdate(BaseModel):
     true_label: str | None = "Benar"
     false_label: str | None = "Salah"
     explanation: str | None = None
+    materi: str | None = None
+    sub_materi: str | None = None
+    fase: str | None = None
+    kelas: str | None = None
     points: float = 1
     is_active: bool = True
     options: list[QuestionOptionCreate]
@@ -213,6 +221,10 @@ class AIQuestionGenerateResponse(BaseModel):
     question_type: str = "MULTIPLE_CHOICE"
     difficulty: str
     explanation: str | None = None
+    materi: str | None = None
+    sub_materi: str | None = None
+    fase: str | None = None
+    kelas: str | None = None
     points: float = 1
     options: list[QuestionOptionCreate]
 
@@ -328,6 +340,10 @@ class AIExtractedQuestion(BaseModel):
     true_label: str | None = "Benar"
     false_label: str | None = "Salah"
     explanation: str | None = None
+    materi: str | None = None
+    sub_materi: str | None = None
+    fase: str | None = None
+    kelas: str | None = None
     points: float = 1
     options: list[QuestionOptionCreate]
 
@@ -679,6 +695,10 @@ class QuestionResponse(BaseModel):
     true_label: str | None = "Benar"
     false_label: str | None = "Salah"
     explanation: str | None = None
+    materi: str | None = None
+    sub_materi: str | None = None
+    fase: str | None = None
+    kelas: str | None = None
     points: float
     is_active: bool
     created_by: int | None = None
@@ -1002,3 +1022,49 @@ class SubjectWeaknessAnalysis(BaseModel):
     wrong_count: int
     blank_count: int
     accuracy_percentage: float
+
+
+# ==========================================
+# DATABASE SCHEMA VERSION & UPDATE
+# ==========================================
+
+class PendingMigrationItem(BaseModel):
+    version: int
+    description: str
+
+
+class DbSchemaStatusResponse(BaseModel):
+    app_version: str
+    current_version: int
+    target_version: int
+    needs_update: bool
+    pending_migrations: list[PendingMigrationItem] = Field(default_factory=list)
+
+
+class DbSchemaUpdateResponse(BaseModel):
+    updated_from: int
+    current_version: int
+    target_version: int
+    applied_versions: list[int] = Field(default_factory=list)
+    message: str
+
+
+class AutoTagQuestionResponse(BaseModel):
+    question_id: int
+    materi: str | None = None
+    sub_materi: str | None = None
+    fase: str | None = None
+    kelas: str | None = None
+
+
+class AutoTagBatchRequest(BaseModel):
+    limit: int = Field(default=15, ge=1, le=25)
+    only_mine: bool = False
+    subject_id: int | None = None
+
+
+class AutoTagBatchResponse(BaseModel):
+    processed_count: int
+    remaining_count: int
+    items: list[AutoTagQuestionResponse] = Field(default_factory=list)
+    message: str

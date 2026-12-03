@@ -8,6 +8,7 @@ import ProfileTab from "../components/settings/ProfileTab";
 import NetworkTab from "../components/settings/NetworkTab";
 import AiModelTab from "../components/settings/AiModelTab";
 import SecurityTab from "../components/settings/SecurityTab";
+import DbSchemaTab from "../components/settings/DbSchemaTab";
 import PostgresBackupTab from "../components/settings/PostgresBackupTab";
 
 import "../components/settings/settings.css";
@@ -23,7 +24,8 @@ function AdminSettings() {
   const settingsData = useAdminSettings();
     const {
     activeTab, visibleTabs, setActiveTab,
-    networkInfo, networkLoading, networkError, backupEnabled, backupStatusError
+    networkInfo, networkLoading, networkError, backupEnabled, backupStatusError,
+    dbSchemaStatus,
   } = settingsData;
 
 
@@ -38,6 +40,21 @@ function AdminSettings() {
           <p>Kelola profil, keamanan akun, dan konfigurasi sistem</p>
         </div>
       </div>
+
+      {dbSchemaStatus?.needs_update && (
+        <div className="warning-message" role="alert" style={{ marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <span>
+            <strong>Skema database belum diperbarui:</strong> database pada{" "}
+            {dbSchemaStatus.current_version === 0 ? "v0" : `v${dbSchemaStatus.current_version}`},
+            aplikasi membutuhkan v{dbSchemaStatus.target_version}.
+          </span>
+          {activeTab !== "database" && (
+            <button type="button" className="primary-button" onClick={() => setActiveTab("database")}>
+              Buka Pembaruan Database
+            </button>
+          )}
+        </div>
+      )}
 
       {backupStatusError && (
         <div className="error-message" style={{ marginBottom: 16 }}>
@@ -89,6 +106,8 @@ function AdminSettings() {
       {/* ============================================= */}
 
       {activeTab === "security" && <SecurityTab data={settingsData} />}
+
+      {activeTab === "database" && <DbSchemaTab data={settingsData} />}
 
       {activeTab === "backup" && backupEnabled && <PostgresBackupTab />}
 

@@ -51,6 +51,18 @@ export default function QuestionTable({
                                   Bergambar
                                 </span>
                               )}
+                              {(question.fase || question.kelas || question.materi) && (
+                                <div className="score-secondary score-ellipsis" style={{ marginTop: 4 }}>
+                                  {[
+                                    question.fase,
+                                    question.kelas,
+                                    question.materi,
+                                    question.sub_materi,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </div>
+                              )}
                             </td>
 
                             <td className="is-center is-nowrap">
