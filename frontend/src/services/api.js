@@ -1473,47 +1473,34 @@ export async function getAvailableQuestions(subjectId, options = {}) {
 // Soal yang ID-nya ada di excludeIds tidak ikut diambil.
 
 export async function getRandomAvailableQuestions({
-
   subjectId,
-
   scope = "all",
-
   search = "",
-
+  kelas = "",
+  materi = "",
+  difficulty = "",
+  difficultyPreset = "",
   excludeIds = [],
-
   pg = 0,
-
   pgk = 0,
-
   bs = 0,
-
 }) {
-
   return apiFetch("/api/tryouts/available/questions/random", {
-
     method: "POST",
-
     body: {
-
       subject_id: Number(subjectId),
-
       scope,
-
       search: search && search.trim() ? search.trim() : null,
-
+      kelas: kelas || null,
+      materi: materi && materi.trim() ? materi.trim() : null,
+      difficulty: difficulty || null,
+      difficulty_preset: difficultyPreset || null,
       exclude_ids: excludeIds,
-
-      pg,
-
-      pgk,
-
-      bs,
-
+      pg: Number(pg) || 0,
+      pgk: Number(pgk) || 0,
+      bs: Number(bs) || 0,
     },
-
   });
-
 }
 
 

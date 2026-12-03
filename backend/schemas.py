@@ -581,6 +581,10 @@ class PracticeQuestionPickerItem(BaseModel):
     id: int
     question_text: str
     question_type: str
+    difficulty: str | None = None
+    kelas: str | None = None
+    materi: str | None = None
+    sub_materi: str | None = None
     is_active: bool
     has_image: bool
     options: list[PracticeQuestionPickerOption] = Field(default_factory=list)

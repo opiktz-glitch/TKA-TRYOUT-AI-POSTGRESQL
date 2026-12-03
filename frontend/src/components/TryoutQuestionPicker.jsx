@@ -147,11 +147,14 @@ function TryoutQuestionPicker({
 
   const [query, setQuery] = useState({
     difficulty: "",
+    kelas: "",
+    materi: "",
     scope: defaultScope,
     search: "",
     page: 1,
     pageSize: 25,
   });
+  const [difficultyPreset, setDifficultyPreset] = useState("balanced");
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -212,6 +215,8 @@ function TryoutQuestionPicker({
 
     getAvailableQuestions(subjectId, {
       difficulty: query.difficulty,
+      kelas: query.kelas,
+      materi: query.materi,
       scope: query.scope,
       search: query.search,
       page: query.page,
@@ -283,7 +288,14 @@ function TryoutQuestionPicker({
 
   function resetFilters() {
     setSearchInput("");
-    setQuery((prev) => ({ ...prev, search: "", difficulty: "", page: 1 }));
+    setQuery((prev) => ({
+      ...prev,
+      search: "",
+      difficulty: "",
+      kelas: "",
+      materi: "",
+      page: 1,
+    }));
   }
 
   function commitSearchNow() {
@@ -537,6 +549,10 @@ function TryoutQuestionPicker({
         subjectId,
         scope: query.scope,
         search: query.search,
+        kelas: query.kelas,
+        materi: query.materi,
+        difficulty: query.difficulty,
+        difficultyPreset: query.difficulty ? "" : difficultyPreset,
         excludeIds: selectedRef.current.map((item) =>
           Number(item.question_id)
         ),
@@ -625,7 +641,9 @@ function TryoutQuestionPicker({
     return Array.from(countsByKelas.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [selected]);
 
-  const hasActiveFilter = Boolean(query.search || query.difficulty);
+  const hasActiveFilter = Boolean(
+    query.search || query.difficulty || query.kelas || query.materi
+  );
 
   const firstShown = data && data.total > 0
     ? (data.page - 1) * data.page_size + 1
@@ -717,6 +735,50 @@ function TryoutQuestionPicker({
           ))}
         </div>
 
+        {(data?.available_kelas?.length > 0 || data?.available_materi?.length > 0) && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {data?.available_kelas?.length > 0 && (
+              <select
+                aria-label="Filter kelas"
+                className="tqp-select"
+                value={query.kelas}
+                onChange={(e) =>
+                  setQuery((prev) => ({ ...prev, kelas: e.target.value, page: 1 }))
+                }
+                disabled={disabled}
+                style={{ minHeight: 32, fontSize: 12.5, padding: "4px 8px", borderRadius: 6, border: "1px solid #d1d5db" }}
+              >
+                <option value="">Semua Kelas</option>
+                {data.available_kelas.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {data?.available_materi?.length > 0 && (
+              <select
+                aria-label="Filter materi"
+                className="tqp-select"
+                value={query.materi}
+                onChange={(e) =>
+                  setQuery((prev) => ({ ...prev, materi: e.target.value, page: 1 }))
+                }
+                disabled={disabled}
+                style={{ minHeight: 32, maxWidth: 220, fontSize: 12.5, padding: "4px 8px", borderRadius: 6, border: "1px solid #d1d5db" }}
+              >
+                <option value="">Semua Materi</option>
+                {data.available_materi.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
         <button
           type="button"
           className={`tqp-random-btn${showRandom ? " is-active" : ""}`}
@@ -736,6 +798,23 @@ function TryoutQuestionPicker({
                 <strong style={{ fontSize: 13 }}>Pilih soal acak</strong>
                 <span style={{ fontSize: 11, color: '#6b7280' }}>Berdasarkan filter aktif. Dilewati jika sudah terpilih.</span>
             </div>
+            {!query.difficulty && (
+              <label style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 12 }}>Komposisi</span>
+                <select
+                  aria-label="Komposisi tingkat kesulitan"
+                  value={difficultyPreset}
+                  onChange={(e) => setDifficultyPreset(e.target.value)}
+                  disabled={disabled || randomLoading}
+                  style={{ fontSize: 12, padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db' }}
+                >
+                  <option value="balanced">Standar (30% Mudah · 50% Sedang · 20% Sulit)</option>
+                  <option value="easy_focus">Pemahaman (50% Mudah · 40% Sedang · 10% Sulit)</option>
+                  <option value="hots_focus">HOTS (20% Mudah · 40% Sedang · 40% Sulit)</option>
+                  <option value="">Acak Bebas</option>
+                </select>
+              </label>
+            )}
             <label style={{ flexDirection: 'row', alignItems: 'center' }}>
               <span style={{ fontSize: 12 }}>
                 PG {data ? `(${formatNumber(typeCounts.MULTIPLE_CHOICE || 0)})` : ""}

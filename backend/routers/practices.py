@@ -372,6 +372,7 @@ def list_practice_question_bank(
     page: int = 1,
     limit: int = 100,
     search: str | None = None,
+    difficulty: str | None = None,
     fase: str | None = None,
     kelas: str | None = None,
     materi: str | None = None,
@@ -387,11 +388,17 @@ def list_practice_question_bank(
         Question.id,
         Question.question_text,
         Question.question_type,
+        Question.difficulty,
+        Question.kelas,
+        Question.materi,
+        Question.sub_materi,
         Question.is_active,
         Question.image_data.is_not(None).label("has_image"),
     ).filter(Question.subject_id == subject_id)
     if current_user.role == Role.GURU:
         query = query.filter(Question.created_by == current_user.id)
+    if difficulty and difficulty.strip():
+        query = query.filter(Question.difficulty == difficulty.strip().upper())
     if search and search.strip():
         like_kw = f"%{search.strip()}%"
         query = query.filter(
@@ -440,6 +447,10 @@ def list_practice_question_bank(
                 "id": question.id,
                 "question_text": question.question_text,
                 "question_type": question.question_type,
+                "difficulty": question.difficulty,
+                "kelas": question.kelas,
+                "materi": question.materi,
+                "sub_materi": question.sub_materi,
                 "is_active": question.is_active,
                 "has_image": question.has_image,
                 "options": options_by_question.get(question.id, []),

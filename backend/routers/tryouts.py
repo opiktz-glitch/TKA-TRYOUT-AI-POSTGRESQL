@@ -673,6 +673,34 @@ def get_available_questions(
         .all()
     )
 
+    meta_conditions = [
+        Question.subject_id == subject_id,
+        Question.is_active == True,
+    ]
+    if scope == "mine":
+        meta_conditions.append(Question.created_by == current_user.id)
+
+    available_kelas = sorted(
+        {
+            str(r[0]).strip()
+            for r in db.query(Question.kelas)
+            .filter(*meta_conditions, Question.kelas.isnot(None))
+            .distinct()
+            .all()
+            if r[0] and str(r[0]).strip()
+        }
+    )
+    available_materi = sorted(
+        {
+            str(r[0]).strip()
+            for r in db.query(Question.materi)
+            .filter(*meta_conditions, Question.materi.isnot(None))
+            .distinct()
+            .all()
+            if r[0] and str(r[0]).strip()
+        }
+    )
+
     return {
         "items": [_bank_item(row, current_user) for row in rows],
         "total": total,
@@ -681,6 +709,8 @@ def get_available_questions(
         "total_pages": total_pages,
         "difficulty_counts": difficulty_counts,
         "question_type_counts": question_type_counts,
+        "available_kelas": available_kelas,
+        "available_materi": available_materi,
     }
 
 
@@ -691,10 +721,21 @@ def get_available_questions(
 # memakai scope & pencarian yang sama dengan daftar di atas, dan
 # melewati soal yang sudah dipilih (exclude_ids).
 
+RANDOM_DIFFICULTY_PRESETS = {
+    "balanced": {"EASY": 0.30, "MEDIUM": 0.50, "HARD": 0.20},
+    "easy_focus": {"EASY": 0.50, "MEDIUM": 0.40, "HARD": 0.10},
+    "hots_focus": {"EASY": 0.20, "MEDIUM": 0.40, "HARD": 0.40},
+}
+
+
 class RandomPickRequest(BaseModel):
     subject_id: int
     scope: str = "all"
     search: str | None = None
+    kelas: str | None = None
+    materi: str | None = None
+    difficulty: str | None = None
+    difficulty_preset: str | None = None
     exclude_ids: list[int] = Field(
         default_factory=list,
         max_length=5000
@@ -702,6 +743,50 @@ class RandomPickRequest(BaseModel):
     pg: int = Field(default=0, ge=0, le=RANDOM_PICK_MAX_PER_DIFFICULTY)
     pgk: int = Field(default=0, ge=0, le=RANDOM_PICK_MAX_PER_DIFFICULTY)
     bs: int = Field(default=0, ge=0, le=RANDOM_PICK_MAX_PER_DIFFICULTY)
+
+
+def _sample_rows_with_preset(rows: list, wanted: int, preset_key: str | None) -> list:
+    import random
+
+    if len(rows) <= wanted:
+        return rows
+
+    ratios = RANDOM_DIFFICULTY_PRESETS.get(preset_key or "")
+    if not ratios:
+        return random.sample(rows, wanted)
+
+    buckets = {"EASY": [], "MEDIUM": [], "HARD": [], "OTHER": []}
+    for row in rows:
+        diff = getattr(row, "difficulty", None)
+        if diff in buckets:
+            buckets[diff].append(row)
+        else:
+            buckets["OTHER"].append(row)
+
+    selected = []
+    selected_ids = set()
+
+    quotas = {
+        "EASY": int(round(wanted * ratios["EASY"])),
+        "MEDIUM": int(round(wanted * ratios["MEDIUM"])),
+    }
+    quotas["HARD"] = max(0, wanted - quotas["EASY"] - quotas["MEDIUM"])
+
+    for diff_key in ("EASY", "MEDIUM", "HARD"):
+        pool = buckets[diff_key]
+        take = min(len(pool), quotas[diff_key])
+        if take > 0:
+            chosen = random.sample(pool, take)
+            selected.extend(chosen)
+            selected_ids.update(r.id for r in chosen)
+
+    shortfall = wanted - len(selected)
+    if shortfall > 0:
+        remaining_pool = [r for r in rows if r.id not in selected_ids]
+        if remaining_pool:
+            selected.extend(random.sample(remaining_pool, min(len(remaining_pool), shortfall)))
+
+    return selected
 
 
 @router.post("/available/questions/random")
@@ -715,9 +800,23 @@ def pick_random_questions(
 
     _validate_scope(data.scope)
 
+    if data.difficulty and data.difficulty not in ALLOWED_DIFFICULTIES:
+        raise HTTPException(
+            status_code=400,
+            detail="Difficulty tidak valid"
+        )
+
     conditions = _bank_filters(
-        current_user, data.subject_id, data.scope, data.search
+        current_user,
+        data.subject_id,
+        data.scope,
+        data.search,
+        kelas=data.kelas,
+        materi=data.materi,
     )
+
+    if data.difficulty:
+        conditions.append(Question.difficulty == data.difficulty)
 
     if data.exclude_ids:
         conditions.append(~Question.id.in_(data.exclude_ids))
@@ -745,15 +844,13 @@ def pick_random_questions(
                 Question.question_type == q_type
             )
         )
-        
-        # DEBUG DUMP
-        if q_type == "MULTIPLE_CHOICE":
-            pass # Removed debug dump
 
         rows = query.all()
-        if len(rows) > wanted:
-            import random
-            rows = random.sample(rows, wanted)
+        rows = _sample_rows_with_preset(
+            rows,
+            wanted,
+            None if data.difficulty else data.difficulty_preset,
+        )
 
         picked[q_type] = len(rows)
 

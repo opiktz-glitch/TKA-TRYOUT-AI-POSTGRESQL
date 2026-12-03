@@ -1,5 +1,11 @@
 import { IconCheck } from "./Icons";
 import TryoutQuestionPicker from "./TryoutQuestionPicker";
+import { DIFFICULTIES } from "../data/questionConstants";
+
+function difficultyLabel(value) {
+  const found = DIFFICULTIES.find((item) => item.value === value);
+  return found ? found.label : value || "";
+}
 
 const WIZARD_STEPS = [
   { num: 1, label: "Informasi Latihan" },
@@ -272,6 +278,17 @@ export default function PracticeFormWizardModal({
                           </span>
                           {question.question_text ||
                             `Soal ID ${question.question_id}`}
+                          {(question.difficulty || question.kelas || question.materi) && (
+                            <div style={{ fontSize: 12, color: "#6b7280", marginTop: 2 }}>
+                              {[
+                                difficultyLabel(question.difficulty),
+                                question.kelas,
+                                question.materi,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </div>
+                          )}
                         </div>
                         {question.is_active === false && (
                           <span className="tqp-tag tqp-tag-warn">Nonaktif</span>
