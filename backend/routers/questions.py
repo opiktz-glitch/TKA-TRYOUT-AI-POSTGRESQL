@@ -497,8 +497,12 @@ def get_questions(
     if search:
         search_kw = f"%{search}%"
         query = query.outerjoin(Subject, Question.subject_id == Subject.id).filter(
-            (Question.question_text.ilike(search_kw)) | 
-            (Subject.name.ilike(search_kw))
+            (Question.question_text.ilike(search_kw))
+            | (Subject.name.ilike(search_kw))
+            | (Question.materi.ilike(search_kw))
+            | (Question.sub_materi.ilike(search_kw))
+            | (Question.fase.ilike(search_kw))
+            | (Question.kelas.ilike(search_kw))
         )
 
     if subject_id is not None:

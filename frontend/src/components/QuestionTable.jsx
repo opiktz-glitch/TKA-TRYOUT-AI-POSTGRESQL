@@ -51,10 +51,9 @@ export default function QuestionTable({
                                   Bergambar
                                 </span>
                               )}
-                              {(question.fase || question.kelas || question.materi) && (
+                              {(question.kelas || question.materi || question.sub_materi) && (
                                 <div className="score-secondary score-ellipsis" style={{ marginTop: 4 }}>
                                   {[
-                                    question.fase,
                                     question.kelas,
                                     question.materi,
                                     question.sub_materi,

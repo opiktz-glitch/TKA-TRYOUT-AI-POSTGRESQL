@@ -42,9 +42,6 @@ function QuestionManagement() {
     currentPage,
     deletingId,
     difficultyFilter,
-    faseFilter,
-    kelasFilter,
-    materiFilter,
     editAiGate,
     editingQuestion,
     explanationFilter,
@@ -103,9 +100,6 @@ function QuestionManagement() {
     setCurrentPage,
     setDeletingId,
     setDifficultyFilter,
-    setFaseFilter,
-    setKelasFilter,
-    setMateriFilter,
     questionTypeFilter,
     setQuestionTypeFilter,
     setEditingQuestion,
@@ -225,12 +219,6 @@ function QuestionManagement() {
               setShowAdvancedFilter={setShowAdvancedFilter}
               difficultyFilter={difficultyFilter}
               setDifficultyFilter={setDifficultyFilter}
-              faseFilter={faseFilter}
-              setFaseFilter={setFaseFilter}
-              kelasFilter={kelasFilter}
-              setKelasFilter={setKelasFilter}
-              materiFilter={materiFilter}
-              setMateriFilter={setMateriFilter}
               questionTypeFilter={questionTypeFilter}
               setQuestionTypeFilter={setQuestionTypeFilter}
               statusFilter={statusFilter}

@@ -500,10 +500,13 @@ def _bank_filters(
     keyword = (search or "").strip()
 
     if keyword:
-
-        text_condition = Question.question_text.ilike(
-            f"%{_escape_like(keyword)}%",
-            escape="\\"
+        like_kw = f"%{_escape_like(keyword)}%"
+        text_condition = or_(
+            Question.question_text.ilike(like_kw, escape="\\"),
+            Question.materi.ilike(like_kw, escape="\\"),
+            Question.sub_materi.ilike(like_kw, escape="\\"),
+            Question.fase.ilike(like_kw, escape="\\"),
+            Question.kelas.ilike(like_kw, escape="\\"),
         )
 
         # "#1048" atau "1048" -> cocokkan juga ID soal

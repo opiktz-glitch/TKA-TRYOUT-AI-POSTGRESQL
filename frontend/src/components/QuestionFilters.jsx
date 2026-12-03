@@ -1,7 +1,7 @@
 import React from 'react';
 
 export default function QuestionFilters({
-  search, setSearch, subjectFilter, setSubjectFilter, subjects, showAdvancedFilter, setShowAdvancedFilter, difficultyFilter, setDifficultyFilter, faseFilter, setFaseFilter, kelasFilter, setKelasFilter, materiFilter, setMateriFilter, questionTypeFilter, setQuestionTypeFilter, statusFilter, setStatusFilter, explanationFilter, setExplanationFilter, hasImageFilter, setHasImageFilter, DIFFICULTIES
+  search, setSearch, subjectFilter, setSubjectFilter, subjects, showAdvancedFilter, setShowAdvancedFilter, difficultyFilter, setDifficultyFilter, questionTypeFilter, setQuestionTypeFilter, statusFilter, setStatusFilter, explanationFilter, setExplanationFilter, hasImageFilter, setHasImageFilter, DIFFICULTIES
 }) {
   return (
             <div className="question-filter management-list-filter">
@@ -9,7 +9,7 @@ export default function QuestionFilters({
                 <div className="filter-group">
                   <input
                     type="text"
-                    placeholder="Cari pertanyaan..."
+                    placeholder="Cari soal, materi, kelas..."
                     className="search-input"
                     aria-label="Cari soal"
                     value={search}
@@ -122,51 +122,6 @@ export default function QuestionFilters({
 
                     <option value="WITHOUT_IMAGE">Tanpa Gambar</option>
                   </select>
-                </div>
-
-                <div className="filter-group">
-                  <select
-                    value={faseFilter}
-                    onChange={(e) => setFaseFilter(e.target.value)}
-                    className="search-input"
-                    aria-label="Filter fase"
-                  >
-                    <option value="">Semua Fase</option>
-                    <option value="Fase A">Fase A (Kls 1-2)</option>
-                    <option value="Fase B">Fase B (Kls 3-4)</option>
-                    <option value="Fase C">Fase C (Kls 5-6)</option>
-                  </select>
-                </div>
-
-                <div className="filter-group">
-                  <select
-                    value={kelasFilter}
-                    onChange={(e) => setKelasFilter(e.target.value)}
-                    className="search-input"
-                    aria-label="Filter kelas"
-                  >
-                    <option value="">Semua Kelas</option>
-                    <option value="Kelas 1">Kelas 1</option>
-                    <option value="Kelas 2">Kelas 2</option>
-                    <option value="Kelas 3">Kelas 3</option>
-                    <option value="Kelas 4">Kelas 4</option>
-                    <option value="Kelas 5">Kelas 5</option>
-                    <option value="Kelas 6">Kelas 6</option>
-                    <option value="Kelas 1-2">Kelas 1-2</option>
-                    <option value="Kelas 3-4">Kelas 3-4</option>
-                    <option value="Kelas 5-6">Kelas 5-6</option>
-                  </select>
-                </div>
-
-                <div className="filter-group">
-                  <input
-                    type="text"
-                    placeholder="Filter materi..."
-                    className="search-input"
-                    aria-label="Filter materi"
-                    value={materiFilter}
-                    onChange={(e) => setMateriFilter(e.target.value)}
-                  />
                 </div>
               </div>
             </div>

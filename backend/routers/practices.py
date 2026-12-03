@@ -387,7 +387,14 @@ def list_practice_question_bank(
     if current_user.role == Role.GURU:
         query = query.filter(Question.created_by == current_user.id)
     if search and search.strip():
-        query = query.filter(Question.question_text.ilike(f"%{search.strip()}%"))
+        like_kw = f"%{search.strip()}%"
+        query = query.filter(
+            (Question.question_text.ilike(like_kw))
+            | (Question.materi.ilike(like_kw))
+            | (Question.sub_materi.ilike(like_kw))
+            | (Question.fase.ilike(like_kw))
+            | (Question.kelas.ilike(like_kw))
+        )
     if fase:
         query = query.filter(Question.fase == fase)
     if kelas:

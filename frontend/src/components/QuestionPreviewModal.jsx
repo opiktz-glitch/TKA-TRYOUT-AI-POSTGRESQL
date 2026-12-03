@@ -43,8 +43,8 @@ function QuestionPreviewModal({ question, subjectName, difficultyLabel, onClose 
               <span>Tingkat: {difficultyLabel}</span>
               <span>Bobot: {question.points}</span>
               <span>Status: {question.is_active ? "Aktif" : "Nonaktif"}</span>
-              {(question.fase || question.kelas) && (
-                <span>Fase/Kelas: {[question.fase, question.kelas].filter(Boolean).join(" · ")}</span>
+              {question.kelas && (
+                <span>Kelas: {question.kelas}</span>
               )}
               {question.materi && (
                 <span>

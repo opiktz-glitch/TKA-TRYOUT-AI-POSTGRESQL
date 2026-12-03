@@ -194,20 +194,6 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
   const [difficultyFilter, setDifficultyFilter] = useState("");
 
-  const [faseFilter, setFaseFilter] = useState("");
-
-  const [kelasFilter, setKelasFilter] = useState("");
-
-  const [materiFilter, setMateriFilter] = useState("");
-  const [debouncedMateri, setDebouncedMateri] = useState("");
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedMateri(materiFilter);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [materiFilter]);
-
   const [questionTypeFilter, setQuestionTypeFilter] = useState("");
 
   const [statusFilter, setStatusFilter] = useState("");
@@ -362,9 +348,6 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
         search: debouncedSearch.trim(),
         subjectFilter,
         difficultyFilter,
-        faseFilter,
-        kelasFilter,
-        materiFilter: debouncedMateri.trim(),
         questionTypeFilter,
         statusFilter,
         explanationFilter,
@@ -386,9 +369,6 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     debouncedSearch,
     subjectFilter,
     difficultyFilter,
-    faseFilter,
-    kelasFilter,
-    debouncedMateri,
     questionTypeFilter,
     statusFilter,
     explanationFilter,
@@ -1209,9 +1189,6 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     debouncedSearch,
     subjectFilter,
     difficultyFilter,
-    faseFilter,
-    kelasFilter,
-    debouncedMateri,
     questionTypeFilter,
     statusFilter,
     explanationFilter,
@@ -1241,9 +1218,6 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     search ||
       subjectFilter ||
       difficultyFilter ||
-      faseFilter ||
-      kelasFilter ||
-      materiFilter ||
       questionTypeFilter ||
       statusFilter ||
       explanationFilter ||
@@ -1256,10 +1230,6 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setDebouncedSearch("");
     setSubjectFilter("");
     setDifficultyFilter("");
-    setFaseFilter("");
-    setKelasFilter("");
-    setMateriFilter("");
-    setDebouncedMateri("");
     setQuestionTypeFilter("");
     setStatusFilter("");
     setExplanationFilter("");
@@ -1345,7 +1315,6 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     editAiGate,
     editingQuestion,
     explanationFilter,
-    faseFilter,
     filteredQuestions,
     form,
     getDifficultyLabel,
@@ -1369,11 +1338,9 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     imagePreviewUrl,
     imageGate,
     importGate,
-    kelasFilter,
     loadQuestions,
     loadSubjects,
     loading,
-    materiFilter,
     onlyMine,
     openAddModal,
     openAiModal,
@@ -1401,9 +1368,6 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setCurrentPage,
     setDeletingId,
     setDifficultyFilter,
-    setFaseFilter,
-    setKelasFilter,
-    setMateriFilter,
     questionTypeFilter,
     setQuestionTypeFilter,
     setEditingQuestion,
