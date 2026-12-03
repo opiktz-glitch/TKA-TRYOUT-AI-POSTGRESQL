@@ -28,7 +28,7 @@ function QuestionContent({
   const stimulus = (question.stimulus_text || "").trim();
 
   const imageBlock = question.has_image && resolvedImageId ? (
-    <div style={imageWrapperStyle}>
+    <div className="question-image-box" style={imageWrapperStyle}>
       <QuestionImage
         questionId={resolvedImageId}
         alt={imageAlt}

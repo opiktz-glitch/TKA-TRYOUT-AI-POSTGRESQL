@@ -245,3 +245,50 @@
   color: #1f2937;
   white-space: pre-wrap;
 }
+
+.question-image-box {
+  width: 100%;
+  max-width: 560px;
+  min-height: 160px;
+  margin: 12px auto 16px;
+  padding: 10px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 10px;
+  background: var(--bg-soft, #f8fafc);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.question-image-box .question-image-container {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.question-image-box .question-image,
+.question-image-box .question-image-attempt,
+.question-image-box .review-print-image {
+  display: block;
+  max-width: 100%;
+  max-height: 340px;
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+@media print {
+  .question-image-box {
+    max-width: 340px;
+    min-height: 0;
+    padding: 6px;
+    background: transparent;
+  }
+
+  .question-image-box .question-image,
+  .question-image-box .question-image-attempt,
+  .question-image-box .review-print-image {
+    max-height: 180px;
+  }
+}
