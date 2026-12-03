@@ -107,6 +107,16 @@ def _auto_migrate_columns_on_startup() -> None:
                 if "false_label" not in q_cols:
                     conn.execute(text("ALTER TABLE t_question ADD COLUMN false_label VARCHAR(50) DEFAULT 'Salah'"))
 
+                # Index untuk mempercepat filter dan pagination Bank Soal
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_subject_id ON t_question (subject_id)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_question_type ON t_question (question_type)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_difficulty ON t_question (difficulty)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_is_active ON t_question (is_active)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_created_by ON t_question (created_by)"))
+
+            if "t_question_option" in tables:
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_option_question_id ON t_question_option (question_id)"))
+
     except Exception as e:
         logging.getLogger(__name__).warning("Peringatan saat auto-migrasi kolom startup: %s", e)
 

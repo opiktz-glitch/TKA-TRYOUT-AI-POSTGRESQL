@@ -39,7 +39,7 @@ from schemas import (
     QuestionResponse,
     QuestionUpdate,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 router = APIRouter(
     prefix="/api/questions",
@@ -474,6 +474,7 @@ def get_questions(
     limit: int = 10,
     search: str | None = None,
     subject_id: int | None = None,
+    question_type: str | None = None,
     difficulty: str | None = None,
     is_active: bool | None = None,
     explanation_status: str | None = None,
@@ -484,7 +485,7 @@ def get_questions(
         require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)
     )
 ):
-    query = db.query(Question)
+    query = db.query(Question).options(defer(Question.image_data))
 
     if search:
         search_kw = f"%{search}%"
@@ -495,6 +496,9 @@ def get_questions(
 
     if subject_id is not None:
         query = query.filter(Question.subject_id == subject_id)
+
+    if question_type:
+        query = query.filter(Question.question_type == question_type)
 
     if difficulty:
         query = query.filter(Question.difficulty == difficulty)
@@ -508,21 +512,29 @@ def get_questions(
         elif explanation_status == "INCOMPLETE":
             query = query.filter((Question.explanation == None) | (Question.explanation == ""))
 
-    if has_image is not None:
-        query = query.filter(Question.has_image == has_image)
+    if has_image is True:
+        query = query.filter(Question.image_data.is_not(None))
+    elif has_image is False:
+        query = query.filter(Question.image_data.is_(None))
 
     if only_mine:
         query = query.filter(Question.created_by == current_user.id)
 
     total = query.count()
 
-    questions = (
+    rows = (
         query
+        .add_columns(Question.image_data.is_not(None).label("has_image_flag"))
         .order_by(Question.id.desc())
         .offset((page - 1) * limit)
         .limit(limit)
         .all()
     )
+
+    questions = []
+    for question, has_image_flag in rows:
+        question.__dict__["_has_image"] = bool(has_image_flag)
+        questions.append(question)
 
     question_ids = [q.id for q in questions]
 

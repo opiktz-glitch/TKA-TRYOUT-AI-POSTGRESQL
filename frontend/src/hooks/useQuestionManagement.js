@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getSubjects,
   getQuestions,
@@ -176,6 +176,14 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
   // ======================================================
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const [subjectFilter, setSubjectFilter] = useState("");
 
@@ -325,9 +333,21 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
   const loadQuestions = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getQuestions({ limit: 10000 });
+      const data = await getQuestions({
+        page: currentPage,
+        limit: QUESTIONS_PER_PAGE,
+        search: debouncedSearch.trim(),
+        subjectFilter,
+        difficultyFilter,
+        questionTypeFilter,
+        statusFilter,
+        explanationFilter,
+        onlyMine,
+        hasImageFilter,
+      });
 
-      setQuestions(data.data || data); setTotalQuestions(data.total || 0);
+      setQuestions(data.data || []);
+      setTotalQuestions(data.total ?? 0);
     } catch (err) {
       console.error("LOAD QUESTIONS ERROR:", err);
 
@@ -335,7 +355,17 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [
+    currentPage,
+    debouncedSearch,
+    subjectFilter,
+    difficultyFilter,
+    questionTypeFilter,
+    statusFilter,
+    explanationFilter,
+    onlyMine,
+    hasImageFilter,
+  ]);
 
   // ======================================================
   // INITIAL LOAD
@@ -343,9 +373,11 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
   useEffect(() => {
     loadSubjects();
+  }, [loadSubjects]);
 
+  useEffect(() => {
     loadQuestions();
-  }, [loadSubjects, loadQuestions]);
+  }, [loadQuestions]);
 
   // ======================================================
   // SUBJECT NAME
@@ -1113,69 +1145,13 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
   }
 
   // ======================================================
-  // FILTER QUESTIONS
+  // SERVER-SIDE FILTER & PAGINATION
   // ======================================================
 
-  const filteredQuestions = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-
-    return questions.filter((question) => {
-      const subjectName = getSubjectName(question.subject_id).toLowerCase();
-
-      const questionText = (question.question_text || "").toLowerCase();
-
-      const matchesSearch =
-        !keyword || questionText.includes(keyword) || subjectName.includes(keyword);
-
-      const matchesSubject =
-        !subjectFilter || String(question.subject_id) === String(subjectFilter);
-
-      const matchesDifficulty = !difficultyFilter || question.difficulty === difficultyFilter;
-
-      const matchesQuestionType = !questionTypeFilter || question.question_type === questionTypeFilter;
-
-      const matchesStatus =
-        !statusFilter || (statusFilter === "ACTIVE" ? question.is_active : !question.is_active);
-
-      const hasExplanation = Boolean((question.explanation || "").trim());
-
-      const matchesExplanation =
-        !explanationFilter ||
-        (explanationFilter === "COMPLETE" ? hasExplanation : !hasExplanation);
-
-      const matchesMine = !onlyMine || (user && question.created_by === user.id);
-
-      const matchesHasImage =
-        !hasImageFilter ||
-        (hasImageFilter === "WITH_IMAGE" ? question.has_image : !question.has_image);
-
-      return (
-        matchesSearch &&
-        matchesSubject &&
-        matchesDifficulty &&
-        matchesQuestionType &&
-        matchesStatus &&
-        matchesExplanation &&
-        matchesMine &&
-        matchesHasImage
-      );
-    });
-  }, [
-    questions,
-    search,
-    subjectFilter,
-    difficultyFilter,
-    questionTypeFilter,
-    statusFilter,
-    explanationFilter,
-    onlyMine,
-    hasImageFilter,
-    user,
-    getSubjectName,
-  ]);
+  const filteredQuestions = questions;
 
   const currentFilterSig = [
-    search,
+    debouncedSearch,
     subjectFilter,
     difficultyFilter,
     questionTypeFilter,
@@ -1194,22 +1170,20 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
     setCurrentPage(1);
   }
 
-  const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / QUESTIONS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(totalQuestions / QUESTIONS_PER_PAGE));
 
   // Kalau halaman aktif jadi lebih besar dari total halaman yang ada, mundurkan
   if (currentPage > totalPages) {
     setCurrentPage(totalPages);
   }
 
-  const paginatedQuestions = useMemo(() => {
-    const start = (currentPage - 1) * QUESTIONS_PER_PAGE;
-    return filteredQuestions.slice(start, start + QUESTIONS_PER_PAGE);
-  }, [filteredQuestions, currentPage]);
+  const paginatedQuestions = questions;
 
   const hasActiveQuestionFilter = Boolean(
     search ||
       subjectFilter ||
       difficultyFilter ||
+      questionTypeFilter ||
       statusFilter ||
       explanationFilter ||
       onlyMine ||
@@ -1218,6 +1192,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
   const resetQuestionFilters = () => {
     setSearch("");
+    setDebouncedSearch("");
     setSubjectFilter("");
     setDifficultyFilter("");
     setQuestionTypeFilter("");

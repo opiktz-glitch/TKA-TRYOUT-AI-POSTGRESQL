@@ -228,7 +228,7 @@ function QuestionManagement() {
               <>
                 <div className="score-meta">
                   <div className="score-meta-left">
-                    <span>{filteredQuestions.length} soal</span>
+                    <span>{totalQuestions} soal</span>
 
                     {user && (
                       <button
@@ -249,7 +249,7 @@ function QuestionManagement() {
                   )}
                 </div>
 
-                {filteredQuestions.length === 0 ? (
+                {paginatedQuestions.length === 0 ? (
                   <div className="empty-message">
                     {hasActiveQuestionFilter
                       ? "Soal tidak ditemukan."
@@ -271,7 +271,7 @@ function QuestionManagement() {
                 <Pagination
                   currentPage={currentPage}
                   totalPages={totalPages}
-                  totalItems={filteredQuestions.length}
+                  totalItems={totalQuestions}
                   pageSize={QUESTIONS_PER_PAGE}
                   itemLabel="soal"
                   onPageChange={setCurrentPage}

@@ -212,7 +212,8 @@ class Question(Base):
     subject_id = Column(
         Integer,
         ForeignKey("t_subject.id"),
-        nullable=False
+        nullable=False,
+        index=True
     )
 
     question_text = Column(
@@ -223,13 +224,15 @@ class Question(Base):
     question_type = Column(
         String(30),
         nullable=False,
-        default="MULTIPLE_CHOICE"
+        default="MULTIPLE_CHOICE",
+        index=True
     )
 
     difficulty = Column(
         String(20),
         nullable=False,
-        default="MEDIUM"
+        default="MEDIUM",
+        index=True
     )
 
     true_label = Column(
@@ -262,13 +265,15 @@ class Question(Base):
 
     is_active = Column(
         Boolean,
-        default=True
+        default=True,
+        index=True
     )
 
     created_by = Column(
         Integer,
         ForeignKey("t_user.id"),
-        nullable=True
+        nullable=True,
+        index=True
     )
 
     created_at = Column(
@@ -312,6 +317,8 @@ class Question(Base):
         sekaligus). Bytes-nya sendiri baru diambil lewat endpoint
         terpisah GET /api/questions/{id}/image, dipanggil browser
         langsung lewat <img src="...">."""
+        if "_has_image" in self.__dict__:
+            return self.__dict__["_has_image"]
         return self.image_data is not None
 
     options = relationship(
@@ -333,7 +340,8 @@ class QuestionOption(Base):
     question_id = Column(
         Integer,
         ForeignKey("t_question.id"),
-        nullable=False
+        nullable=False,
+        index=True
     )
 
     option_code = Column(
@@ -467,7 +475,8 @@ class TryoutQuestion(Base):
     question_id = Column(
         Integer,
         ForeignKey("t_question.id"),
-        nullable=False
+        nullable=False,
+        index=True
     )
 
     question_number = Column(
@@ -740,7 +749,8 @@ class Answer(Base):
     question_id = Column(
         Integer,
         ForeignKey("t_question.id"),
-        nullable=False
+        nullable=False,
+        index=True
     )
 
     selected_option = Column(

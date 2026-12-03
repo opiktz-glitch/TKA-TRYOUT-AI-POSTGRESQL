@@ -325,7 +325,8 @@ export async function getQuestions(params = {}) {
   if (params.page) query.append("page", params.page);
   if (params.limit) query.append("limit", params.limit);
   if (params.search) query.append("search", params.search);
-  if (params.subjectFilter) query.append("subject_id", params.subjectFilter);
+  if (params.subjectFilter) query.append("subject_id", params.subjectFilter);
+  if (params.questionTypeFilter) query.append("question_type", params.questionTypeFilter);
   if (params.difficultyFilter) query.append("difficulty", params.difficultyFilter);
   if (params.statusFilter === "ACTIVE") query.append("is_active", "true");
   if (params.statusFilter === "INACTIVE") query.append("is_active", "false");
