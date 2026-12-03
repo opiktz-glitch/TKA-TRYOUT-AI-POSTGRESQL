@@ -6,7 +6,10 @@ import toast from "react-hot-toast";
 import {
   WRONG_MEDIUM_PERCENT,
   PASS_THRESHOLD_PERCENT,
+  downloadCsv,
+  printReport,
 } from "../utils/report";
+import { formatDate } from "../utils/date";
 
 const TRYOUT_OPTIONS_CACHE_KEY = "teacher-report-options";
 
@@ -203,6 +206,59 @@ export function useTeacherReport() {
       ? Math.round((report.average_score / scoreScale) * 100)
       : null;
 
+  function exportCsv() {
+    if (!report) {
+      return;
+    }
+
+    const rows = [
+      ["Laporan Analitik Tryout (Guru)"],
+      ["Judul Tryout", report.tryout_title],
+      ["Mata Pelajaran", report.subject_name || "-"],
+      ["Total Peserta Selesai", report.total_attempts],
+      ["Rata-rata Skor", report.average_score ?? "-"],
+      ["Skor Tertinggi", report.highest_score ?? "-"],
+      ["Skor Terendah", report.lowest_score ?? "-"],
+      [
+        "Tingkat Lulus",
+        report.pass_rate !== null && report.pass_rate !== undefined
+          ? `${report.pass_rate}%`
+          : "-",
+      ],
+      [],
+      ["DISTRIBUSI NILAI"],
+      ["Rentang (%)", "Jumlah Peserta"],
+      ...(report.score_distribution || []).map((b) => [b.range, b.count]),
+      [],
+      ["AKURASI PER MATERI & SUB MATERI"],
+      ["Materi", "Sub Materi", "Jumlah Soal", "Benar", "Akurasi (%)"],
+      ...(report.topic_breakdown || []).map((t) => [
+        t.materi,
+        t.sub_materi,
+        t.question_count,
+        t.correct_count,
+        `${t.accuracy_percentage}%`,
+      ]),
+      [],
+      ["SOAL PALING SERING SALAH"],
+      ["No.", "Kelas", "Sub Materi", "Pertanyaan", "Benar", "Salah (%)"],
+      ...(report.hardest_questions || []).map((q) => [
+        q.question_number,
+        q.kelas || "-",
+        q.sub_materi || "-",
+        q.question_text,
+        q.correct_count,
+        `${q.wrong_percentage}%`,
+      ]),
+    ];
+
+    const safeTitle = (report.tryout_title || "tryout")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    downloadCsv(`laporan-tryout-${safeTitle}-${formatDate(new Date())}.csv`, rows);
+  }
+
   return {
     tryoutOptions,
     selectedTryoutId,
@@ -218,6 +274,8 @@ export function useTeacherReport() {
     reportIsForSelected,
     showFailedLink,
     tryoutInfo,
-    averagePercent
+    averagePercent,
+    exportCsv,
+    printReport,
   };
 }

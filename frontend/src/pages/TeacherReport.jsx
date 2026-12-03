@@ -10,6 +10,7 @@ import {
   IconTrendingUp,
 } from "../components/Icons";
 
+import "../components/ScoreTable.css";
 import "./Report.css";
 import {
   PASS_THRESHOLD_PERCENT,
@@ -33,7 +34,9 @@ function TeacherReport() {
     reportIsForSelected,
     showFailedLink,
     tryoutInfo,
-    averagePercent
+    averagePercent,
+    exportCsv,
+    printReport,
   } = useTeacherReport();
 
   return (
@@ -43,7 +46,26 @@ function TeacherReport() {
       <div className="page-header report-page-header">
         <div>
           <h1>Laporan</h1>
-          <p>Analitik hasil tryout: rata-rata skor, distribusi nilai, dan soal tersulit</p>
+          <p>Analitik hasil tryout: rata-rata skor, distribusi nilai, materi, dan soal tersulit</p>
+        </div>
+
+        <div className="report-header-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={printReport}
+            disabled={loadingReport || !report}
+          >
+            Cetak / Simpan PDF
+          </button>
+          <button
+            type="button"
+            className="primary-button"
+            onClick={exportCsv}
+            disabled={loadingReport || !report}
+          >
+            Ekspor CSV
+          </button>
         </div>
       </div>
 
@@ -238,6 +260,50 @@ function TeacherReport() {
 
           </div>
 
+          {/* AKURASI PER MATERI & SUB MATERI */}
+
+          <div className="dashboard-card report-card report-card-spaced">
+            <div className="card-header">
+              <div>
+                <h3>Akurasi per Materi & Sub Materi</h3>
+                <p>Pemetaan penguasaan topik peserta pada tryout ini</p>
+              </div>
+            </div>
+
+            {(!report.topic_breakdown || report.topic_breakdown.length === 0) ? (
+              <div className="empty-message">
+                Belum ada data jawaban per materi untuk tryout ini.
+              </div>
+            ) : (
+              <div className="table-container">
+                <table className="score-table is-compact">
+                  <thead>
+                    <tr>
+                      <th className="is-left">Materi</th>
+                      <th className="is-left">Sub Materi</th>
+                      <th className="is-center">Jumlah Soal</th>
+                      <th className="is-center">Akurasi Peserta</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.topic_breakdown.map((topic, idx) => (
+                      <tr key={`${topic.materi}-${topic.sub_materi}-${idx}`}>
+                        <td>
+                          <span className="score-primary is-strong">{topic.materi}</span>
+                        </td>
+                        <td>{topic.sub_materi}</td>
+                        <td className="is-center">{topic.question_count}</td>
+                        <td className="is-center report-metric is-accent">
+                          {topic.accuracy_percentage}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
           {/* SOAL PALING SERING SALAH */}
 
           <div className="dashboard-card">
@@ -257,7 +323,14 @@ function TeacherReport() {
               questions={report.hardest_questions}
               getSubjectName={() => report.subject_name || "-"}
               getMeta={(q) =>
-                `No. ${q.question_number} · ${q.correct_count} dari ${report.total_attempts} peserta menjawab benar`
+                [
+                  `No. ${q.question_number}`,
+                  q.kelas ? `Kelas ${q.kelas}` : null,
+                  q.sub_materi || q.materi || null,
+                  `${q.correct_count} dari ${report.total_attempts} peserta menjawab benar`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               }
               emptyMessage="Belum ada data jawaban untuk tryout ini."
             />

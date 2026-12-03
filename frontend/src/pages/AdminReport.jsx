@@ -17,6 +17,13 @@ function AdminReport() {
   const {
     report,
     loading,
+    filtering,
+    filters,
+    hasActiveFilters,
+    updateFilter,
+    resetFilters,
+    exportCsv,
+    printReport,
     overallPercentage,
     subjectPercentage,
     scoreBarWidth,
@@ -34,8 +41,107 @@ function AdminReport() {
       <div className="page-header report-page-header">
         <div>
           <h1>Laporan</h1>
-          <p>Ringkasan analitik seluruh sistem: mata pelajaran, guru, dan soal tersulit</p>
+          <p>Ringkasan analitik seluruh sistem: mata pelajaran, materi, dan soal tersulit</p>
         </div>
+
+        <div className="report-header-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={printReport}
+            disabled={loading || !report}
+          >
+            Cetak / Simpan PDF
+          </button>
+          <button
+            type="button"
+            className="primary-button"
+            onClick={exportCsv}
+            disabled={loading || !report}
+          >
+            Ekspor CSV
+          </button>
+        </div>
+      </div>
+
+      {/* FILTER PERIODE, MAPEL, & KELAS */}
+
+      <div className="dashboard-card report-filter-card">
+        <div className="report-filter-grid">
+          <div className="report-filter-field">
+            <label htmlFor="admin-report-start-date">Dari Tanggal</label>
+            <input
+              id="admin-report-start-date"
+              type="date"
+              className="report-filter-input"
+              value={filters.startDate}
+              onChange={(e) => updateFilter("startDate", e.target.value)}
+            />
+          </div>
+
+          <div className="report-filter-field">
+            <label htmlFor="admin-report-end-date">Sampai Tanggal</label>
+            <input
+              id="admin-report-end-date"
+              type="date"
+              className="report-filter-input"
+              value={filters.endDate}
+              onChange={(e) => updateFilter("endDate", e.target.value)}
+            />
+          </div>
+
+          <div className="report-filter-field">
+            <label htmlFor="admin-report-subject">Mata Pelajaran</label>
+            <select
+              id="admin-report-subject"
+              className="report-filter-input"
+              value={filters.subjectId}
+              onChange={(e) => updateFilter("subjectId", e.target.value)}
+            >
+              <option value="">Semua Mata Pelajaran</option>
+              {(report?.available_subjects || []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="report-filter-field">
+            <label htmlFor="admin-report-kelas">Kelas</label>
+            <select
+              id="admin-report-kelas"
+              className="report-filter-input"
+              value={filters.kelas}
+              onChange={(e) => updateFilter("kelas", e.target.value)}
+            >
+              <option value="">Semua Kelas</option>
+              {(report?.available_kelas || []).map((k) => (
+                <option key={k} value={k}>
+                  Kelas {k}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="report-filter-actions">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={resetFilters}
+                disabled={filtering}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+        {filtering && (
+          <div className="report-subtext" style={{ marginTop: 8 }}>
+            Memperbarui ringkasan laporan...
+          </div>
+        )}
       </div>
 
       {loading && (
@@ -219,7 +325,14 @@ function AdminReport() {
               questions={report.hardest_questions}
               getSubjectName={(q) => q.subject_name || "-"}
               getMeta={(q) =>
-                `${q.subject_name} · dijawab ${q.total_answered} kali`
+                [
+                  q.subject_name,
+                  q.kelas ? `Kelas ${q.kelas}` : null,
+                  q.sub_materi || q.materi || null,
+                  `dijawab ${q.total_answered} kali`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               }
               emptyMessage="Belum cukup data jawaban untuk ditampilkan."
             />
@@ -300,6 +413,115 @@ function AdminReport() {
                 </table>
               </div>
             )}
+          </div>
+
+          </div>
+
+          <div className="report-2-col">
+
+          {/* PENGUASAAN PER MATERI & SUB MATERI */}
+          <div className="dashboard-card report-card">
+            <div className="card-header">
+              <div>
+                <h3>Penguasaan per Materi & Sub Materi</h3>
+                <p>Topik dengan akurasi terendah untuk prioritas pendalaman materi</p>
+              </div>
+            </div>
+            {(!report.topic_mastery || report.topic_mastery.length === 0) ? (
+              <div className="empty-message">Belum ada data jawaban per materi.</div>
+            ) : (
+              <div className="table-container">
+                <table className="score-table is-compact">
+                  <thead>
+                    <tr>
+                      <th className="is-left">Materi / Sub Materi</th>
+                      <th className="is-center">Kelas</th>
+                      <th className="is-center">Dijawab</th>
+                      <th className="is-center">Akurasi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.topic_mastery.map((topic, idx) => (
+                      <tr key={`${topic.subject_id}-${topic.kelas}-${topic.materi}-${topic.sub_materi}-${idx}`}>
+                        <td>
+                          <span className="score-primary is-strong">{topic.materi}</span>
+                          <span className="report-subtext">
+                            {topic.subject_name}
+                            {topic.sub_materi && topic.sub_materi !== "-" ? ` · ${topic.sub_materi}` : ""}
+                          </span>
+                        </td>
+                        <td className="is-center">{topic.kelas}</td>
+                        <td className="is-center">{topic.total_answered}</td>
+                        <td className="is-center report-metric is-danger">
+                          {topic.accuracy_percentage}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* AKTIVITAS LATIHAN MANDIRI (TERPISAH DARI TRYOUT) */}
+          <div className="dashboard-card report-card">
+            <div className="card-header">
+              <div>
+                <h3>Aktivitas Latihan Mandiri</h3>
+                <p>Partisipasi latihan mandiri (terpisah dari nilai Tryout resmi)</p>
+              </div>
+            </div>
+            <div className="report-card-body">
+              <div className="report-practice-kpis">
+                <div className="report-practice-kpi">
+                  <span className="report-practice-kpi-label">Latihan Diterbitkan</span>
+                  <span className="report-practice-kpi-value">
+                    {report.practice_summary?.published_count ?? 0}
+                  </span>
+                </div>
+                <div className="report-practice-kpi">
+                  <span className="report-practice-kpi-label">Sesi Selesai</span>
+                  <span className="report-practice-kpi-value">
+                    {report.practice_summary?.completed_attempts ?? 0}
+                  </span>
+                </div>
+              </div>
+
+              {(!report.practice_summary?.top_practices ||
+                report.practice_summary.top_practices.length === 0) ? (
+                <div className="empty-message">
+                  Belum ada sesi latihan mandiri yang selesai pada periode ini.
+                </div>
+              ) : (
+                <div className="table-container">
+                  <table className="score-table is-compact">
+                    <thead>
+                      <tr>
+                        <th className="is-left">Paket Latihan</th>
+                        <th className="is-center">Sesi</th>
+                        <th className="is-center">Rata-rata Akurasi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.practice_summary.top_practices.map((item) => (
+                        <tr key={item.practice_id}>
+                          <td>
+                            <span className="score-primary is-strong">{item.title}</span>
+                            <span className="report-subtext">{item.subject_name}</span>
+                          </td>
+                          <td className="is-center">{item.attempt_count}</td>
+                          <td className="is-center report-metric is-accent">
+                            {item.average_accuracy !== null && item.average_accuracy !== undefined
+                              ? `${item.average_accuracy}%`
+                              : "-"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
 
           </div>

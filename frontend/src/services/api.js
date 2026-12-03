@@ -1860,10 +1860,26 @@ export async function deleteAttempt(attemptId) {
 
 
 
-export async function getAdminReportOverview() {
-
-  return apiFetch("/api/admin/reports/overview");
-
+export async function getAdminReportOverview(filters = {}) {
+  const params = new URLSearchParams();
+  if (filters.startDate) {
+    params.set("start_date", filters.startDate);
+  }
+  if (filters.endDate) {
+    params.set("end_date", filters.endDate);
+  }
+  if (filters.subjectId) {
+    params.set("subject_id", filters.subjectId);
+  }
+  if (filters.kelas) {
+    params.set("kelas", filters.kelas);
+  }
+  const query = params.toString();
+  return apiFetch(
+    query
+      ? `/api/admin/reports/overview?${query}`
+      : "/api/admin/reports/overview"
+  );
 }
 
 
@@ -2466,6 +2482,44 @@ export async function autoTagQuestionsBatch({ limit = 15, onlyMine = false, subj
       limit,
       only_mine: onlyMine,
       subject_id: subjectId ? Number(subjectId) : null,
+    },
+  });
+}
+
+export async function getDifficultyCalibrationSuggestions({
+  minAnswers = 20,
+  subjectId = null,
+} = {}) {
+  const params = new URLSearchParams();
+  params.set("min_answers", String(minAnswers));
+  if (subjectId) {
+    params.set("subject_id", String(subjectId));
+  }
+  return apiFetch(`/api/questions/difficulty-calibration?${params.toString()}`);
+}
+
+export async function applyDifficultyCalibration(items) {
+  return apiFetch("/api/questions/difficulty-calibration/apply", {
+    method: "POST",
+    body: { items },
+  });
+}
+
+export async function reclassifyDifficultyBatch({
+  limit = 15,
+  afterId = 0,
+  subjectId = null,
+  currentDifficulty = null,
+  skipCalibratedMinAnswers = 20,
+} = {}) {
+  return apiFetch("/api/questions/reclassify-difficulty-batch", {
+    method: "POST",
+    body: {
+      limit,
+      after_id: afterId,
+      subject_id: subjectId ? Number(subjectId) : null,
+      current_difficulty: currentDifficulty || null,
+      skip_calibrated_min_answers: skipCalibratedMinAnswers,
     },
   });
 }

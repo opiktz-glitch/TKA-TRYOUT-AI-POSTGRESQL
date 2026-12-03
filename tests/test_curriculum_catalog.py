@@ -5,7 +5,12 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR / "backend"))
 
-from curriculum_catalog import build_auto_tag_prompt, normalize_curriculum_tags
+from curriculum_catalog import (
+    build_auto_tag_prompt,
+    build_difficulty_reclassify_prompt,
+    normalize_curriculum_tags,
+    normalize_difficulty,
+)
 
 
 class TestCurriculumCatalog(unittest.TestCase):
@@ -48,6 +53,30 @@ class TestCurriculumCatalog(unittest.TestCase):
         self.assertIn("Elemen Bilangan", prompt)
         self.assertIn('"question_id": 42', prompt)
         self.assertIn("Operasi Pecahan & Desimal", prompt)
+        self.assertIn('"difficulty"', prompt)
+
+    def test_normalize_difficulty_accepts_english_and_indonesian_aliases(self):
+        self.assertEqual(normalize_difficulty("easy"), "EASY")
+        self.assertEqual(normalize_difficulty("Mudah"), "EASY")
+        self.assertEqual(normalize_difficulty("SEDANG"), "MEDIUM")
+        self.assertEqual(normalize_difficulty("sulit"), "HARD")
+        self.assertIsNone(normalize_difficulty("unknown"))
+
+    def test_build_difficulty_reclassify_prompt_includes_kelas_and_rubric(self):
+        prompt = build_difficulty_reclassify_prompt(
+            [
+                {
+                    "id": 7,
+                    "subject_name": "Matematika",
+                    "kelas": "Kelas 5",
+                    "fase": "Fase C",
+                    "question_text": "Hitung luas gabungan dua bangun datar.",
+                }
+            ]
+        )
+        self.assertIn('"question_id": 7', prompt)
+        self.assertIn('"kelas": "Kelas 5"', prompt)
+        self.assertIn('"difficulty"', prompt)
 
 
 if __name__ == "__main__":

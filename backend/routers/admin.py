@@ -1,13 +1,16 @@
 from collections import defaultdict
 from datetime import datetime, timedelta
+from typing import Optional
 
 from database import get_db, utc_now
 from dependencies import require_role
 from demo_access import demo_safe_user_query
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
 from models import (
     Answer,
     Attempt,
+    Practice,
+    PracticeAttempt,
     Question,
     Result,
     Student,
@@ -633,9 +636,35 @@ HARDEST_QUESTIONS_LIMIT = 10
 
 @router.get("/reports/overview")
 def get_admin_report_overview(
+    start_date: Optional[str] = Query(default=None),
+    end_date: Optional[str] = Query(default=None),
+    subject_id: Optional[int] = Query(default=None),
+    kelas: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN, Role.DEMO_VIEWER)),
 ):
+    start_dt = None
+    end_dt = None
+
+    if start_date and start_date.strip():
+        try:
+            start_dt = datetime.strptime(start_date.strip(), "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Format start_date harus YYYY-MM-DD",
+            )
+
+    if end_date and end_date.strip():
+        try:
+            end_dt = datetime.strptime(end_date.strip(), "%Y-%m-%d") + timedelta(days=1)
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Format end_date harus YYYY-MM-DD",
+            )
+
+    kelas_filter = kelas.strip() if kelas and kelas.strip() else None
 
     # --------------------------------------------------------
     # Statistik dasar
@@ -643,16 +672,50 @@ def get_admin_report_overview(
 
     total_students = db.query(Student).count()
     total_teachers = db.query(Teacher).count()
-    total_tryouts = db.query(Tryout).count()
 
     tryouts_all = db.query(Tryout).all()
     tryout_map = {t.id: t for t in tryouts_all}
 
-    completed_attempts = (
-        db.query(Attempt)
-        .filter(Attempt.status != "IN_PROGRESS")
-        .all()
-    )
+    if subject_id is not None or kelas_filter is not None:
+        total_tryouts = sum(
+            1
+            for t in tryouts_all
+            if (subject_id is None or t.subject_id == subject_id)
+            and (
+                kelas_filter is None
+                or (t.grade or "").strip().lower() == kelas_filter.lower()
+            )
+        )
+    else:
+        total_tryouts = len(tryouts_all)
+
+    attempt_query = db.query(Attempt).filter(Attempt.status != "IN_PROGRESS")
+    if start_dt is not None:
+        attempt_query = attempt_query.filter(
+            func.coalesce(Attempt.submitted_at, Attempt.started_at) >= start_dt
+        )
+    if end_dt is not None:
+        attempt_query = attempt_query.filter(
+            func.coalesce(Attempt.submitted_at, Attempt.started_at) < end_dt
+        )
+
+    completed_attempts = attempt_query.all()
+
+    if subject_id is not None or kelas_filter is not None:
+        filtered_attempts = []
+        for attempt in completed_attempts:
+            tryout = tryout_map.get(attempt.tryout_id)
+            if not tryout:
+                continue
+            if subject_id is not None and tryout.subject_id != subject_id:
+                continue
+            if (
+                kelas_filter is not None
+                and (tryout.grade or "").strip().lower() != kelas_filter.lower()
+            ):
+                continue
+            filtered_attempts.append(attempt)
+        completed_attempts = filtered_attempts
 
     total_attempts = len(completed_attempts)
 
@@ -880,8 +943,15 @@ def get_admin_report_overview(
         if question_ids:
 
             questions_by_id = {
-                q.id: q
-                for q in db.query(Question)
+                row.id: row
+                for row in db.query(
+                    Question.id,
+                    Question.question_text,
+                    Question.subject_id,
+                    Question.materi,
+                    Question.sub_materi,
+                    Question.kelas,
+                )
                 .filter(Question.id.in_(question_ids))
                 .all()
             }
@@ -909,6 +979,9 @@ def get_admin_report_overview(
                     "question_id": question.id,
                     "question_text": question.question_text,
                     "subject_name": subject.name if subject else "-",
+                    "materi": question.materi,
+                    "sub_materi": question.sub_materi,
+                    "kelas": question.kelas,
                     "total_answered": total,
                     "wrong_count": wrong,
                     "wrong_percentage": wrong_percentage,
@@ -921,6 +994,137 @@ def get_admin_report_overview(
 
             hardest_questions = hardest_questions[:HARDEST_QUESTIONS_LIMIT]
 
+    # --------------------------------------------------------
+    # Penguasaan per Materi & Sub Materi (agregasi SQL ringan)
+    # --------------------------------------------------------
+
+    topic_mastery = []
+
+    if attempt_ids:
+        topic_rows = (
+            db.query(
+                Question.subject_id,
+                Question.kelas,
+                Question.materi,
+                Question.sub_materi,
+                func.count(Answer.id).label("total_answered"),
+                func.sum(
+                    case((Answer.is_correct == True, 1), else_=0)
+                ).label("correct_count"),
+            )
+            .join(Question, Question.id == Answer.question_id)
+            .filter(Answer.attempt_id.in_(attempt_ids))
+            .group_by(
+                Question.subject_id,
+                Question.kelas,
+                Question.materi,
+                Question.sub_materi,
+            )
+            .all()
+        )
+
+        for row in topic_rows:
+            total_ans = int(row.total_answered or 0)
+            if total_ans <= 0:
+                continue
+            correct_cnt = int(row.correct_count or 0)
+            subj = subjects_by_id.get(row.subject_id)
+            topic_mastery.append({
+                "subject_id": row.subject_id,
+                "subject_name": subj.name if subj else "-",
+                "kelas": row.kelas or "-",
+                "materi": (row.materi or "").strip() or "Materi Umum",
+                "sub_materi": (row.sub_materi or "").strip() or "-",
+                "total_answered": total_ans,
+                "correct_count": correct_cnt,
+                "accuracy_percentage": round(correct_cnt / total_ans * 100, 1),
+            })
+
+        topic_mastery.sort(
+            key=lambda item: (item["accuracy_percentage"], -item["total_answered"])
+        )
+        topic_mastery = topic_mastery[:15]
+
+    # --------------------------------------------------------
+    # Ringkasan Partisipasi Latihan Mandiri (terpisah dari Tryout)
+    # --------------------------------------------------------
+
+    practice_query = db.query(Practice).filter(Practice.status == "PUBLISHED")
+    if subject_id is not None:
+        practice_query = practice_query.filter(Practice.subject_id == subject_id)
+    published_practices = practice_query.all()
+    published_practice_map = {p.id: p for p in published_practices}
+
+    practice_attempt_query = db.query(PracticeAttempt).filter(
+        PracticeAttempt.status == "COMPLETED"
+    )
+    if published_practice_map:
+        practice_attempt_query = practice_attempt_query.filter(
+            PracticeAttempt.practice_id.in_(list(published_practice_map.keys()))
+        )
+    else:
+        practice_attempt_query = practice_attempt_query.filter(False)
+
+    if start_dt is not None:
+        practice_attempt_query = practice_attempt_query.filter(
+            func.coalesce(PracticeAttempt.finished_at, PracticeAttempt.started_at) >= start_dt
+        )
+    if end_dt is not None:
+        practice_attempt_query = practice_attempt_query.filter(
+            func.coalesce(PracticeAttempt.finished_at, PracticeAttempt.started_at) < end_dt
+        )
+
+    completed_practice_attempts = practice_attempt_query.all()
+    practice_stats = defaultdict(lambda: {"count": 0, "accuracies": []})
+    for pa in completed_practice_attempts:
+        stats = practice_stats[pa.practice_id]
+        stats["count"] += 1
+        total_q = (pa.correct_count or 0) + (pa.wrong_count or 0) + (pa.unanswered_count or 0)
+        if total_q > 0:
+            stats["accuracies"].append((pa.correct_count or 0) / total_q * 100)
+
+    top_practices = []
+    for pid, stats in practice_stats.items():
+        practice = published_practice_map.get(pid)
+        if not practice:
+            continue
+        subj = subjects_by_id.get(practice.subject_id)
+        accs = stats["accuracies"]
+        top_practices.append({
+            "practice_id": pid,
+            "title": practice.title,
+            "subject_name": subj.name if subj else "-",
+            "attempt_count": stats["count"],
+            "average_accuracy": round(sum(accs) / len(accs), 1) if accs else None,
+        })
+
+    top_practices.sort(key=lambda item: item["attempt_count"], reverse=True)
+    top_practices = top_practices[:5]
+
+    practice_summary = {
+        "published_count": len(published_practices),
+        "completed_attempts": len(completed_practice_attempts),
+        "top_practices": top_practices,
+    }
+
+    available_subjects = sorted(
+        [{"id": s.id, "name": s.name} for s in subjects_by_id.values()],
+        key=lambda s: s["name"],
+    )
+    kelas_set = {
+        str(t.grade).strip()
+        for t in tryouts_all
+        if t.grade and str(t.grade).strip()
+    }
+    kelas_set.update(
+        str(row[0]).strip()
+        for row in db.query(Question.kelas)
+        .filter(Question.kelas.isnot(None))
+        .distinct()
+        .all()
+        if row[0] and str(row[0]).strip()
+    )
+    available_kelas = sorted(kelas_set)
 
     # --------------------------------------------------------
     # Top Siswa & Paket Tryout Populer
@@ -943,4 +1147,8 @@ def get_admin_report_overview(
         "attempts_trend": attempts_trend,
         "top_teachers": top_teachers,
         "hardest_questions": hardest_questions,
+        "topic_mastery": topic_mastery,
+        "practice_summary": practice_summary,
+        "available_subjects": available_subjects,
+        "available_kelas": available_kelas,
     }

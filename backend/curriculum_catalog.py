@@ -288,6 +288,51 @@ def _format_catalog_reference(subject_names: set[str | None]) -> str:
     return "\n".join(lines)
 
 
+def normalize_difficulty(raw_value: str | None) -> str | None:
+    val = (raw_value or "").strip().upper()
+    mapping = {
+        "EASY": "EASY",
+        "MUDAH": "EASY",
+        "MEDIUM": "MEDIUM",
+        "SEDANG": "MEDIUM",
+        "HARD": "HARD",
+        "SULIT": "HARD",
+    }
+    return mapping.get(val)
+
+
+def build_difficulty_reclassify_prompt(items: list[dict]) -> str:
+    question_blocks = []
+    for item in items:
+        q_text = (item.get("question_text") or "").strip()[:700]
+        question_blocks.append(
+            json.dumps(
+                {
+                    "question_id": item["id"],
+                    "subject": item.get("subject_name") or "Umum",
+                    "kelas": item.get("kelas") or "-",
+                    "fase": item.get("fase") or "-",
+                    "question_text": q_text,
+                },
+                ensure_ascii=False,
+            )
+        )
+
+    questions_json = "[\n  " + ",\n  ".join(question_blocks) + "\n]"
+
+    return f"""Anda adalah ahli evaluasi pendidikan SD Kurikulum Merdeka (Fase A: Kelas 1-2, Fase B: Kelas 3-4, Fase C: Kelas 5-6).
+Tugas Anda: tentukan `difficulty` setiap soal di bawah secara proporsional terhadap `kelas` dan `fase` soal menggunakan rubrik Taksonomi Bloom:
+- "EASY": C1-C2 (mengingat/memahami langsung), 1 langkah penyelesaian, konsep tunggal.
+- "MEDIUM": C3 (penerapan), 2 langkah penyelesaian atau soal cerita sederhana.
+- "HARD": C4-C6 (penalaran/HOTS), multi-langkah, menggabungkan konsep, atau pengecoh kuat.
+
+Daftar Soal:
+{questions_json}
+
+Jawab HANYA dengan JSON valid tanpa markdown dengan format persis:
+{{"items": [{{"question_id": 123, "difficulty": "MEDIUM"}}]}}"""
+
+
 def build_auto_tag_prompt(items: list[dict]) -> str:
     subject_names = {item.get("subject_name") for item in items}
     catalog_ref = _format_catalog_reference(subject_names)
@@ -310,7 +355,7 @@ def build_auto_tag_prompt(items: list[dict]) -> str:
     questions_json = "[\n  " + ",\n  ".join(question_blocks) + "\n]"
 
     return f"""Anda adalah ahli kurikulum SD Kurikulum Merdeka (Fase A: Kelas 1-2, Fase B: Kelas 3-4, Fase C: Kelas 5-6).
-Tugas Anda: klasifikasikan setiap soal di bawah ke dalam `materi`, `sub_materi`, `fase`, dan `kelas`.
+Tugas Anda: klasifikasikan setiap soal di bawah ke dalam `materi`, `sub_materi`, `fase`, `kelas`, dan `difficulty`.
 
 Referensi Kisi-Kisi Resmi:
 {catalog_ref}
@@ -320,12 +365,16 @@ Aturan Penting:
 2. Jika mata pelajaran di luar referensi (mis. PPKn, PAI, PJOK), isi `materi` dan `sub_materi` secara ringkas dan akurat dalam bahasa Indonesia baku.
 3. Untuk `fase`, isi tepat salah satu dari: "Fase A", "Fase B", atau "Fase C".
 4. Untuk `kelas`, pilih kelas paling tepat ("Kelas 1", "Kelas 2", "Kelas 3", "Kelas 4", "Kelas 5", atau "Kelas 6"; gunakan "Kelas 1-2"/"Kelas 3-4"/"Kelas 5-6" hanya jika sulit dibedakan).
+5. Untuk `difficulty`, nilai secara proporsional terhadap `kelas`/`fase` soal menggunakan rubrik Taksonomi Bloom:
+   - "EASY": C1-C2 (mengingat/memahami langsung), 1 langkah penyelesaian, konsep tunggal.
+   - "MEDIUM": C3 (penerapan), 2 langkah penyelesaian atau soal cerita sederhana.
+   - "HARD": C4-C6 (penalaran/HOTS), multi-langkah, menggabungkan konsep, atau pengecoh kuat.
 
 Daftar Soal:
 {questions_json}
 
 Jawab HANYA dengan JSON valid tanpa markdown dengan format persis:
-{{"items": [{{"question_id": 123, "materi": "...", "sub_materi": "...", "fase": "Fase C", "kelas": "Kelas 6"}}]}}"""
+{{"items": [{{"question_id": 123, "materi": "...", "sub_materi": "...", "fase": "Fase C", "kelas": "Kelas 6", "difficulty": "MEDIUM"}}]}}"""
 
 
 def format_curriculum_instruction(subject_name: str | None = None) -> str:

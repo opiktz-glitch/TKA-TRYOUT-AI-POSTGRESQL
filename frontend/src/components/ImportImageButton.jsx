@@ -27,7 +27,13 @@ import { getImageImportCapability } from "../services/imageImportApi";
 
 const IMAGE_IMPORT_ENABLED = true;
 
-function ImportImageButtonInner({ gate, subjects, onImported }) {
+function ImportImageButtonInner({
+  gate,
+  subjects,
+  onImported,
+  buttonClassName = "secondary-button",
+  onMenuSelect,
+}) {
   const [showModal, setShowModal] = useState(false);
 
   // Langkah 1: gate.run() cek apakah AI online (via getAIStatus),
@@ -63,8 +69,13 @@ function ImportImageButtonInner({ gate, subjects, onImported }) {
     <>
       <button
         type="button"
-        className="secondary-button"
-        onClick={() => gate.run(openIfCapable)}
+        className={buttonClassName}
+        onClick={() => {
+          if (onMenuSelect) {
+            onMenuSelect();
+          }
+          gate.run(openIfCapable);
+        }}
         disabled={gate.checking}
       >
         {gate.checking ? "Mengecek AI..." : "🎯 Import Presisi (PDF/Gambar)"}

@@ -8,7 +8,7 @@ import document_parser
 import image_service
 from database import get_db
 from dependencies import require_role
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from models import (
     Answer,
     Practice,
@@ -38,11 +38,19 @@ from schemas import (
     AutoTagBatchRequest,
     AutoTagBatchResponse,
     AutoTagQuestionResponse,
+    DifficultyCalibrationApplyRequest,
+    DifficultyCalibrationApplyResponse,
+    DifficultyCalibrationItem,
+    DifficultyCalibrationResponse,
+    DifficultyReclassifyBatchRequest,
+    DifficultyReclassifyBatchResponse,
+    DifficultyReclassifyItem,
     QuestionCreate,
     QuestionListResponse,
     QuestionResponse,
     QuestionUpdate,
 )
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session, defer
 
 router = APIRouter(
@@ -577,6 +585,252 @@ def get_questions(
         "data": questions,
         "total": total
     }
+
+
+def _suggest_empirical_difficulty(accuracy_percentage: float) -> str:
+    if accuracy_percentage >= 70.0:
+        return "EASY"
+    if accuracy_percentage >= 30.0:
+        return "MEDIUM"
+    return "HARD"
+
+
+@router.get("/difficulty-calibration", response_model=DifficultyCalibrationResponse)
+def get_difficulty_calibration_suggestions(
+    min_answers: int = Query(default=20, ge=5, le=500),
+    subject_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
+    stats_query = (
+        db.query(
+            Question.id,
+            Question.question_text,
+            Question.subject_id,
+            Question.kelas,
+            Question.difficulty,
+            func.count(Answer.id).label("total_answered"),
+            func.sum(
+                case((Answer.is_correct == True, 1), else_=0)
+            ).label("correct_count"),
+        )
+        .join(Answer, Answer.question_id == Question.id)
+    )
+    if current_user.role == Role.GURU:
+        stats_query = stats_query.filter(Question.created_by == current_user.id)
+    if subject_id is not None:
+        stats_query = stats_query.filter(Question.subject_id == subject_id)
+
+    rows = (
+        stats_query.group_by(
+            Question.id,
+            Question.question_text,
+            Question.subject_id,
+            Question.kelas,
+            Question.difficulty,
+        )
+        .having(func.count(Answer.id) >= min_answers)
+        .order_by(func.count(Answer.id).desc())
+        .all()
+    )
+
+    subjects_by_id = {s.id: s.name for s in db.query(Subject).all()}
+    items: list[DifficultyCalibrationItem] = []
+
+    for row in rows:
+        total_ans = int(row.total_answered or 0)
+        if total_ans < min_answers:
+            continue
+        correct_cnt = int(row.correct_count or 0)
+        accuracy = round(correct_cnt / total_ans * 100, 1)
+        suggested = _suggest_empirical_difficulty(accuracy)
+        current_diff = row.difficulty or "MEDIUM"
+        if suggested == current_diff:
+            continue
+        items.append(
+            DifficultyCalibrationItem(
+                question_id=row.id,
+                question_text=row.question_text,
+                subject_name=subjects_by_id.get(row.subject_id, "-"),
+                kelas=row.kelas,
+                current_difficulty=current_diff,
+                suggested_difficulty=suggested,
+                total_answered=total_ans,
+                correct_count=correct_cnt,
+                accuracy_percentage=accuracy,
+            )
+        )
+        if len(items) >= 50:
+            break
+
+    return DifficultyCalibrationResponse(
+        min_answers=min_answers,
+        items=items,
+    )
+
+
+@router.post(
+    "/difficulty-calibration/apply",
+    response_model=DifficultyCalibrationApplyResponse,
+)
+def apply_difficulty_calibration(
+    payload: DifficultyCalibrationApplyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
+    if not payload.items:
+        return DifficultyCalibrationApplyResponse(
+            updated_count=0,
+            message="Tidak ada soal yang dipilih untuk dikalibrasi.",
+        )
+
+    difficulty_by_id: dict[int, str] = {}
+    for item in payload.items:
+        normalized = curriculum_catalog.normalize_difficulty(item.difficulty)
+        if normalized not in ALLOWED_DIFFICULTIES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Tingkat kesulitan tidak valid untuk soal #{item.question_id}.",
+            )
+        difficulty_by_id[item.question_id] = normalized
+
+    questions = (
+        db.query(Question)
+        .filter(Question.id.in_(list(difficulty_by_id.keys())))
+        .all()
+    )
+
+    updated_count = 0
+    for question in questions:
+        if current_user.role == Role.GURU and question.created_by != current_user.id:
+            continue
+        new_diff = difficulty_by_id.get(question.id)
+        if new_diff and question.difficulty != new_diff:
+            question.difficulty = new_diff
+            updated_count += 1
+
+    db.commit()
+    return DifficultyCalibrationApplyResponse(
+        updated_count=updated_count,
+        message=f"{updated_count} soal berhasil diperbarui tingkat kesulitannya.",
+    )
+
+
+@router.post(
+    "/reclassify-difficulty-batch",
+    response_model=DifficultyReclassifyBatchResponse,
+)
+async def reclassify_difficulty_batch(
+    request_data: DifficultyReclassifyBatchRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
+    base_query = db.query(Question).options(defer(Question.image_data)).filter(
+        Question.id > request_data.after_id
+    )
+    if current_user.role == Role.GURU:
+        base_query = base_query.filter(Question.created_by == current_user.id)
+    if request_data.subject_id is not None:
+        base_query = base_query.filter(Question.subject_id == request_data.subject_id)
+
+    if request_data.current_difficulty:
+        target_diff = curriculum_catalog.normalize_difficulty(
+            request_data.current_difficulty
+        )
+        if target_diff not in ALLOWED_DIFFICULTIES:
+            raise HTTPException(
+                status_code=400,
+                detail="Filter tingkat kesulitan tidak valid.",
+            )
+        base_query = base_query.filter(Question.difficulty == target_diff)
+
+    if request_data.skip_calibrated_min_answers > 0:
+        calibrated_subq = (
+            db.query(Answer.question_id)
+            .group_by(Answer.question_id)
+            .having(func.count(Answer.id) >= request_data.skip_calibrated_min_answers)
+        )
+        base_query = base_query.filter(~Question.id.in_(calibrated_subq))
+
+    total_matching = base_query.count()
+    if total_matching == 0:
+        return DifficultyReclassifyBatchResponse(
+            processed_count=0,
+            changed_count=0,
+            remaining_count=0,
+            next_after_id=request_data.after_id,
+            items=[],
+            message="Tidak ada soal yang perlu dievaluasi ulang pada filter ini.",
+        )
+
+    batch_questions = (
+        base_query.order_by(Question.id.asc()).limit(request_data.limit).all()
+    )
+    subject_ids = {q.subject_id for q in batch_questions}
+    subjects_by_id = {
+        s.id: s.name
+        for s in db.query(Subject).filter(Subject.id.in_(subject_ids)).all()
+    }
+
+    prompt_items = [
+        {
+            "id": q.id,
+            "subject_name": subjects_by_id.get(q.subject_id, "Umum"),
+            "kelas": q.kelas,
+            "fase": q.fase,
+            "question_text": q.question_text,
+        }
+        for q in batch_questions
+    ]
+    prompt = curriculum_catalog.build_difficulty_reclassify_prompt(prompt_items)
+    ai_result = await ai_providers.call_active_provider(prompt, db, larger_output=True)
+    parsed_items = _parse_auto_tag_items(ai_result)
+    parsed_by_id = {}
+    for item in parsed_items:
+        qid = item.get("question_id")
+        if qid is not None:
+            try:
+                parsed_by_id[int(qid)] = item
+            except (TypeError, ValueError):
+                continue
+
+    result_items: list[DifficultyReclassifyItem] = []
+    changed_count = 0
+
+    for question in batch_questions:
+        raw_item = parsed_by_id.get(question.id)
+        if not raw_item:
+            continue
+        new_diff = curriculum_catalog.normalize_difficulty(raw_item.get("difficulty"))
+        if new_diff not in ALLOWED_DIFFICULTIES:
+            continue
+        old_diff = question.difficulty or "MEDIUM"
+        if new_diff != old_diff:
+            question.difficulty = new_diff
+            changed_count += 1
+        result_items.append(
+            DifficultyReclassifyItem(
+                question_id=question.id,
+                old_difficulty=old_diff,
+                new_difficulty=new_diff,
+            )
+        )
+
+    db.commit()
+    next_after_id = batch_questions[-1].id
+    remaining_count = max(0, total_matching - len(batch_questions))
+
+    return DifficultyReclassifyBatchResponse(
+        processed_count=len(result_items),
+        changed_count=changed_count,
+        remaining_count=remaining_count,
+        next_after_id=next_after_id,
+        items=result_items,
+        message=(
+            f"{len(result_items)} soal dievaluasi ({changed_count} berubah)"
+            + (f", tersisa {remaining_count} soal." if remaining_count > 0 else ", selesai.")
+        ),
+    )
 
 
 # =========================================================
@@ -3254,6 +3508,9 @@ async def auto_tag_questions_batch(
         question.sub_materi = tags["sub_materi"]
         question.fase = tags["fase"]
         question.kelas = tags["kelas"]
+        ai_difficulty = curriculum_catalog.normalize_difficulty(raw_tag.get("difficulty"))
+        if ai_difficulty in ALLOWED_DIFFICULTIES:
+            question.difficulty = ai_difficulty
         updated_items.append(
             AutoTagQuestionResponse(
                 question_id=question.id,
@@ -3261,6 +3518,7 @@ async def auto_tag_questions_batch(
                 sub_materi=question.sub_materi,
                 fase=question.fase,
                 kelas=question.kelas,
+                difficulty=question.difficulty,
             )
         )
 
@@ -3319,6 +3577,9 @@ async def auto_tag_single_question(
     question.sub_materi = tags["sub_materi"]
     question.fase = tags["fase"]
     question.kelas = tags["kelas"]
+    ai_difficulty = curriculum_catalog.normalize_difficulty(raw_tag.get("difficulty"))
+    if ai_difficulty in ALLOWED_DIFFICULTIES:
+        question.difficulty = ai_difficulty
     db.commit()
 
     return AutoTagQuestionResponse(
@@ -3327,6 +3588,7 @@ async def auto_tag_single_question(
         sub_materi=question.sub_materi,
         fase=question.fase,
         kelas=question.kelas,
+        difficulty=question.difficulty,
     )
 
 

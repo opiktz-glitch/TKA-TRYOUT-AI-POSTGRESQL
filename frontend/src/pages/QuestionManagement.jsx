@@ -13,6 +13,7 @@ import QuestionPreviewModal from "../components/QuestionPreviewModal";
 import ImportDocumentModal from "../components/ImportDocumentModal";
 import ImportImageButton from "../components/ImportImageButton";
 import DuplicateScanner from "../components/DuplicateScanner";
+import DifficultyCalibrationModal from "../components/DifficultyCalibrationModal";
 import { OPTION_CODES, OPTION_CODES_MCMA, DIFFICULTIES } from "../data/questionConstants";
 import { useQuestionManagement } from "../hooks/useQuestionManagement";
 
@@ -140,6 +141,35 @@ function QuestionManagement() {
 
   const [showDuplicateScanner, setShowDuplicateScanner] = React.useState(false);
 
+  const [showCalibrationModal, setShowCalibrationModal] = React.useState(false);
+  const [openActionMenu, setOpenActionMenu] = React.useState(null);
+  const actionsContainerRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!openActionMenu) {
+      return undefined;
+    }
+    function handleOutsideClick(event) {
+      if (
+        actionsContainerRef.current &&
+        !actionsContainerRef.current.contains(event.target)
+      ) {
+        setOpenActionMenu(null);
+      }
+    }
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        setOpenActionMenu(null);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [openActionMenu]);
+
   return (
     <div className="app-layout">
       <Sidebar />
@@ -159,44 +189,122 @@ function QuestionManagement() {
               <p>Kelola soal TKA Tryout</p>
             </div>
 
-            <div className="management-page-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setShowDuplicateScanner(true)}
-              >
-                🔍 Cari Soal Kembar
-              </button>
+            <div className="management-page-actions" ref={actionsContainerRef}>
+              <div className="management-action-dropdown">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  aria-haspopup="menu"
+                  aria-expanded={openActionMenu === "tools"}
+                  onClick={() =>
+                    setOpenActionMenu((prev) => (prev === "tools" ? null : "tools"))
+                  }
+                >
+                  🛠️ Alat Bank Soal ▾
+                </button>
+                <div
+                  className={
+                    openActionMenu === "tools"
+                      ? "management-action-menu is-open"
+                      : "management-action-menu"
+                  }
+                  role="menu"
+                >
+                  <button
+                    type="button"
+                    className="management-action-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenActionMenu(null);
+                      setShowDuplicateScanner(true);
+                    }}
+                  >
+                    🔍 Cari Soal Kembar
+                  </button>
+                  <button
+                    type="button"
+                    className="management-action-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenActionMenu(null);
+                      aiGate.run(handleAutoTagBatch);
+                    }}
+                    disabled={aiGate.checking || autoTaggingBatch}
+                    title="Tandai otomatis Fase, Kelas, Materi, Sub Materi, dan Tingkat Kesulitan dengan AI"
+                  >
+                    {autoTaggingBatch
+                      ? "Mengklasifikasikan..."
+                      : "✨ Klasifikasi Otomatis (AI)"}
+                  </button>
+                  <button
+                    type="button"
+                    className="management-action-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenActionMenu(null);
+                      setShowCalibrationModal(true);
+                    }}
+                  >
+                    📊 Kalibrasi &amp; Evaluasi Kesulitan
+                  </button>
+                </div>
+              </div>
 
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => importGate.run(() => setShowImportModal(true))}
-                disabled={importGate.checking}
-              >
-                {importGate.checking ? "Mengecek AI..." : "📄 Import Teks Massal (Word/PDF)"}
-              </button>
-
-              <ImportImageButton gate={imageGate} subjects={subjects} onImported={handleImportedFromImage} />
-
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => aiGate.run(handleAutoTagBatch)}
-                disabled={aiGate.checking || autoTaggingBatch}
-                title="Tandai otomatis Fase, Kelas, Materi, dan Sub Materi untuk soal lama yang belum memiliki metadata"
-              >
-                {autoTaggingBatch ? "Mengklasifikasikan..." : "✨ Klasifikasi Otomatis (AI)"}
-              </button>
-
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => aiGate.run(openAiModal)}
-                disabled={aiGate.checking}
-              >
-                {aiGate.checking ? "Mengecek AI..." : "✨ Tambah Soal AI"}
-              </button>
+              <div className="management-action-dropdown">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  aria-haspopup="menu"
+                  aria-expanded={openActionMenu === "ai"}
+                  onClick={() =>
+                    setOpenActionMenu((prev) => (prev === "ai" ? null : "ai"))
+                  }
+                >
+                  ✨ Tambah / Impor AI ▾
+                </button>
+                <div
+                  className={
+                    openActionMenu === "ai"
+                      ? "management-action-menu is-open"
+                      : "management-action-menu"
+                  }
+                  role="menu"
+                >
+                  <button
+                    type="button"
+                    className="management-action-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenActionMenu(null);
+                      aiGate.run(openAiModal);
+                    }}
+                    disabled={aiGate.checking}
+                  >
+                    {aiGate.checking ? "Mengecek AI..." : "✨ Buat Soal dengan AI"}
+                  </button>
+                  <button
+                    type="button"
+                    className="management-action-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenActionMenu(null);
+                      importGate.run(() => setShowImportModal(true));
+                    }}
+                    disabled={importGate.checking}
+                  >
+                    {importGate.checking
+                      ? "Mengecek AI..."
+                      : "📄 Import Teks Massal (Word/PDF)"}
+                  </button>
+                  <ImportImageButton
+                    gate={imageGate}
+                    subjects={subjects}
+                    onImported={handleImportedFromImage}
+                    buttonClassName="management-action-item"
+                    onMenuSelect={() => setOpenActionMenu(null)}
+                  />
+                </div>
+              </div>
 
               <button type="button" className="primary-button" onClick={openAddModal}>
                 + Tambah Soal
@@ -368,6 +476,14 @@ function QuestionManagement() {
             setShowDuplicateScanner(false);
             loadQuestions();
         }} />
+      )}
+
+      {showCalibrationModal && (
+        <DifficultyCalibrationModal
+          subjects={subjects}
+          onClose={() => setShowCalibrationModal(false)}
+          onApplied={() => loadQuestions()}
+        />
       )}
 
       {showGuideModal && <PanduanSoalModal onClose={() => setShowGuideModal(false)} />}

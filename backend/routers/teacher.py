@@ -601,6 +601,7 @@ def get_teacher_report(
     # --------------------------------------------------------
 
     hardest_questions = []
+    topic_breakdown = []
 
     if attempt_ids:
 
@@ -618,16 +619,25 @@ def get_teacher_report(
         )
 
         tryout_questions = (
-            db.query(TryoutQuestion, Question)
+            db.query(
+                TryoutQuestion.question_number,
+                Question.id,
+                Question.question_text,
+                Question.materi,
+                Question.sub_materi,
+                Question.kelas,
+            )
             .join(Question, Question.id == TryoutQuestion.question_id)
             .filter(TryoutQuestion.tryout_id == tryout.id)
             .order_by(TryoutQuestion.question_number)
             .all()
         )
 
-        for tq, question in tryout_questions:
+        topic_stats = {}
 
-            correct_count = correct_counts.get(question.id, 0)
+        for row in tryout_questions:
+
+            correct_count = correct_counts.get(row.id, 0)
             wrong_count = max(total_attempts - correct_count, 0)
 
             wrong_percentage = (
@@ -637,13 +647,27 @@ def get_teacher_report(
             )
 
             hardest_questions.append({
-                "question_id": question.id,
-                "question_number": tq.question_number,
-                "question_text": question.question_text,
+                "question_id": row.id,
+                "question_number": row.question_number,
+                "question_text": row.question_text,
+                "materi": row.materi,
+                "sub_materi": row.sub_materi,
+                "kelas": row.kelas,
                 "wrong_count": wrong_count,
                 "correct_count": correct_count,
                 "wrong_percentage": wrong_percentage,
             })
+
+            topic_key = (
+                (row.materi or "").strip() or "Materi Umum",
+                (row.sub_materi or "").strip() or "-",
+            )
+            entry = topic_stats.setdefault(
+                topic_key,
+                {"question_count": 0, "correct_count": 0},
+            )
+            entry["question_count"] += 1
+            entry["correct_count"] += correct_count
 
         hardest_questions.sort(
             key=lambda q: q["wrong_percentage"],
@@ -651,6 +675,24 @@ def get_teacher_report(
         )
 
         hardest_questions = hardest_questions[:10]
+
+        for (materi_label, sub_materi_label), stats in topic_stats.items():
+            total_expected = stats["question_count"] * total_attempts
+            accuracy = (
+                round(stats["correct_count"] / total_expected * 100, 1)
+                if total_expected > 0
+                else 0
+            )
+            topic_breakdown.append({
+                "materi": materi_label,
+                "sub_materi": sub_materi_label,
+                "question_count": stats["question_count"],
+                "total_answered": total_expected,
+                "correct_count": stats["correct_count"],
+                "accuracy_percentage": accuracy,
+            })
+
+        topic_breakdown.sort(key=lambda item: item["accuracy_percentage"])
 
     return {
         "tryout_id": tryout.id,
@@ -664,4 +706,5 @@ def get_teacher_report(
         "pass_rate": pass_rate,
         "score_distribution": score_distribution,
         "hardest_questions": hardest_questions,
+        "topic_breakdown": topic_breakdown,
     }

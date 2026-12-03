@@ -1076,6 +1076,7 @@ class AutoTagQuestionResponse(BaseModel):
     sub_materi: str | None = None
     fase: str | None = None
     kelas: str | None = None
+    difficulty: str | None = None
 
 
 class AutoTagBatchRequest(BaseModel):
@@ -1088,4 +1089,58 @@ class AutoTagBatchResponse(BaseModel):
     processed_count: int
     remaining_count: int
     items: list[AutoTagQuestionResponse] = Field(default_factory=list)
+    message: str
+
+
+class DifficultyCalibrationItem(BaseModel):
+    question_id: int
+    question_text: str
+    subject_name: str
+    kelas: str | None = None
+    current_difficulty: str
+    suggested_difficulty: str
+    total_answered: int
+    correct_count: int
+    accuracy_percentage: float
+
+
+class DifficultyCalibrationResponse(BaseModel):
+    min_answers: int
+    items: list[DifficultyCalibrationItem] = Field(default_factory=list)
+
+
+class DifficultyCalibrationApplyItem(BaseModel):
+    question_id: int
+    difficulty: str
+
+
+class DifficultyCalibrationApplyRequest(BaseModel):
+    items: list[DifficultyCalibrationApplyItem] = Field(default_factory=list)
+
+
+class DifficultyCalibrationApplyResponse(BaseModel):
+    updated_count: int
+    message: str
+
+
+class DifficultyReclassifyBatchRequest(BaseModel):
+    limit: int = Field(default=15, ge=1, le=25)
+    after_id: int = Field(default=0, ge=0)
+    subject_id: int | None = None
+    current_difficulty: str | None = None
+    skip_calibrated_min_answers: int = Field(default=20, ge=0, le=500)
+
+
+class DifficultyReclassifyItem(BaseModel):
+    question_id: int
+    old_difficulty: str
+    new_difficulty: str
+
+
+class DifficultyReclassifyBatchResponse(BaseModel):
+    processed_count: int
+    changed_count: int
+    remaining_count: int
+    next_after_id: int
+    items: list[DifficultyReclassifyItem] = Field(default_factory=list)
     message: str

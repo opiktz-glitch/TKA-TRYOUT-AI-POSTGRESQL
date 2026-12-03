@@ -725,3 +725,129 @@
     padding: 6px 14px 14px;
   }
 }
+
+/* Header actions & Filter bar */
+.report-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.report-filter-card {
+  margin-bottom: 14px;
+  padding: 14px 18px;
+}
+
+.report-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.report-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.report-filter-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.report-filter-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font-size: 13px;
+  background: var(--paper, #ffffff);
+  color: inherit;
+  outline: none;
+}
+
+.report-filter-input:focus {
+  border-color: var(--accent);
+}
+
+.report-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-practice-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.report-practice-kpi {
+  background: var(--bg-soft, #f8fafc);
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.report-practice-kpi-label {
+  display: block;
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 2px;
+}
+
+.report-practice-kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--accent-hover);
+}
+
+.report-subtext {
+  display: block;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+@media (max-width: 960px) {
+  .report-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .report-filter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .report-header-actions,
+  .report-filter-card,
+  .report-select-card {
+    display: none !important;
+  }
+
+  .main-content,
+  .page-container {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .dashboard-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+  }
+}
