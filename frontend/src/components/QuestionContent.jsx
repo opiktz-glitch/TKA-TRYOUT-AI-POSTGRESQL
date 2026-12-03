@@ -41,12 +41,12 @@ function QuestionContent({
   const textBlock = (
     <div
       className={textClassName}
-      style={{ whiteSpace: "pre-wrap", ...textStyle }}
+      style={{ whiteSpace: "pre-wrap", textAlign: "left", ...textStyle }}
     >
       {questionNumber !== undefined && questionNumber !== null && (
-        <span className="review-print-number">{questionNumber}. </span>
+        <span className="review-print-number">{questionNumber}.</span>
       )}
-      {question.question_text}
+      <span>{question.question_text}</span>
     </div>
   );
 
