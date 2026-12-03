@@ -258,6 +258,21 @@ showModal,
                       Di bawah pertanyaan (Pengantar → Pertanyaan → Gambar)
                     </option>
                   </select>
+                  <small style={{ display: "block", marginTop: 4, color: "#6b7280" }}>
+                    Urutan tampil:{" "}
+                    {[
+                      (form.stimulus_text || "").trim() ? "Pengantar" : null,
+                      (form.image_position || "AFTER_STIMULUS") === "AFTER_QUESTION"
+                        ? "Pertanyaan"
+                        : "Gambar",
+                      (form.image_position || "AFTER_STIMULUS") === "AFTER_QUESTION"
+                        ? "Gambar"
+                        : "Pertanyaan",
+                      "Jawaban",
+                    ]
+                      .filter(Boolean)
+                      .join(" → ")}
+                  </small>
                 </div>
               )}
 
