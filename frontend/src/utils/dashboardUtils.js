@@ -37,7 +37,7 @@ export function truncateText(text, maxLength = 70) {
 
 
 // =====================================================
-// HELPER — format tanggal "dd-mm-yyyy" untuk label grafik
+// HELPER — format tanggal "dd/mm/yyyy" untuk label grafik
 // Tren Nilai pada dashboard Siswa.
 // =====================================================
 

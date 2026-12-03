@@ -138,7 +138,7 @@ export function useAdminReport() {
       ["Sesi Latihan Selesai", report.practice_summary?.completed_attempts ?? 0],
     ];
 
-    downloadCsv(`laporan-admin-${formatDate(new Date())}.csv`, rows);
+    downloadCsv(`laporan-admin-${formatDate(new Date()).replaceAll("/", "-")}.csv`, rows);
   }
 
   // Rata-rata per mapel dalam PERSEN dari skor maksimal tiap tryout

@@ -256,7 +256,7 @@ export function useTeacherReport() {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
-    downloadCsv(`laporan-tryout-${safeTitle}-${formatDate(new Date())}.csv`, rows);
+    downloadCsv(`laporan-tryout-${safeTitle}-${formatDate(new Date()).replaceAll("/", "-")}.csv`, rows);
   }
 
   return {

@@ -74,14 +74,14 @@ export function formatDate(value, { timeZone } = {}) {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     if (!isDateOnly(value)) return "-";
     const [year, month, day] = value.split("-");
-    return `${day}-${month}-${year}`;
+    return `${day}/${month}/${year}`;
   }
 
   const date = parseUtcDate(value);
   if (!date) return "-";
 
   const parts = dateParts(date, timeZone);
-  return `${parts.day}-${parts.month}-${parts.year}`;
+  return `${parts.day}/${parts.month}/${parts.year}`;
 }
 
 export function formatTime(value, { timeZone } = {}) {
@@ -98,5 +98,5 @@ export function formatDateTime(value, { timeZone } = {}) {
 
   const parts = dateParts(date, timeZone);
 
-  return `${parts.day}-${parts.month}-${parts.year} ${formatTime(date, { timeZone })}`;
+  return `${parts.day}/${parts.month}/${parts.year} ${formatTime(date, { timeZone })}`;
 }
