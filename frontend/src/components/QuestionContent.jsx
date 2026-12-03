@@ -13,6 +13,7 @@ import QuestionImage from "./QuestionImage";
 function QuestionContent({
   question,
   imageId,
+  questionNumber,
   imageAlt = "Gambar soal",
   imageClassName = "",
   textClassName = "",
@@ -42,6 +43,9 @@ function QuestionContent({
       className={textClassName}
       style={{ whiteSpace: "pre-wrap", ...textStyle }}
     >
+      {questionNumber !== undefined && questionNumber !== null && (
+        <span className="review-print-number">{questionNumber}. </span>
+      )}
       {question.question_text}
     </div>
   );

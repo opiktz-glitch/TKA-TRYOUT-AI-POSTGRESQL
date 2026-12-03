@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 
 import StatCard from "../components/StatCard";
 import ScoreTable from "../components/ScoreTable";
-import QuestionImage from "../components/QuestionImage";
+import QuestionContent from "../components/QuestionContent";
 import {
   IconCheck,
   IconClipboard,
@@ -557,20 +557,14 @@ function StudentHistory() {
                     <div className="review-print-questions">
                       {detail.questions.map((q) => (
                         <div key={q.question_id} className="review-print-question">
-                          {q.has_image && (
-                            <QuestionImage
-                              questionId={q.question_id}
-                              alt={`Gambar soal ${q.question_number}`}
-                              className="review-print-image"
-                            />
-                          )}
-
-                          <div className="review-print-question-text">
-                            <span className="review-print-number">
-                              {q.question_number}.
-                            </span>
-                            <span style={{ whiteSpace: "pre-wrap" }}>{q.question_text}</span>
-                          </div>
+                          <QuestionContent
+                            question={q}
+                            imageId={q.question_id}
+                            questionNumber={q.question_number}
+                            imageAlt={`Gambar soal ${q.question_number}`}
+                            imageClassName="review-print-image"
+                            textClassName="review-print-question-text"
+                          />
 
                           <div className="review-print-options">
                             {q.options.map((option) => {
@@ -678,17 +672,13 @@ function StudentHistory() {
                           minHeight: 220,
                         }}
                       >
-                        <p style={{ fontSize: 14, marginBottom: 10, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
-                          {q.question_text}
-                        </p>
-
-                        {q.has_image && (
-                          <QuestionImage
-                            questionId={q.question_id}
-                            alt={`Gambar soal ${q.question_number}`}
-                            className="question-image-attempt"
-                          />
-                        )}
+                        <QuestionContent
+                          question={q}
+                          imageId={q.question_id}
+                          imageAlt={`Gambar soal ${q.question_number}`}
+                          imageClassName="question-image-attempt"
+                          textStyle={{ fontSize: 14, marginBottom: 10, lineHeight: 1.6 }}
+                        />
 
                         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                           {q.options.map((option) => {

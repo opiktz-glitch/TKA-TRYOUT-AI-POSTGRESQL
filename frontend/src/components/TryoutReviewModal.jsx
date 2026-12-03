@@ -1,5 +1,5 @@
 import React from 'react';
-import QuestionImage from './QuestionImage';
+import QuestionContent from './QuestionContent';
 
 export default function TryoutReviewModal({
   showReviewModal,
@@ -126,20 +126,14 @@ export default function TryoutReviewModal({
                       key={question.question_id}
                       className="review-print-question"
                     >
-                      {question.has_image && (
-                        <QuestionImage
-                          questionId={question.question_id}
-                          alt="Gambar soal"
-                          className="review-print-image"
-                        />
-                      )}
-
-                      <div className="review-print-question-text">
-                        <span className="review-print-number">
-                          {question.question_number}.
-                        </span>
-                        <span style={{ whiteSpace: "pre-wrap" }}>{question.question_text}</span>
-                      </div>
+                      <QuestionContent
+                        question={question}
+                        imageId={question.question_id}
+                        questionNumber={question.question_number}
+                        imageAlt="Gambar soal"
+                        imageClassName="review-print-image"
+                        textClassName="review-print-question-text"
+                      />
 
                       <div className="review-print-options">
                         {isTrueFalse ? (
@@ -220,20 +214,14 @@ export default function TryoutReviewModal({
                         key={question.question_id}
                         className="review-print-question"
                       >
-                        {question.has_image && (
-                          <QuestionImage
-                            questionId={question.question_id}
-                            alt="Gambar soal"
-                            className="review-print-image"
-                          />
-                        )}
-
-                        <div className="review-print-question-text">
-                          <span className="review-print-number">
-                            {question.question_number}.
-                          </span>
-                          <span style={{ whiteSpace: "pre-wrap" }}>{question.question_text}</span>
-                        </div>
+                        <QuestionContent
+                          question={question}
+                          imageId={question.question_id}
+                          questionNumber={question.question_number}
+                          imageAlt="Gambar soal"
+                          imageClassName="review-print-image"
+                          textClassName="review-print-question-text"
+                        />
 
                         <div className="review-answer-correct">
                           Jawaban:{" "}
