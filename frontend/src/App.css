@@ -45,11 +45,11 @@ body {
 
 
   font-family:
-
-    Arial,
-
-    Helvetica,
-
+    'Plus Jakarta Sans',
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
     sans-serif;
 
 
@@ -685,17 +685,27 @@ button {
 
 .menu-item.active {
 
-
-
   background: var(--accent-soft);
 
-
-
-  color: var(--accent);
-
-
+  color: var(--ink);
 
   font-weight: 600;
+
+  box-shadow: inset 3px 0 0 var(--accent);
+
+}
+
+.menu-item.active .menu-icon {
+
+  color: var(--accent-hover);
+
+}
+
+.menu-item:focus-visible {
+
+  outline: 2px solid var(--accent);
+
+  outline-offset: -2px;
 
 }
 
@@ -2319,21 +2329,9 @@ button {
 
 .content {
 
+  padding: 16px 26px 26px;
 
-
-  padding: 10px 0 20px 26px;
-
-}
-
-
-
-
-
-.content > * {
-
-
-
-  margin-right: 26px;
+  scrollbar-gutter: stable;
 
 }
 
@@ -2375,17 +2373,15 @@ button {
 
 .welcome-section h1 {
 
-
-
   margin: 0;
 
+  font-family: var(--font-voice);
 
-
-  font-size: 23px;
-
-
+  font-size: 1.45rem;
 
   font-weight: 600;
+
+  color: var(--ink);
 
 }
 
@@ -2395,17 +2391,11 @@ button {
 
 .welcome-section p {
 
-
-
   margin-top: 4px;
-
-
 
   color: #6b7280;
 
-
-
-  font-size: 14px;
+  font-size: 13.5px;
 
 }
 
@@ -2549,21 +2539,15 @@ button {
 
 .stat-value {
 
-
-
   margin-top: 1px;
-
-
 
   font-size: 22px;
 
-
-
   font-family: var(--font-voice);
 
-
-
   font-weight: 600;
+
+  font-variant-numeric: tabular-nums;
 
 }
 

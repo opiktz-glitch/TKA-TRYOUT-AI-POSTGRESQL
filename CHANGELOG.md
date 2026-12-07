@@ -6,6 +6,22 @@ Semua perubahan penting pada proyek **TKA-AI (TKA Tryout)** didokumentasikan di 
 
 ---
 
+## [v04.2] - 2026-12-07 (Pembaruan UI Login, Tipografi Utama & Panduan Frontend)
+
+### Ditambahkan
+- **Desain Ulang Halaman Login** ([LoginForm.jsx](frontend/src/components/LoginForm.jsx), [LoginForm.css](frontend/src/components/LoginForm.css)):
+  - Menggunakan tata letak split asimetris dengan panel identitas **TKA Tryout** (`--ink` + aksen grid halus) dan panel formulir rata kiri yang bersih serta responsif untuk mobile (`<= 860px`).
+  - Menambahkan tombol tampilkan/sembunyikan kata sandi (`IconEye` / `IconEyeOff`, `aria-pressed`), dukungan `autoComplete` (`username` & `current-password`), validasi `required`, banner info berbasis token, serta copywriting Bahasa Indonesia yang konsisten.
+- **Panduan UI di `AGENTS.md`** ([AGENTS.md](AGENTS.md)): menambahkan aturan penggunaan skill `frontend-design` dan standar skala tipografi/kontrol UI.
+
+### Diubah
+- **Tipografi & UI Utama** ([index.html](frontend/index.html), [App.css](frontend/src/App.css), [Header.jsx](frontend/src/components/Header.jsx)):
+  - Menggunakan `Plus Jakarta Sans` sebagai font utama `body` (menggantikan `Arial`), menerapkan `--font-voice` (`Fraunces`) pada `.welcome-section h1`, dan `tabular-nums` pada `.stat-value`.
+  - Melengkapi `PAGE_TITLES` dan `getPageTitle()` di `Header.jsx` untuk rute `/practices`, `/student/practices`, `/student/practice/`, dan `/teacher/profile`.
+  - Memperjelas indikator menu aktif `.menu-item.active` (teks `--ink`, bar kiri `--accent`, ikon `--accent-hover`, ring `:focus-visible`) dan merapikan padding `.content` (`scrollbar-gutter: stable`).
+
+---
+
 ## [v04.1] - 2026-12-03 (Pembaruan Dashboard Siswa/Guru/Admin, Penyelarasan UI & Tabel Aksi)
 
 ### Ditambahkan

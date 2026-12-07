@@ -41,11 +41,14 @@ const PAGE_TITLES = {
   "/subjects": "Mata Pelajaran",
   "/questions": "Bank Soal",
   "/tryouts": "Paket Tryout",
+  "/practices": "Latihan Mandiri",
   "/teacher/students": "Peserta",
   "/teacher/scores": "Nilai",
   "/teacher/reports": "Laporan",
+  "/teacher/profile": "Profil",
 
   "/student/tryouts": "Daftar Tryout",
+  "/student/practices": "Latihan Mandiri",
   "/student/history": "Riwayat & Hasil",
   "/student/profile": "Profil",
 };
@@ -64,6 +67,10 @@ function getPageTitle(pathname) {
   // Rute dinamis (ada :attemptId, dst) -- dicek dari awal path-nya.
   if (pathname.startsWith("/student/attempt/")) {
     return "Mengerjakan Tryout";
+  }
+
+  if (pathname.startsWith("/student/practice/")) {
+    return "Mengerjakan Latihan";
   }
 
   // Rute yang belum terdaftar di atas -- tidak ditampilkan sama
