@@ -493,6 +493,21 @@ class Tryout(Base):
         default=True
     )
 
+    start_at = Column(
+        DateTime,
+        nullable=True
+    )
+
+    end_at = Column(
+        DateTime,
+        nullable=True
+    )
+
+    access_code = Column(
+        String(32),
+        nullable=True
+    )
+
     created_at = Column(
         DateTime,
         default=utc_now
@@ -955,4 +970,67 @@ class AppSetting(Base):
         DateTime,
         default=utc_now,
         onupdate=utc_now
+    )
+
+
+# =========================================================
+# STUDENT QUESTION BOOKMARK
+# =========================================================
+
+class StudentQuestionBookmark(Base):
+    __tablename__ = "t_student_bookmark"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    student_id = Column(
+        Integer,
+        ForeignKey("t_student.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    question_id = Column(
+        Integer,
+        ForeignKey("t_question.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    created_at = Column(
+        DateTime,
+        default=utc_now,
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("student_id", "question_id", name="uq_student_question_bookmark"),
+        Index("idx_student_bookmark_student", "student_id"),
+    )
+
+
+# =========================================================
+# AUDIT LOG AKTIVITAS ADMIN/GURU
+# =========================================================
+
+class AuditLog(Base):
+    __tablename__ = "t_audit_log"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    actor_id = Column(
+        Integer,
+        ForeignKey("t_user.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    actor_username = Column(String(100), nullable=True)
+    actor_role = Column(String(30), nullable=True)
+    action = Column(String(80), nullable=False, index=True)
+    target_type = Column(String(60), nullable=True)
+    target_id = Column(String(64), nullable=True)
+    detail = Column(Text, nullable=True)
+
+    created_at = Column(
+        DateTime,
+        default=utc_now,
+        nullable=False,
+        index=True,
     )

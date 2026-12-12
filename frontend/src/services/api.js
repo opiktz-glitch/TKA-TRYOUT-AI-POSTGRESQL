@@ -1758,14 +1758,12 @@ export async function getStudentTryout(tryoutId) {
 
 
 
-export async function startStudentTryout(tryoutId) {
-
-  return apiFetch(`/api/student/tryouts/${tryoutId}/start`, {
-
-    method: "POST",
-
-  });
-
+export async function startStudentTryout(tryoutId, accessCode = null) {
+  const options = { method: "POST" };
+  if (accessCode != null && String(accessCode).trim() !== "") {
+    options.body = { access_code: String(accessCode).trim() };
+  }
+  return apiFetch(`/api/student/tryouts/${tryoutId}/start`, options);
 }
 
 
@@ -2383,6 +2381,47 @@ export async function getTryoutLeaderboard(tryoutId) {
 
   return await apiFetch(`/api/tryouts/${tryoutId}/leaderboard`);
 
+}
+
+export async function getTryoutLiveMonitor(tryoutId) {
+  return apiFetch(`/api/tryouts/${tryoutId}/live-monitor`);
+}
+
+export async function getStudentBookmarks() {
+  return apiFetch("/api/student/bookmarks");
+}
+
+export async function toggleStudentBookmark(questionId) {
+  return apiFetch(`/api/student/bookmarks/${questionId}`, {
+    method: "POST",
+  });
+}
+
+export async function getReviewPracticeSummary() {
+  return apiFetch("/api/student/review-practice/summary");
+}
+
+export async function getReviewPracticeQuestions(mode = "wrong", subjectId = null, limit = 20) {
+  const params = new URLSearchParams({ mode, limit: String(limit) });
+  if (subjectId) params.set("subject_id", String(subjectId));
+  return apiFetch(`/api/student/review-practice/questions?${params.toString()}`);
+}
+
+export async function checkReviewPracticeAnswer(questionId, selectedOption) {
+  return apiFetch("/api/student/review-practice/check", {
+    method: "POST",
+    body: {
+      question_id: questionId,
+      selected_option: selectedOption,
+    },
+  });
+}
+
+export async function getAdminAuditLogs({ page = 1, limit = 20, action = "", search = "" } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (action) params.set("action", action);
+  if (search) params.set("search", search);
+  return apiFetch(`/api/admin/audit-logs?${params.toString()}`);
 }
 
 

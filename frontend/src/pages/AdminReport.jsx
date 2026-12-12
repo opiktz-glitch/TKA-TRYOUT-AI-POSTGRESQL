@@ -1,8 +1,11 @@
+import { useState } from "react";
 
 import StatCard from "../components/StatCard";
 import HardestQuestionList from "../components/HardestQuestionList";
+import ItemAnalysisModal from "../components/ItemAnalysisModal";
 import TrendChart from "../components/TrendChart";
 import {
+  IconBarChart,
   IconGraduationCap,
   IconUser,
   IconClipboard,
@@ -14,6 +17,8 @@ import "../components/ScoreTable.css";
 import "./Report.css";
 import { useAdminReport } from "../hooks/useAdminReport";
 function AdminReport() {
+  const [analysisTryout, setAnalysisTryout] = useState(null);
+
   const {
     report,
     loading,
@@ -397,6 +402,7 @@ function AdminReport() {
                     <tr>
                       <th className="is-left">Judul Tryout</th>
                       <th className="is-center">Total Attempt</th>
+                      <th className="is-center">Analisis</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -407,6 +413,22 @@ function AdminReport() {
                           <span className="score-primary is-strong">{tryout.title}</span>
                         </td>
                         <td className="is-center report-metric">{tryout.attempt_count}</td>
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="icon-button"
+                            title="Analisis Butir Soal"
+                            aria-label={`Analisis Butir Soal ${tryout.title}`}
+                            onClick={() =>
+                              setAnalysisTryout({
+                                id: tryout.tryout_id,
+                                title: tryout.title,
+                              })
+                            }
+                          >
+                            <IconBarChart size={16} />
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -527,6 +549,13 @@ function AdminReport() {
           </div>
 
         </>
+      )}
+      {analysisTryout && (
+        <ItemAnalysisModal
+          tryoutId={analysisTryout.id}
+          title={analysisTryout.title}
+          onClose={() => setAnalysisTryout(null)}
+        />
       )}
     </>
   );

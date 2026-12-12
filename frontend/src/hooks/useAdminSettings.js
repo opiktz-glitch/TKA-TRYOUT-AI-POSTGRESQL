@@ -14,6 +14,7 @@ const TABS = [
   { key: "security", label: "Keamanan" },
   { key: "database", label: "Pembaruan Database" },
   { key: "backup", label: "Backup Database" },
+  { key: "audit-log", label: "Log Aktivitas" },
   { key: "network", label: "Jaringan" },
 ];
 

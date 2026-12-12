@@ -4,6 +4,7 @@ import TryoutFormWizardModal from "../components/TryoutFormWizardModal";
 import TryoutReviewModal from "../components/TryoutReviewModal";
 import LeaderboardModal from "../components/LeaderboardModal";
 import ItemAnalysisModal from "../components/ItemAnalysisModal";
+import TryoutLiveMonitorModal from "../components/TryoutLiveMonitorModal";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 import "../components/ScoreTable.css";
@@ -22,6 +23,9 @@ function TryoutManagement() {
 
   const [analysisTryoutId, setAnalysisTryoutId] = React.useState(null);
   const [analysisTitle, setAnalysisTitle] = React.useState("");
+
+  const [monitorTryoutId, setMonitorTryoutId] = React.useState(null);
+  const [monitorTitle, setMonitorTitle] = React.useState("");
 
   const {
     user,
@@ -116,6 +120,10 @@ function TryoutManagement() {
               setAnalysisTryoutId(tryout.id);
               setAnalysisTitle(tryout.title);
             }}
+            openMonitorModal={(tryout) => {
+              setMonitorTryoutId(tryout.id);
+              setMonitorTitle(tryout.title);
+            }}
             currentPage={currentPage} totalPages={totalPages} TRYOUTS_PER_PAGE={TRYOUTS_PER_PAGE} setCurrentPage={setCurrentPage}
           />
         </div>
@@ -169,6 +177,14 @@ function TryoutManagement() {
           tryoutId={analysisTryoutId}
           title={analysisTitle}
           onClose={() => setAnalysisTryoutId(null)}
+        />
+      )}
+
+      {monitorTryoutId && (
+        <TryoutLiveMonitorModal
+          tryoutId={monitorTryoutId}
+          title={monitorTitle}
+          onClose={() => setMonitorTryoutId(null)}
         />
       )}
     </div>

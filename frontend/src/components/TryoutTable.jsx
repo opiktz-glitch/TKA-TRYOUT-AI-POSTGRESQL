@@ -1,6 +1,7 @@
 import React from 'react';
-import { IconEdit, IconEye, IconTrash, IconTrophy, IconBarChart } from './Icons';
+import { IconEdit, IconEye, IconTrash, IconTrophy, IconBarChart, IconUsers } from './Icons';
 import Pagination from './Pagination';
+import { formatDateTime } from '../utils/date';
 
 export default function TryoutTable({
   search, setSearch,
@@ -10,7 +11,7 @@ export default function TryoutTable({
   filteredTryouts, user, onlyMine, setOnlyMine,
   hasActiveTryoutFilter, resetTryoutFilters,
   paginatedTryouts, getSubjectName,
-  openEditModal, openReviewModal, handleDelete, deletingId, openLeaderboardModal, openAnalysisModal,
+  openEditModal, openReviewModal, handleDelete, deletingId, openLeaderboardModal, openAnalysisModal, openMonitorModal,
   currentPage, totalPages, TRYOUTS_PER_PAGE, setCurrentPage
 }) {
   return (
@@ -105,12 +106,12 @@ export default function TryoutTable({
         <div className="table-container">
           <table className="score-table management-fit-table">
             <colgroup>
-              <col style={{ width: "29%" }} />
+              <col style={{ width: "26%" }} />
               <col style={{ width: "7%" }} />
               <col style={{ width: "10%" }} />
-              <col style={{ width: "18%" }} />
+              <col style={{ width: "17%" }} />
               <col style={{ width: "10%" }} />
-              <col style={{ width: "26%" }} />
+              <col style={{ width: "30%" }} />
             </colgroup>
 
             <thead>
@@ -135,6 +136,9 @@ export default function TryoutTable({
                   hasParticipants
                     ? `${participantCount} peserta`
                     : "Belum ada peserta",
+                  tryout.access_code ? `PIN: ${tryout.access_code}` : null,
+                  tryout.start_at ? `Buka: ${formatDateTime(tryout.start_at)}` : null,
+                  tryout.end_at ? `Tutup: ${formatDateTime(tryout.end_at)}` : null,
                 ]
                   .filter(Boolean)
                   .join(" · ");
@@ -206,6 +210,18 @@ export default function TryoutTable({
                             title="Papan Peringkat"
                           >
                             <IconTrophy size={16} />
+                          </button>
+                        )}
+
+                        {openMonitorModal && (
+                          <button
+                            type="button"
+                            className="icon-button"
+                            onClick={() => openMonitorModal(tryout)}
+                            title="Monitor Ujian Real-Time"
+                            aria-label="Monitor Ujian Real-Time"
+                          >
+                            <IconUsers size={16} />
                           </button>
                         )}
 

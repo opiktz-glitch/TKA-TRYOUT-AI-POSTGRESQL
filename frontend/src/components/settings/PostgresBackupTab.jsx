@@ -342,6 +342,7 @@ export default function PostgresBackupTab({ onRestoreSuccess }) {
                   <tr>
                     <th className="is-left">Nama file</th>
                     <th>Waktu (WIB)</th>
+                    <th>Skema</th>
                     <th>Ukuran</th>
                     <th>Aksi</th>
                   </tr>
@@ -354,6 +355,16 @@ export default function PostgresBackupTab({ onRestoreSuccess }) {
                         {formatDateTime(backup.created_at, {
                           timeZone: "Asia/Jakarta",
                         })}
+                      </td>
+                      <td>
+                        {backup.schema_version !== null &&
+                        backup.schema_version !== undefined ? (
+                          <span className="score-badge is-attempt">
+                            v{backup.schema_version}
+                          </span>
+                        ) : (
+                          "-"
+                        )}
                       </td>
                       <td>{formatBytes(backup.size_bytes)}</td>
                       <td>

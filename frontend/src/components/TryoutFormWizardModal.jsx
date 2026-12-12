@@ -255,23 +255,60 @@ export default function TryoutFormWizardModal({
                       )}
                     </div>
 
-                    <div className="form-group">
-                      <label htmlFor="tryout-difficulty">Keterangan</label>
-                      <input
-                        id="tryout-difficulty"
-                        type="text"
-                        name="difficulty"
-                        value={form.difficulty}
-                        onChange={handleChange}
-                        disabled={saving}
-                        maxLength={150}
-                        placeholder="Contoh: Kelas Unggulan, Paket A (opsional)"
-                      />
-                      <small style={{ color: "#777" }}>
-                        Catatan bebas untuk paket tryout ini — tidak
-                        membatasi soal mana yang boleh dipilih di langkah
-                        berikutnya.
-                      </small>
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label htmlFor="tryout-start-at">Jadwal Buka (Opsional)</label>
+                        <input
+                          id="tryout-start-at"
+                          type="datetime-local"
+                          name="start_at"
+                          value={form.start_at || ""}
+                          onChange={handleChange}
+                          disabled={saving}
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="tryout-end-at">Jadwal Tutup (Opsional)</label>
+                        <input
+                          id="tryout-end-at"
+                          type="datetime-local"
+                          name="end_at"
+                          value={form.end_at || ""}
+                          onChange={handleChange}
+                          disabled={saving}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label htmlFor="tryout-access-code">PIN / Token Akses (Opsional)</label>
+                        <input
+                          id="tryout-access-code"
+                          type="text"
+                          name="access_code"
+                          value={form.access_code || ""}
+                          onChange={handleChange}
+                          disabled={saving}
+                          maxLength={32}
+                          placeholder="Contoh: TKA2026 (kosongkan jika tanpa PIN)"
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="tryout-difficulty">Keterangan</label>
+                        <input
+                          id="tryout-difficulty"
+                          type="text"
+                          name="difficulty"
+                          value={form.difficulty}
+                          onChange={handleChange}
+                          disabled={saving}
+                          maxLength={150}
+                          placeholder="Contoh: Kelas Unggulan, Paket A (opsional)"
+                        />
+                      </div>
                     </div>
 
                     <div className="form-checkbox">

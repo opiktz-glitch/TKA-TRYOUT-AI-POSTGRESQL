@@ -142,6 +142,76 @@ def _migrate_v5_question_source(conn, inspector, tables: set[str]) -> None:
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_t_question_source ON t_question (source)"))
 
 
+def _migrate_v6_tryout_schedule_and_access_code(
+    conn, inspector, tables: set[str]
+) -> None:
+    if "t_tryout" in tables:
+        tryout_cols = {c["name"] for c in inspector.get_columns("t_tryout")}
+        if "start_at" not in tryout_cols:
+            conn.execute(text("ALTER TABLE t_tryout ADD COLUMN start_at TIMESTAMP"))
+        if "end_at" not in tryout_cols:
+            conn.execute(text("ALTER TABLE t_tryout ADD COLUMN end_at TIMESTAMP"))
+        if "access_code" not in tryout_cols:
+            conn.execute(
+                text("ALTER TABLE t_tryout ADD COLUMN access_code VARCHAR(32)")
+            )
+
+
+def _migrate_v7_student_bookmark_table(
+    conn, inspector, tables: set[str]
+) -> None:
+    if "t_student_bookmark" not in tables:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS t_student_bookmark (
+                    id SERIAL PRIMARY KEY,
+                    student_id INTEGER NOT NULL REFERENCES t_student(id) ON DELETE CASCADE,
+                    question_id INTEGER NOT NULL REFERENCES t_question(id) ON DELETE CASCADE,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    CONSTRAINT uq_student_question_bookmark UNIQUE (student_id, question_id)
+                )
+                """
+            )
+        )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS idx_student_bookmark_student ON t_student_bookmark (student_id)"
+        )
+    )
+
+
+def _migrate_v8_audit_log_table(
+    conn, inspector, tables: set[str]
+) -> None:
+    if "t_audit_log" not in tables:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS t_audit_log (
+                    id SERIAL PRIMARY KEY,
+                    actor_id INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                    actor_username VARCHAR(100) NULL,
+                    actor_role VARCHAR(30) NULL,
+                    action VARCHAR(80) NOT NULL,
+                    target_type VARCHAR(60) NULL,
+                    target_id VARCHAR(64) NULL,
+                    detail TEXT NULL,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+    conn.execute(
+        text("CREATE INDEX IF NOT EXISTS ix_t_audit_log_action ON t_audit_log (action)")
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_audit_log_created_at ON t_audit_log (created_at)"
+        )
+    )
+
+
 MIGRATIONS: list[dict[str, object]] = [
     {
         "version": 1,
@@ -167,6 +237,21 @@ MIGRATIONS: list[dict[str, object]] = [
         "version": 5,
         "description": "Kolom source pada t_question untuk membedakan soal Manual, AI, Dokumen, dan Gambar",
         "apply": _migrate_v5_question_source,
+    },
+    {
+        "version": 6,
+        "description": "Kolom jadwal buka-tutup (start_at, end_at) dan PIN/token (access_code) pada t_tryout",
+        "apply": _migrate_v6_tryout_schedule_and_access_code,
+    },
+    {
+        "version": 7,
+        "description": "Tabel bookmark soal siswa (t_student_bookmark) untuk latihan mandiri",
+        "apply": _migrate_v7_student_bookmark_table,
+    },
+    {
+        "version": 8,
+        "description": "Tabel audit log aktivitas admin/guru (t_audit_log)",
+        "apply": _migrate_v8_audit_log_table,
     },
 ]
 

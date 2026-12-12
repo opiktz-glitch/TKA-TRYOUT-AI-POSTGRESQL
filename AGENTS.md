@@ -20,6 +20,7 @@ Gunakan skill yang sudah tersedia di `.agents/skills/` atau plugin terpasang ses
 - Tangani akar masalah secara tuntas, hindari duplikasi logika, dan jaga agar setiap perubahan bebas error (lint, build, sintaks, dan tes unit terkait harus lulus sebelum selesai).
 - Untuk query daftar di PostgreSQL (Neon), hindari memuat kolom berat (`BYTEA` seperti `image_data`) atau menarik seluruh tabel ke frontend tanpa paginasi server-side.
 - Setiap penambahan kolom atau index database wajib didaftarkan sebagai migrasi berversi yang idempoten di `backend/db_migrations.py` agar dapat diterapkan lewat **Pengaturan → Pembaruan Database**.
+- Jangan mengasumsikan nama tabel, kolom, atau endpoint; selalu verifikasi langsung dari `backend/models.py` (`__tablename__`) dan router terkait sebelum menulis query SQL mentah, migrasi, atau validasi skema.
 - Untuk fitur atau endpoint baru, jaga kompatibilitas mode demo read-only (`DEMO_VIEWER` di `backend/demo_access.py`): cegah mutasi data dan jangan membocorkan kunci jawaban maupun identitas pengguna.
 - Saat diminta memperbarui dokumentasi rilis/perubahan, catat ringkasan perubahan fitur atau UI di `CHANGELOG.md`.
 - Jangan menyatakan build atau tes berhasil jika belum dijalankan dan hasilnya belum diperiksa.

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import ai_providers
 import auth
+from audit_log import record_audit_log
 import db_migrations
 from scripts import backup_postgres
 from config import DATABASE_URL, POSTGRES_BACKUP_ENABLED
@@ -236,6 +237,9 @@ def list_postgres_backups(
                             path.stat().st_mtime,
                             tz=timezone.utc,
                         ),
+                        schema_version=backup_postgres.read_or_detect_backup_schema_version(
+                            path, DATABASE_URL
+                        ),
                     )
                 )
     return PostgresBackupListResponse(
@@ -267,6 +271,15 @@ async def create_postgres_backup(
             _backup_retention_count(db),
             DATABASE_URL,
         )
+        record_audit_log(
+            db,
+            current_user,
+            "POSTGRES_BACKUP_CREATE",
+            "database",
+            backup_path.name,
+            f"Membuat backup penuh PostgreSQL: {backup_path.name}",
+        )
+        db.commit()
         return PostgresBackupFileResponse(
             filename=backup_path.name,
             size_bytes=backup_path.stat().st_size,
@@ -332,6 +345,7 @@ async def delete_postgres_backup(
             )
         try:
             backup_path.unlink()
+            backup_postgres.backup_metadata_path(backup_path).unlink(missing_ok=True)
         except FileNotFoundError as exc:
             raise HTTPException(
                 status_code=404,
@@ -415,6 +429,15 @@ async def restore_postgres_backup(
             temporary_path,
             DATABASE_URL,
         )
+        record_audit_log(
+            db,
+            current_user,
+            "POSTGRES_RESTORE",
+            "database",
+            safety_backup.name,
+            f"Memulihkan database PostgreSQL (backup pengaman: {safety_backup.name})",
+        )
+        db.commit()
         restore_message = (
             "Restore selesai. Backup kondisi sebelum restore tersimpan "
             "di server dan dapat diunduh dari daftar backup."
@@ -821,6 +844,15 @@ async def update_unified_ai_config_endpoint(
         api_key=data.api_key,
         clear_api_key=data.clear_api_key,
     )
+    record_audit_log(
+        db,
+        current_user,
+        "AI_CONFIG_UPDATE",
+        "ai_config",
+        data.preset,
+        f"Memperbarui konfigurasi AI ({data.preset}, model: {data.model})",
+    )
+    db.commit()
     return await _build_unified_ai_response(db)
 
 
@@ -911,7 +943,14 @@ def update_secret_key(
         )
 
     auth.set_secret_key(db, new_key, changed_by=current_user.username)
-
+    record_audit_log(
+        db,
+        current_user,
+        "SECRET_KEY_UPDATE",
+        "security",
+        None,
+        "Mengubah SECRET_KEY JWT aplikasi",
+    )
     db.commit()
 
     return SecretKeyActionResponse(
@@ -941,7 +980,14 @@ def rotate_secret_key(
     new_key = auth.generate_secret_key()
 
     auth.set_secret_key(db, new_key, changed_by=current_user.username)
-
+    record_audit_log(
+        db,
+        current_user,
+        "SECRET_KEY_ROTATE",
+        "security",
+        None,
+        "Merotasi SECRET_KEY JWT secara otomatis",
+    )
     db.commit()
 
     return SecretKeyActionResponse(
@@ -972,4 +1018,15 @@ def update_db_schema(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN)),
 ):
-    return db_migrations.run_pending_migrations(db, engine)
+    result = db_migrations.run_pending_migrations(db, engine)
+    if result.get("applied_versions"):
+        record_audit_log(
+            db,
+            current_user,
+            "DB_SCHEMA_UPDATE",
+            "database",
+            result.get("current_version"),
+            f"Menjalankan migrasi skema ke v{result.get('current_version')} ({result.get('applied_versions')})",
+        )
+        db.commit()
+    return result

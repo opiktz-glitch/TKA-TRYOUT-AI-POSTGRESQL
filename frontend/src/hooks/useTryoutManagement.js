@@ -71,6 +71,20 @@ export function useTryoutManagement(DIFFICULTIES) {
   // FORM
   // =====================================================
 
+  function toLocalDateTimeInput(isoValue) {
+    if (!isoValue) return "";
+    const d = new Date(isoValue);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function toIsoOrNull(localValue) {
+    if (!localValue) return null;
+    const d = new Date(localValue);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+
   function createEmptyForm() {
     return {
       title: "",
@@ -83,6 +97,9 @@ export function useTryoutManagement(DIFFICULTIES) {
       weight_mcma: 35,
       weight_bs: 25,
       difficulty: "",
+      start_at: "",
+      end_at: "",
+      access_code: "",
       is_active: true,
       questions: [],
     };
@@ -228,6 +245,9 @@ export function useTryoutManagement(DIFFICULTIES) {
         weight_mcma: detail.weight_mcma ?? 35,
         weight_bs: detail.weight_bs ?? 25,
         difficulty: detail.difficulty || "",
+        start_at: toLocalDateTimeInput(detail.start_at),
+        end_at: toLocalDateTimeInput(detail.end_at),
+        access_code: detail.access_code || "",
         is_active: detail.is_active !== false,
         // Selain id/nomor/bobot, backend juga mengirim snapshot soal
         // (teks, tingkat kesulitan, dst.) supaya daftar "Terpilih"
@@ -347,6 +367,10 @@ export function useTryoutManagement(DIFFICULTIES) {
 
   // Langkah 2 — soal terpilih
   function validateQuestions() {
+    if (form.start_at && form.end_at && new Date(form.end_at) <= new Date(form.start_at)) {
+      return "Jadwal tutup tryout harus lebih akhir daripada jadwal buka";
+    }
+
     if (form.questions.length === 0) {
       return "Minimal pilih satu soal untuk tryout";
     }
@@ -455,6 +479,9 @@ export function useTryoutManagement(DIFFICULTIES) {
         weight_mcma: Number(form.weight_mcma),
         weight_bs: Number(form.weight_bs),
         difficulty: form.difficulty.trim() || null,
+        start_at: toIsoOrNull(form.start_at),
+        end_at: toIsoOrNull(form.end_at),
+        access_code: form.access_code.trim() || null,
         is_active: form.is_active,
         questions: form.questions.map((item) => ({
           question_id: Number(item.question_id),

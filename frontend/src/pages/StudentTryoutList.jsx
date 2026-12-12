@@ -26,6 +26,7 @@ import {
 } from "../services/api";
 
 import LeaderboardModal from "../components/LeaderboardModal";
+import { formatDateTime } from "../utils/date";
 
 // =====================================================
 // DIFFICULTY
@@ -82,6 +83,9 @@ function StudentTryoutList() {
 
   const [leaderboardTryoutId, setLeaderboardTryoutId] = useState(null);
   const [leaderboardTitle, setLeaderboardTitle] = useState("");
+  const [pinModalTryout, setPinModalTryout] = useState(null);
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState("");
 
   // =====================================================
   // FILTER
@@ -281,7 +285,39 @@ function StudentTryoutList() {
   // START TRYOUT
   // =====================================================
 
+  async function executeStartTryout(tryout, accessCode = null) {
+    try {
+      setStartingId(tryout.id);
+      const result = await startStudentTryout(tryout.id, accessCode);
+      if (!result?.attempt_id) {
+        throw new Error("Server tidak mengembalikan attempt_id.");
+      }
+      setPinModalTryout(null);
+      setPinInput("");
+      setPinError("");
+      navigate(`/student/attempt/${result.attempt_id}`);
+    } catch (err) {
+      console.error("START STUDENT TRYOUT ERROR:", err);
+      const msg = err.message || "Gagal memulai tryout";
+      if (pinModalTryout) {
+        setPinError(msg);
+      } else {
+        toast.error(msg);
+      }
+    } finally {
+      setStartingId(null);
+    }
+  }
+
   async function handleStartTryout(tryout) {
+    const isResuming = tryout.attempt_status === "IN_PROGRESS";
+    if (tryout.requires_access_code && !isResuming) {
+      setPinModalTryout(tryout);
+      setPinInput("");
+      setPinError("");
+      return;
+    }
+
     const confirmed = window.confirm(
       `Apakah Anda siap mengerjakan tryout "${tryout.title}"?`
     );
@@ -290,29 +326,18 @@ function StudentTryoutList() {
       return;
     }
 
-    try {
-      setStartingId(tryout.id);
+    await executeStartTryout(tryout);
+  }
 
-      const result = await startStudentTryout(tryout.id);
-
-
-
-      if (!result?.attempt_id) {
-        throw new Error("Server tidak mengembalikan attempt_id.");
-      }
-
-      // -------------------------------------------------
-      // MASUK KE HALAMAN PENGERJAAN
-      // -------------------------------------------------
-
-      navigate(`/student/attempt/${result.attempt_id}`);
-    } catch (err) {
-      console.error("START STUDENT TRYOUT ERROR:", err);
-
-      toast.error(err.message || "Gagal memulai tryout");
-    } finally {
-      setStartingId(null);
+  async function handlePinSubmit(event) {
+    event.preventDefault();
+    if (!pinModalTryout) return;
+    if (!pinInput.trim()) {
+      setPinError("PIN / Token wajib diisi.");
+      return;
     }
+    setPinError("");
+    await executeStartTryout(pinModalTryout, pinInput.trim());
   }
 
   // =====================================================
@@ -517,10 +542,20 @@ function StudentTryoutList() {
                           normalizedProfileGrade === normalizedTryoutGrade
                       );
 
+                      const isResuming = tryout.attempt_status === "IN_PROGRESS";
+                      const scheduleStatus = tryout.schedule_status || "OPEN";
+                      const isScheduled = scheduleStatus === "SCHEDULED";
+                      const isExpired = scheduleStatus === "EXPIRED";
+                      const canStart =
+                        tryout.is_active && (isResuming || scheduleStatus === "OPEN");
+
                       const meta = [
                         getSubjectName(tryout.subject_id),
                         tryout.grade ? `Kelas ${tryout.grade}` : null,
                         matchesStudentGrade ? "Sesuai kelasmu" : null,
+                        tryout.requires_access_code ? "Perlu PIN" : null,
+                        tryout.start_at ? `Buka: ${formatDateTime(tryout.start_at)}` : null,
+                        tryout.end_at ? `Tutup: ${formatDateTime(tryout.end_at)}` : null,
                       ]
                         .filter(Boolean)
                         .join(" · ");
@@ -561,10 +596,14 @@ function StudentTryoutList() {
                           </td>
 
                           <td className="is-center">
-                            {tryout.is_active ? (
-                              <span className="score-badge is-pass">Tersedia</span>
-                            ) : (
+                            {!tryout.is_active ? (
                               <span className="score-badge is-fail">Tidak tersedia</span>
+                            ) : isScheduled ? (
+                              <span className="score-badge is-attempt">Terjadwal</span>
+                            ) : isExpired ? (
+                              <span className="score-badge is-fail">Ditutup</span>
+                            ) : (
+                              <span className="score-badge is-pass">Tersedia</span>
                             )}
                           </td>
 
@@ -572,7 +611,7 @@ function StudentTryoutList() {
                             <button
                               className="primary-button"
                               onClick={() => handleStartTryout(tryout)}
-                              disabled={!tryout.is_active || startingId === tryout.id}
+                              disabled={!canStart || startingId === tryout.id}
                               title="Mulai Tryout"
                             >
                               {startingId === tryout.id ? (
@@ -580,7 +619,13 @@ function StudentTryoutList() {
                               ) : (
                                 <>
                                   <IconClipboard size={15} />
-                                  Mulai
+                                  {isResuming
+                                    ? "Lanjutkan"
+                                    : isScheduled
+                                      ? "Belum Dibuka"
+                                      : isExpired
+                                        ? "Sudah Ditutup"
+                                        : "Mulai"}
                                 </>
                               )}
                             </button>
@@ -627,6 +672,73 @@ function StudentTryoutList() {
           currentUserId={profile?.id}
           currentUserRole={profile?.role}
         />
+      )}
+
+      {pinModalTryout && (
+        <div className="modal-overlay">
+          <div
+            className="modal"
+            style={{ maxWidth: 440 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pin-modal-title"
+          >
+            <div className="modal-header">
+              <div>
+                <h2 id="pin-modal-title">Masukkan PIN / Token Tryout</h2>
+                <p>{pinModalTryout.title}</p>
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Tutup dialog"
+                onClick={() => setPinModalTryout(null)}
+                disabled={startingId === pinModalTryout.id}
+              >
+                ×
+              </button>
+            </div>
+            <form onSubmit={handlePinSubmit}>
+              <div className="modal-content">
+                {pinError && (
+                  <div className="error-message" role="alert">
+                    {pinError}
+                  </div>
+                )}
+                <div className="form-group">
+                  <label htmlFor="student-tryout-pin">PIN / Token Akses</label>
+                  <input
+                    id="student-tryout-pin"
+                    type="text"
+                    value={pinInput}
+                    onChange={(e) => setPinInput(e.target.value)}
+                    placeholder="Masukkan PIN dari guru/pengawas"
+                    maxLength={32}
+                    autoFocus
+                    disabled={startingId === pinModalTryout.id}
+                  />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setPinModalTryout(null)}
+                  disabled={startingId === pinModalTryout.id}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={startingId === pinModalTryout.id}
+                >
+                  {startingId === pinModalTryout.id ? "Memeriksa..." : "Mulai Tryout"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </>
   );

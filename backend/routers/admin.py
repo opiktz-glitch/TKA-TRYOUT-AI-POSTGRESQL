@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from models import (
     Answer,
     Attempt,
+    AuditLog,
     Practice,
     PracticeAttempt,
     Question,
@@ -1195,4 +1196,57 @@ def get_admin_report_overview(
         "practice_summary": practice_summary,
         "available_subjects": available_subjects,
         "available_kelas": available_kelas,
+    }
+
+
+@router.get("/audit-logs")
+def get_admin_audit_logs(
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    action: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN)),
+):
+    query = db.query(AuditLog)
+    if action and action.strip():
+        query = query.filter(AuditLog.action == action.strip())
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                AuditLog.actor_username.ilike(term),
+                AuditLog.action.ilike(term),
+                AuditLog.detail.ilike(term),
+            )
+        )
+
+    total = query.count()
+    total_pages = max(1, (total + limit - 1) // limit)
+    safe_page = min(page, total_pages)
+    offset = (safe_page - 1) * limit
+    rows = (
+        query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "id": row.id,
+                "actor_username": row.actor_username or "-",
+                "actor_role": row.actor_role or "-",
+                "action": row.action,
+                "target_type": row.target_type,
+                "target_id": row.target_id,
+                "detail": row.detail,
+                "created_at": row.created_at,
+            }
+            for row in rows
+        ],
+        "total": total,
+        "page": safe_page,
+        "limit": limit,
+        "total_pages": total_pages,
     }

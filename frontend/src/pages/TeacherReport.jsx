@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import StatCard from "../components/StatCard";
 import HardestQuestionList from "../components/HardestQuestionList";
+import ItemAnalysisModal from "../components/ItemAnalysisModal";
 import {
+  IconBarChart,
   IconUsers,
   IconTarget,
   IconCheck,
@@ -18,6 +21,8 @@ import {
 } from "../utils/report";
 import { useTeacherReport } from "../hooks/useTeacherReport";
 function TeacherReport() {
+  const [showItemAnalysis, setShowItemAnalysis] = useState(false);
+
   const {
     tryoutOptions,
     selectedTryoutId,
@@ -120,6 +125,14 @@ function TeacherReport() {
                 Lihat siswa yang belum lulus
               </Link>
             )}
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setShowItemAnalysis(true)}
+            >
+              <IconBarChart size={15} /> Analisis Butir Soal
+            </button>
           </div>
         )}
 
@@ -338,6 +351,13 @@ function TeacherReport() {
           </div>
 
         </>
+      )}
+      {showItemAnalysis && selectedTryout && (
+        <ItemAnalysisModal
+          tryoutId={selectedTryout.id}
+          title={selectedTryout.title}
+          onClose={() => setShowItemAnalysis(false)}
+        />
       )}
     </>
   );

@@ -6,6 +6,23 @@ Semua perubahan penting pada proyek **TKA-AI (TKA Tryout)** didokumentasikan di 
 
 ---
 
+## [v04.6] - 2026-12-12 (Monitor Ujian, Jadwal & PIN Tryout, Analisis Butir, Review Siswa, Audit Log & Versi Backup)
+
+### Ditambahkan
+- **Monitor Ujian Real-Time** ([tryouts.py](backend/routers/tryouts.py), [TryoutLiveMonitorModal.jsx](frontend/src/components/TryoutLiveMonitorModal.jsx), [TryoutTable.jsx](frontend/src/components/TryoutTable.jsx)): endpoint `GET /api/tryouts/{tryout_id}/live-monitor` dan modal monitor peserta (status pengerjaan, progres terjawab, sisa waktu, jumlah pindah tab, pencarian, filter, dan auto-refresh 15 detik; nama peserta dianonimkan untuk `DEMO_VIEWER`).
+- **Jadwal Buka–Tutup & PIN/Token Tryout** ([models.py](backend/models.py), [db_migrations.py](backend/db_migrations.py), [student.py](backend/routers/student.py), [TryoutFormWizardModal.jsx](frontend/src/components/TryoutFormWizardModal.jsx), [StudentTryoutList.jsx](frontend/src/pages/StudentTryoutList.jsx)): migrasi **v6** (`start_at`, `end_at`, `access_code` pada `t_tryout`), validasi jadwal serta modal input PIN saat siswa memulai tryout.
+- **Akses Analisis Butir Soal dari Laporan** ([TeacherReport.jsx](frontend/src/pages/TeacherReport.jsx), [AdminReport.jsx](frontend/src/pages/AdminReport.jsx)): membuka [ItemAnalysisModal.jsx](frontend/src/components/ItemAnalysisModal.jsx) langsung dari halaman **Laporan & Analisis** Guru dan Admin.
+- **Bookmark Soal & Latihan Ulang Soal Salah** ([models.py](backend/models.py), [db_migrations.py](backend/db_migrations.py), [question_grading.py](backend/question_grading.py), [student.py](backend/routers/student.py), [StudentHistory.jsx](frontend/src/pages/StudentHistory.jsx), [StudentPractices.jsx](frontend/src/pages/StudentPractices.jsx), [StudentReviewPracticeModal.jsx](frontend/src/components/StudentReviewPracticeModal.jsx)): migrasi **v7** (`t_student_bookmark`), tombol bookmark pada review hasil tryout, serta sesi latihan ulang soal salah & bookmark tanpa mengirim kunci jawaban sebelum dijawab.
+- **Grafik Progres & Penguasaan Topik Siswa** ([StudentProgressCharts.jsx](frontend/src/components/StudentProgressCharts.jsx), [StudentHistory.jsx](frontend/src/pages/StudentHistory.jsx)): grafik tren skor 10 tryout terakhir dan progress bar akurasi per `materi` / `sub_materi`.
+- **Audit Log Aktivitas Admin & Guru** ([audit_log.py](backend/audit_log.py), [models.py](backend/models.py), [db_migrations.py](backend/db_migrations.py), [admin.py](backend/routers/admin.py), [AuditLogTab.jsx](frontend/src/components/settings/AuditLogTab.jsx)): migrasi **v8** (`t_audit_log`), pencatatan aksi sensitif (tryout, hapus massal soal, konfigurasi AI, keamanan, backup/restore, migrasi), dan tab **Log Aktivitas** di Pengaturan Admin.
+- **Kolom Versi Skema pada Daftar Backup** ([backup_postgres.py](backend/scripts/backup_postgres.py), [settings.py](backend/routers/settings.py), [PostgresBackupTab.jsx](frontend/src/components/settings/PostgresBackupTab.jsx)): cache metadata `.meta.json` dan kolom **Skema** (`v5`–`v8`) pada tabel backup tersimpan.
+
+### Diubah
+- **Perbaikan Validasi & Tata Letak Tabel Backup** ([backup_postgres.py](backend/scripts/backup_postgres.py), [postgresBackup.css](frontend/src/components/settings/postgresBackup.css)): memperbaiki pengecekan tabel inti ke `t_app_setting` (dari sebelumnya `app_settings`) dan mengatur `table-layout: auto` agar nama file tidak bertumpuk.
+- **Aturan Verifikasi Skema di `AGENTS.md`** ([AGENTS.md](AGENTS.md)): mewajibkan verifikasi langsung nama tabel, kolom, dan endpoint dari `backend/models.py` dan router terkait.
+
+---
+
 ## [v04.5] - 2026-12-12 (Konfigurasi AI Tunggal, Pengaturan AI & Penguatan Backup/Restore PostgreSQL)
 
 ### Ditambahkan

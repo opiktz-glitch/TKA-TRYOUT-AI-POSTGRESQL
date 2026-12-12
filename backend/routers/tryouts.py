@@ -1,12 +1,15 @@
+from datetime import datetime, timezone
 import math
 
 from attempt_utils import compute_attempt_numbers
+from audit_log import record_audit_log
 from database import get_db
 from dependencies import require_role, get_current_user
 from fastapi import APIRouter, Depends, HTTPException
 import models
 from roles import Role
 from models import (
+    Answer,
     Attempt,
     Question,
     QuestionOption,
@@ -39,6 +42,28 @@ ALLOWED_DIFFICULTIES = [
 # =========================================================
 # VALIDASI DATA TRYOUT
 # =========================================================
+
+def _to_naive_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
+def _to_iso_utc(dt: datetime | None) -> str | None:
+    if dt is None:
+        return None
+    aware = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    return aware.isoformat()
+
+
+def _normalize_access_code(code: str | None) -> str | None:
+    if code is None:
+        return None
+    cleaned = code.strip()
+    return cleaned or None
+
 
 def validate_tryout_data(data):
 
@@ -109,6 +134,21 @@ def validate_tryout_data(data):
                 status_code=400,
                 detail="Point soal harus lebih dari 0"
             )
+
+    start_utc = _to_naive_utc(getattr(data, "start_at", None))
+    end_utc = _to_naive_utc(getattr(data, "end_at", None))
+    if start_utc and end_utc and end_utc <= start_utc:
+        raise HTTPException(
+            status_code=400,
+            detail="Waktu tutup tryout harus lebih akhir daripada waktu buka"
+        )
+
+    access_code = _normalize_access_code(getattr(data, "access_code", None))
+    if access_code and len(access_code) > 32:
+        raise HTTPException(
+            status_code=400,
+            detail="PIN/Token akses maksimal 32 karakter"
+        )
 
 
 # =========================================================
@@ -184,6 +224,10 @@ def get_tryouts(
             "created_by": tryout.created_by,
             "created_by_name": creator_names.get(tryout.created_by, "-"),
             "is_active": tryout.is_active,
+            "start_at": _to_iso_utc(tryout.start_at),
+            "end_at": _to_iso_utc(tryout.end_at),
+            "has_access_code": bool(tryout.access_code),
+            "access_code": None if current_user.role == Role.DEMO_VIEWER else tryout.access_code,
             "participant_count": participant_counts.get(tryout.id, 0),
             "questions": questions
         })
@@ -301,6 +345,10 @@ def get_tryout(
         "difficulty": tryout.difficulty,
         "created_by": tryout.created_by,
         "is_active": tryout.is_active,
+        "start_at": _to_iso_utc(tryout.start_at),
+        "end_at": _to_iso_utc(tryout.end_at),
+        "has_access_code": bool(tryout.access_code),
+        "access_code": None if current_user.role == Role.DEMO_VIEWER else tryout.access_code,
         "questions": questions_payload
     }
 
@@ -968,7 +1016,10 @@ def create_tryout(
         max_score=data.max_score,
         difficulty=(data.difficulty.strip() if data.difficulty else None),
         created_by=current_user.id,
-        is_active=data.is_active
+        is_active=data.is_active,
+        start_at=_to_naive_utc(data.start_at),
+        end_at=_to_naive_utc(data.end_at),
+        access_code=_normalize_access_code(data.access_code),
     )
 
     db.add(tryout)
@@ -989,6 +1040,15 @@ def create_tryout(
 
         db.add(tryout_question)
 
+    db.flush()
+    record_audit_log(
+        db,
+        current_user,
+        "TRYOUT_CREATE",
+        "tryout",
+        tryout.id,
+        f"Membuat tryout '{tryout.title}' ({len(data.questions)} soal)",
+    )
     db.commit()
     db.refresh(tryout)
 
@@ -1108,6 +1168,9 @@ def update_tryout(
     tryout.max_score = data.max_score
     tryout.difficulty = data.difficulty.strip() if data.difficulty else None
     tryout.is_active = data.is_active
+    tryout.start_at = _to_naive_utc(data.start_at)
+    tryout.end_at = _to_naive_utc(data.end_at)
+    tryout.access_code = _normalize_access_code(data.access_code)
 
     # -----------------------------------------------------
     # Hapus soal lama
@@ -1134,6 +1197,14 @@ def update_tryout(
             )
         )
 
+    record_audit_log(
+        db,
+        current_user,
+        "TRYOUT_UPDATE",
+        "tryout",
+        tryout.id,
+        f"Memperbarui tryout '{tryout.title}' ({len(data.questions)} soal)",
+    )
     db.commit()
 
     return {
@@ -1206,7 +1277,17 @@ def delete_tryout(
     # Hapus tryout
     # -----------------------------------------------------
 
+    tryout_title = tryout.title
+    tryout_id_val = tryout.id
     db.delete(tryout)
+    record_audit_log(
+        db,
+        current_user,
+        "TRYOUT_DELETE",
+        "tryout",
+        tryout_id_val,
+        f"Menghapus tryout '{tryout_title}'",
+    )
     db.commit()
 
     return {
@@ -1378,4 +1459,106 @@ def get_item_analysis(
         "tryout_title": tryout.title,
         "total_attempts": total_attempts,
         "questions": questions_stats
+    }
+
+
+# =========================================================
+# LIVE MONITOR UJIAN
+# =========================================================
+
+@router.get("/{tryout_id}/live-monitor")
+def get_tryout_live_monitor(
+    tryout_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
+):
+    tryout = db.query(Tryout).filter(Tryout.id == tryout_id).first()
+    if not tryout:
+        raise HTTPException(status_code=404, detail="Tryout tidak ditemukan")
+
+    total_questions = (
+        db.query(func.count(TryoutQuestion.id))
+        .filter(TryoutQuestion.tryout_id == tryout_id)
+        .scalar()
+        or 0
+    )
+
+    attempts_rows = (
+        db.query(Attempt, Student, Result.score)
+        .join(Student, Student.id == Attempt.student_id)
+        .outerjoin(Result, Result.attempt_id == Attempt.id)
+        .filter(Attempt.tryout_id == tryout_id)
+        .all()
+    )
+
+    answer_counts = dict(
+        db.query(Answer.attempt_id, func.count(Answer.id))
+        .join(Attempt, Attempt.id == Answer.attempt_id)
+        .filter(
+            Attempt.tryout_id == tryout_id,
+            Answer.selected_option.isnot(None),
+            Answer.selected_option != "",
+        )
+        .group_by(Answer.attempt_id)
+        .all()
+    )
+
+    now_utc = datetime.now(timezone.utc)
+    duration_seconds = max(0, int((tryout.duration_minutes or 0) * 60))
+    is_demo = current_user.role == Role.DEMO_VIEWER
+
+    in_progress_count = 0
+    submitted_count = 0
+    participants = []
+
+    for index, (attempt, student, result_score) in enumerate(attempts_rows, start=1):
+        status = attempt.status or "IN_PROGRESS"
+        if status == "SUBMITTED":
+            submitted_count += 1
+        else:
+            in_progress_count += 1
+
+        remaining_seconds = None
+        if status != "SUBMITTED" and attempt.started_at:
+            started_utc = (
+                attempt.started_at.replace(tzinfo=timezone.utc)
+                if attempt.started_at.tzinfo is None
+                else attempt.started_at.astimezone(timezone.utc)
+            )
+            elapsed = int((now_utc - started_utc).total_seconds())
+            remaining_seconds = max(0, duration_seconds - max(0, elapsed))
+
+        participants.append({
+            "attempt_id": attempt.id,
+            "student_id": student.id,
+            "student_name": f"Peserta Demo #{index}" if is_demo else student.full_name,
+            "status": status,
+            "answered_count": int(answer_counts.get(attempt.id, 0)),
+            "total_questions": int(total_questions),
+            "tab_switches_count": int(attempt.tab_switches_count or 0),
+            "started_at": attempt.started_at,
+            "finished_at": attempt.finished_at,
+            "remaining_seconds": remaining_seconds,
+            "score": result_score if result_score is not None else attempt.score,
+        })
+
+    participants.sort(
+        key=lambda row: (
+            0 if row["status"] != "SUBMITTED" else 1,
+            -row["tab_switches_count"],
+            -(row["started_at"].timestamp() if row["started_at"] else 0),
+        )
+    )
+
+    return {
+        "tryout_id": tryout.id,
+        "tryout_title": tryout.title,
+        "is_active": bool(tryout.is_active),
+        "duration_minutes": int(tryout.duration_minutes or 0),
+        "total_questions": int(total_questions),
+        "in_progress_count": in_progress_count,
+        "submitted_count": submitted_count,
+        "total_attempts": len(participants),
+        "checked_at": now_utc.isoformat(),
+        "participants": participants,
     }

@@ -1,6 +1,7 @@
 """Create and rotate full PostgreSQL custom-format backups."""
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -135,14 +136,14 @@ def _run(command: list[str], environment: dict[str, str]) -> str:
 
 
 REQUIRED_BACKUP_TABLES = frozenset(
-    {"t_user", "t_question", "t_tryout", "app_settings"}
+    {"t_user", "t_question", "t_tryout", "t_app_setting"}
 )
 _TABLE_ENTRY_PATTERN = re.compile(
     r"^\d+;\s+\d+\s+\d+\s+TABLE(?:\s+DATA)?\s+\S+\s+(\S+)",
     re.MULTILINE,
 )
 _COPY_HEADER_PATTERN = re.compile(
-    r"^COPY\s+(?:\S+\.)?app_settings\s*\(([^)]+)\)\s+FROM\s+stdin;",
+    r"^COPY\s+(?:\S+\.)?t_app_setting\s*\(([^)]+)\)\s+FROM\s+stdin;",
     re.IGNORECASE,
 )
 
@@ -211,7 +212,7 @@ def _verify_tka_archive(
             [
                 pg_restore_path,
                 "--data-only",
-                "--table=app_settings",
+                "--table=t_app_setting",
                 "--file=-",
                 str(backup_path),
             ],
@@ -259,6 +260,49 @@ def _run_with_pgpass(
         pgpass_path.unlink(missing_ok=True)
 
 
+def backup_metadata_path(backup_path: Path) -> Path:
+    return backup_path.with_name(f"{backup_path.name}.meta.json")
+
+
+def write_backup_metadata(backup_path: Path, schema_version: int | None) -> None:
+    meta_path = backup_metadata_path(backup_path)
+    payload = {"schema_version": schema_version}
+    meta_path.write_text(json.dumps(payload), encoding="utf-8")
+    os.chmod(meta_path, 0o600)
+
+
+def read_or_detect_backup_schema_version(
+    backup_path: Path, database_url: str
+) -> int | None:
+    meta_path = backup_metadata_path(backup_path)
+    if meta_path.is_file():
+        try:
+            data = json.loads(meta_path.read_text(encoding="utf-8"))
+            val = data.get("schema_version")
+            return int(val) if val is not None else None
+        except (OSError, ValueError, TypeError):
+            pass
+
+    if not backup_path.is_file() or backup_path.stat().st_size == 0:
+        return None
+    try:
+        _, connection_environment, pgpass_entry = _connection_settings(database_url)
+        pg_restore_path = require_postgres_tool("pg_restore")
+        environment = _process_environment(connection_environment)
+        pgpass_path = _write_private_file(backup_path.parent, pgpass_entry)
+        environment["PGPASSFILE"] = str(pgpass_path)
+        try:
+            _, schema_version = _verify_tka_archive(
+                pg_restore_path, backup_path, environment
+            )
+        finally:
+            pgpass_path.unlink(missing_ok=True)
+        write_backup_metadata(backup_path, schema_version)
+        return schema_version
+    except Exception:
+        return None
+
+
 def _remove_old_backups(backup_dir: Path, keep: int) -> int:
     backups = sorted(
         (
@@ -272,6 +316,7 @@ def _remove_old_backups(backup_dir: Path, keep: int) -> int:
     removed = 0
     for old_backup in backups[keep:]:
         old_backup.unlink()
+        backup_metadata_path(old_backup).unlink(missing_ok=True)
         removed += 1
     return removed
 
@@ -360,12 +405,13 @@ def create_backup(
         if temporary_path.stat().st_size == 0:
             raise RuntimeError("pg_dump berhasil tetapi menghasilkan file kosong.")
 
-        _verify_tka_archive(pg_restore_path, temporary_path, environment)
+        _, schema_version = _verify_tka_archive(pg_restore_path, temporary_path, environment)
         os.chmod(temporary_path, 0o600)
         with temporary_path.open("rb+") as backup_file:
             backup_file.flush()
             os.fsync(backup_file.fileno())
         os.replace(temporary_path, backup_path)
+        write_backup_metadata(backup_path, schema_version)
 
         removed = _remove_old_backups(backup_dir, keep)
         print(

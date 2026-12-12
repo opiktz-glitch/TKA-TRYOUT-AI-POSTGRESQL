@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { getStudentPractices, startPracticeAttempt } from "../services/api";
+import {
+  getReviewPracticeSummary,
+  getStudentPractices,
+  startPracticeAttempt,
+} from "../services/api";
 import { IconSearch } from "../components/Icons";
+import StudentReviewPracticeModal from "../components/StudentReviewPracticeModal";
 import "../components/ScoreTable.css";
 import "./StudentPractices.css";
 
@@ -15,11 +20,34 @@ function StudentPractices() {
   const [search, setSearch] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("");
   const [kelasFilter, setKelasFilter] = useState("");
+  const [reviewSummary, setReviewSummary] = useState({ wrong_count: 0, bookmark_count: 0 });
+  const [reviewMode, setReviewMode] = useState(null);
+
+  const loadReviewSummary = useCallback(async () => {
+    try {
+      const summary = await getReviewPracticeSummary();
+      setReviewSummary({
+        wrong_count: summary?.wrong_count ?? 0,
+        bookmark_count: summary?.bookmark_count ?? 0,
+      });
+    } catch {
+      // Abaikan error ringkasan review pribadi agar daftar latihan utama tetap tampil
+    }
+  }, []);
 
   const loadPractices = useCallback(async () => {
     try {
-      const result = await getStudentPractices();
+      const [result, summary] = await Promise.all([
+        getStudentPractices(),
+        getReviewPracticeSummary().catch(() => null),
+      ]);
       setPractices(result.practices || []);
+      if (summary) {
+        setReviewSummary({
+          wrong_count: summary.wrong_count ?? 0,
+          bookmark_count: summary.bookmark_count ?? 0,
+        });
+      }
       setError("");
     } catch (requestError) {
       setError(requestError.message || "Gagal memuat daftar latihan.");
@@ -36,10 +64,19 @@ function StudentPractices() {
 
   useEffect(() => {
     let active = true;
-    getStudentPractices()
-      .then((result) => {
+    Promise.all([
+      getStudentPractices(),
+      getReviewPracticeSummary().catch(() => null),
+    ])
+      .then(([result, summary]) => {
         if (!active) return;
         setPractices(result.practices || []);
+        if (summary) {
+          setReviewSummary({
+            wrong_count: summary.wrong_count ?? 0,
+            bookmark_count: summary.bookmark_count ?? 0,
+          });
+        }
         setError("");
       })
       .catch((requestError) => {
@@ -116,6 +153,45 @@ function StudentPractices() {
           <p>Berlatih sebanyak yang diperlukan dan lihat pembahasan setelah menjawab.</p>
         </div>
       </header>
+
+      <div
+        className="dashboard-card"
+        style={{
+          marginBottom: 16,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 12,
+        }}
+      >
+        <div>
+          <strong style={{ display: "block", fontSize: 15 }}>
+            Latihan Pribadi dari Riwayat Belajar
+          </strong>
+          <span style={{ fontSize: 13, color: "#6b7280" }}>
+            Ulangi soal yang pernah dijawab salah atau soal yang Anda bookmark.
+          </span>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="primary-button"
+            disabled={reviewSummary.wrong_count === 0}
+            onClick={() => setReviewMode("wrong")}
+          >
+            Latihan Soal Salah ({reviewSummary.wrong_count})
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={reviewSummary.bookmark_count === 0}
+            onClick={() => setReviewMode("bookmarks")}
+          >
+            ★ Soal Bookmark ({reviewSummary.bookmark_count})
+          </button>
+        </div>
+      </div>
 
       {loading ? (
         <div className="student-practice-state">Memuat latihan...</div>
@@ -244,6 +320,13 @@ function StudentPractices() {
             </div>
           )}
         </>
+      )}
+      {reviewMode && (
+        <StudentReviewPracticeModal
+          mode={reviewMode}
+          onClose={() => setReviewMode(null)}
+          onSummaryChange={loadReviewSummary}
+        />
       )}
     </div>
   );

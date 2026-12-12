@@ -1,0 +1,130 @@
+.student-progress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 20px;
+  margin-top: 16px;
+  margin-bottom: 24px;
+}
+
+.student-progress-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.student-progress-body {
+  padding: 8px 18px 18px;
+}
+
+.student-trend-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.student-trend-badge.is-up {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.student-trend-badge.is-down {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.student-trend-badge.is-flat {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.student-score-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.student-score-svg {
+  width: 100%;
+  min-width: 300px;
+  height: 190px;
+  display: block;
+}
+
+.student-score-axis-label {
+  font-size: 11px;
+  fill: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.student-score-point-label {
+  font-size: 11px;
+  font-weight: 700;
+  fill: #111827;
+  font-variant-numeric: tabular-nums;
+}
+
+.student-topic-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.student-topic-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.student-topic-bar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.student-topic-bar-name {
+  font-weight: 600;
+  color: #1f2937;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.student-topic-bar-val {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #374151;
+}
+
+.student-topic-bar-track {
+  height: 8px;
+  width: 100%;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.student-topic-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.student-topic-bar-fill.is-weak {
+  background: #dc2626;
+}
+
+.student-topic-bar-fill.is-mid {
+  background: #d97706;
+}
+
+.student-topic-bar-fill.is-strong {
+  background: #16a34a;
+}

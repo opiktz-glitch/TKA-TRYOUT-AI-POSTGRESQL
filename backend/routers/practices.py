@@ -6,6 +6,7 @@ from database import get_db, utc_now
 from dependencies import require_role
 from demo_access import demo_safe_user_query
 from fastapi import APIRouter, Depends, HTTPException
+from question_grading import grade_question_answer
 from models import (
     Practice,
     PracticeAnswer,
@@ -1184,47 +1185,10 @@ def answer_practice_question(
         .filter(QuestionOption.question_id == question.id)
         .all()
     )
-    options_by_code = {option.option_code: option for option in options}
     selected_option = data.selected_option.strip()
-    if not selected_option:
-        raise HTTPException(status_code=400, detail="Jawaban harus dipilih.")
-
-    correct_codes = sorted(option.option_code for option in options if option.is_correct)
-    correct_answers: list[str]
-    if question.question_type == "TRUE_FALSE":
-        selected_map = {}
-        for part in selected_option.split(","):
-            pieces = part.split(":", 1)
-            if len(pieces) != 2 or pieces[1] not in {"T", "F"}:
-                raise HTTPException(status_code=400, detail="Format jawaban Benar/Salah tidak valid.")
-            if pieces[0] in selected_map:
-                raise HTTPException(status_code=400, detail="Jawaban pernyataan tidak boleh ganda.")
-            selected_map[pieces[0]] = pieces[1] == "T"
-        if set(selected_map) != set(options_by_code):
-            raise HTTPException(status_code=400, detail="Jawab semua pernyataan terlebih dahulu.")
-        is_correct = all(
-            selected_map[code] == option.is_correct
-            for code, option in options_by_code.items()
-        )
-        correct_answers = [
-            f"{option.option_code}: "
-            f"{question.true_label if option.is_correct else question.false_label}"
-            for option in sorted(options, key=lambda item: item.option_code)
-        ]
-    elif question.question_type == "MULTIPLE_RESPONSE":
-        selected_codes = selected_option.split(",")
-        if (
-            len(set(selected_codes)) != len(selected_codes)
-            or any(code not in options_by_code for code in selected_codes)
-        ):
-            raise HTTPException(status_code=400, detail="Pilihan jawaban tidak valid.")
-        is_correct = set(selected_codes) == set(correct_codes)
-        correct_answers = correct_codes
-    else:
-        if selected_option not in options_by_code:
-            raise HTTPException(status_code=400, detail="Pilihan jawaban tidak valid.")
-        is_correct = selected_option in correct_codes
-        correct_answers = correct_codes
+    is_correct, correct_answers = grade_question_answer(
+        question, options, selected_option
+    )
 
     answer = (
         db.query(PracticeAnswer)

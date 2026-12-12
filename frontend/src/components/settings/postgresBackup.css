@@ -195,6 +195,7 @@
 
 .postgres-backup-table-wrap .score-table {
   min-width: 760px;
+  table-layout: auto;
 }
 
 .postgres-backup-table-wrap .score-table td {
@@ -206,7 +207,7 @@
 }
 
 .postgres-backup-filename {
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   font-weight: 500;
 }
 

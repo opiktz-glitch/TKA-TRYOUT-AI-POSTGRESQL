@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import StatCard from "../components/StatCard";
 import ScoreTable from "../components/ScoreTable";
 import QuestionContent from "../components/QuestionContent";
+import StudentProgressCharts from "../components/StudentProgressCharts";
 import {
   IconCheck,
   IconClipboard,
@@ -20,8 +21,10 @@ import {
   getAttemptHistory,
   getAttemptResultDetail,
   getMyProfile,
+  getStudentBookmarks,
   getStudentWeaknessAnalysis,
   getStudentTopicWeaknessAnalysis,
+  toggleStudentBookmark,
 } from "../services/api";
 
 
@@ -57,15 +60,18 @@ function StudentHistory() {
   // Nama/NIS/sekolah siswa untuk kop halaman cetak (tombol "Cetak
   // Hasil" di modal detail). Gagal ambil profil tidak menghalangi
   const [profile, setProfile] = useState(null);
+  const [bookmarkedIds, setBookmarkedIds] = useState([]);
+  const [togglingBookmarkId, setTogglingBookmarkId] = useState(null);
 
   async function loadHistory() {
     try {
       setLoading(true);
 
-      const [data, weaknessData, topicWeaknessData] = await Promise.all([
+      const [data, weaknessData, topicWeaknessData, bookmarkData] = await Promise.all([
         getAttemptHistory(),
         getStudentWeaknessAnalysis(),
         getStudentTopicWeaknessAnalysis().catch(() => []),
+        getStudentBookmarks().catch(() => ({ question_ids: [] })),
       ]);
 
       // ScoreTable (dipakai bersama Nilai admin/guru) memakai nama
@@ -80,11 +86,29 @@ function StudentHistory() {
       );
       setWeaknesses(weaknessData);
       setTopicWeaknesses(Array.isArray(topicWeaknessData) ? topicWeaknessData : []);
+      setBookmarkedIds(Array.isArray(bookmarkData?.question_ids) ? bookmarkData.question_ids : []);
     } catch (err) {
       console.error("LOAD HISTORY ERROR:", err);
       toast.error(err.message || "Gagal memuat riwayat tryout", { id: "load-student-history" });
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleToggleBookmark(questionId) {
+    try {
+      setTogglingBookmarkId(questionId);
+      const res = await toggleStudentBookmark(questionId);
+      setBookmarkedIds((prev) =>
+        res.bookmarked
+          ? Array.from(new Set([...prev, questionId]))
+          : prev.filter((id) => id !== questionId)
+      );
+      toast.success(res.bookmarked ? "Soal disimpan ke bookmark" : "Bookmark soal dihapus");
+    } catch (err) {
+      toast.error(err.message || "Gagal mengubah bookmark soal");
+    } finally {
+      setTogglingBookmarkId(null);
     }
   }
 
@@ -239,6 +263,14 @@ function StudentHistory() {
           description="Sudah kamu ikuti"
         />
       </div>
+
+      {/* GRAFIK PROGRES & PENGUASAAN TOPIK */}
+      {!loading && (
+        <StudentProgressCharts
+          attempts={attempts}
+          topicWeaknesses={topicWeaknesses}
+        />
+      )}
 
       {/* ANALISIS KELEMAHAN */}
       {!loading && weaknesses.length > 0 && (
@@ -653,15 +685,33 @@ function StudentHistory() {
                           Soal {q.question_number} dari {detail.questions.length}
                         </span>
 
-                        {q.is_correct ? (
-                          <span style={{ color: "var(--success, #3F7D58)", fontSize: 12 }}>
-                            <IconCheck size={12} style={{ verticalAlign: "-1px" }} /> Benar
-                          </span>
-                        ) : (
-                          <span style={{ color: "#dc2626", fontSize: 12 }}>
-                            {q.selected_option ? "Salah" : "Tidak dijawab"}
-                          </span>
-                        )}
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <button
+                            type="button"
+                            className={
+                              bookmarkedIds.includes(q.question_id)
+                                ? "primary-button"
+                                : "secondary-button"
+                            }
+                            style={{ padding: "4px 10px", fontSize: 12 }}
+                            disabled={togglingBookmarkId === q.question_id}
+                            onClick={() => handleToggleBookmark(q.question_id)}
+                          >
+                            {bookmarkedIds.includes(q.question_id)
+                              ? "★ Tersimpan"
+                              : "☆ Bookmark"}
+                          </button>
+
+                          {q.is_correct ? (
+                            <span style={{ color: "var(--success, #3F7D58)", fontSize: 12 }}>
+                              <IconCheck size={12} style={{ verticalAlign: "-1px" }} /> Benar
+                            </span>
+                          ) : (
+                            <span style={{ color: "#dc2626", fontSize: 12 }}>
+                              {q.selected_option ? "Salah" : "Tidak dijawab"}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div

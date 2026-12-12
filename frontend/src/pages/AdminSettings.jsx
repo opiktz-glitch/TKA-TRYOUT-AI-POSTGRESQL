@@ -10,6 +10,7 @@ import AiModelTab from "../components/settings/AiModelTab";
 import SecurityTab from "../components/settings/SecurityTab";
 import DbSchemaTab from "../components/settings/DbSchemaTab";
 import PostgresBackupTab from "../components/settings/PostgresBackupTab";
+import AuditLogTab from "../components/settings/AuditLogTab";
 
 import "../components/settings/settings.css";
 
@@ -112,6 +113,8 @@ function AdminSettings() {
       {activeTab === "backup" && backupEnabled && (
         <PostgresBackupTab onRestoreSuccess={settingsData.loadDbSchemaStatus} />
       )}
+
+      {activeTab === "audit-log" && <AuditLogTab />}
 
 
       {/* ============================================= */}

@@ -541,6 +541,7 @@ class PostgresBackupFileResponse(BaseModel):
     filename: str
     size_bytes: int
     created_at: datetime
+    schema_version: int | None = None
 
 
 class PostgresBackupListResponse(BaseModel):
@@ -804,6 +805,10 @@ class TryoutCreate(BaseModel):
 
     is_active: bool = True
 
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    access_code: str | None = None
+
     questions: list[TryoutQuestionCreate] = []
 
 
@@ -829,7 +834,15 @@ class TryoutUpdate(BaseModel):
 
     is_active: bool = True
 
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    access_code: str | None = None
+
     questions: list[TryoutQuestionCreate] = []
+
+
+class TryoutStartRequest(BaseModel):
+    access_code: str | None = None
 
 
 class TryoutQuestionResponse(BaseModel):

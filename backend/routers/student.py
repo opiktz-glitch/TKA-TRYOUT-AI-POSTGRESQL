@@ -1,9 +1,10 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from attempt_utils import compute_attempt_numbers
 from database import get_db, utc_now
-from dependencies import get_current_user
-from fastapi import APIRouter, Depends, HTTPException
+from dependencies import get_current_user, require_role
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from question_grading import grade_question_answer
 from models import (
     Answer,
     Attempt,
@@ -15,6 +16,7 @@ from models import (
     QuestionOption,
     Result,
     Student,
+    StudentQuestionBookmark,
     Subject,
     Tryout,
     TryoutQuestion,
@@ -27,6 +29,7 @@ from schemas import (
     StudentProfileUpdate,
     SubjectWeaknessAnalysis,
     TopicWeaknessAnalysis,
+    TryoutStartRequest,
 )
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -1034,6 +1037,37 @@ def get_student_dashboard_summary(
     }
 
 
+def _to_naive_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+
+
+def _to_iso_utc(dt: datetime | None) -> str | None:
+    if dt is None:
+        return None
+    aware = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    return aware.isoformat()
+
+
+def _tryout_schedule_info(tryout: Tryout, now_utc: datetime | None = None) -> dict:
+    now = _to_naive_utc(now_utc or datetime.now(timezone.utc))
+    start_naive = _to_naive_utc(tryout.start_at)
+    end_naive = _to_naive_utc(tryout.end_at)
+    if start_naive and now < start_naive:
+        schedule_status = "SCHEDULED"
+    elif end_naive and now > end_naive:
+        schedule_status = "EXPIRED"
+    else:
+        schedule_status = "OPEN"
+    return {
+        "start_at": _to_iso_utc(tryout.start_at),
+        "end_at": _to_iso_utc(tryout.end_at),
+        "schedule_status": schedule_status,
+        "requires_access_code": bool(tryout.access_code),
+    }
+
+
 @router.get("/tryouts")
 def get_student_tryouts(
     db: Session = Depends(get_db),
@@ -1110,8 +1144,10 @@ def get_student_tryouts(
             "max_score": tryout.max_score,
 
             "difficulty": tryout.difficulty,
+        **_tryout_schedule_info(tryout),
 
             "is_active": tryout.is_active,
+            **_tryout_schedule_info(tryout),
 
             # Informasi pengerjaan siswa
             "attempt_id": (
@@ -1227,6 +1263,7 @@ def get_student_tryout_detail(
         "max_score": tryout.max_score,
 
         "difficulty": tryout.difficulty,
+        **_tryout_schedule_info(tryout),
 
         "is_active": tryout.is_active,
 
@@ -1257,6 +1294,7 @@ def get_student_tryout_detail(
 @router.post("/tryouts/{tryout_id}/start")
 def start_tryout(
     tryout_id: int,
+    payload: TryoutStartRequest | None = Body(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -1346,6 +1384,35 @@ def start_tryout(
 
             "total_questions": question_count,
         }
+
+    # --------------------------------------------------------
+    # Cek jadwal buka/tutup dan PIN/Token akses (untuk attempt baru)
+    # --------------------------------------------------------
+
+    schedule_info = _tryout_schedule_info(tryout)
+    if schedule_info["schedule_status"] == "SCHEDULED":
+        raise HTTPException(
+            status_code=403,
+            detail="Tryout belum dibuka sesuai jadwal.",
+        )
+    if schedule_info["schedule_status"] == "EXPIRED":
+        raise HTTPException(
+            status_code=403,
+            detail="Masa pengerjaan tryout sudah berakhir.",
+        )
+
+    if tryout.access_code:
+        submitted_code = ((payload.access_code if payload else None) or "").strip()
+        if not submitted_code:
+            raise HTTPException(
+                status_code=403,
+                detail="Tryout ini memerlukan PIN/Token akses.",
+            )
+        if submitted_code.upper() != tryout.access_code.strip().upper():
+            raise HTTPException(
+                status_code=403,
+                detail="PIN/Token akses tidak sesuai.",
+            )
 
     # --------------------------------------------------------
     # Buat attempt baru
@@ -2547,3 +2614,297 @@ def get_topic_weakness_analysis(
 
     result.sort(key=lambda x: (x.accuracy_percentage, -x.total_answered))
     return result
+
+
+# ============================================================
+# BOOKMARK SOAL & LATIHAN ULANG SOAL SALAH (MISTAKE REVIEW)
+# ============================================================
+
+class ReviewCheckRequest(BaseModel):
+    question_id: int
+    selected_option: str
+
+
+@router.get("/bookmarks")
+def get_student_bookmarks(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.SISWA, Role.DEMO_VIEWER)),
+):
+    student = get_student(current_user, db)
+    rows = (
+        db.query(
+            StudentQuestionBookmark.question_id,
+            StudentQuestionBookmark.created_at,
+            Subject.name.label("subject_name"),
+            Question.materi,
+            Question.sub_materi,
+        )
+        .join(Question, Question.id == StudentQuestionBookmark.question_id)
+        .outerjoin(Subject, Subject.id == Question.subject_id)
+        .filter(
+            StudentQuestionBookmark.student_id == student.id,
+            Question.is_active == True,
+        )
+        .order_by(StudentQuestionBookmark.created_at.desc())
+        .all()
+    )
+    return {
+        "question_ids": [r.question_id for r in rows],
+        "bookmarks": [
+            {
+                "question_id": r.question_id,
+                "subject_name": r.subject_name,
+                "materi": r.materi,
+                "sub_materi": r.sub_materi,
+                "created_at": r.created_at,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.post("/bookmarks/{question_id}")
+def toggle_student_bookmark(
+    question_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.SISWA)),
+):
+    student = get_student(current_user, db)
+    question_exists = (
+        db.query(Question.id)
+        .filter(Question.id == question_id, Question.is_active == True)
+        .first()
+    )
+    if not question_exists:
+        raise HTTPException(status_code=404, detail="Soal tidak ditemukan.")
+
+    existing = (
+        db.query(StudentQuestionBookmark)
+        .filter(
+            StudentQuestionBookmark.student_id == student.id,
+            StudentQuestionBookmark.question_id == question_id,
+        )
+        .first()
+    )
+    if existing:
+        db.delete(existing)
+        db.commit()
+        return {"question_id": question_id, "bookmarked": False}
+
+    db.add(
+        StudentQuestionBookmark(
+            student_id=student.id,
+            question_id=question_id,
+        )
+    )
+    db.commit()
+    return {"question_id": question_id, "bookmarked": True}
+
+
+@router.get("/review-practice/summary")
+def get_review_practice_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.SISWA, Role.DEMO_VIEWER)),
+):
+    student = get_student(current_user, db)
+
+    wrong_count = (
+        db.query(func.count(func.distinct(Answer.question_id)))
+        .join(Attempt, Attempt.id == Answer.attempt_id)
+        .join(Question, Question.id == Answer.question_id)
+        .filter(
+            Attempt.student_id == student.id,
+            Attempt.status == "SUBMITTED",
+            Answer.is_correct == False,
+            Question.is_active == True,
+        )
+        .scalar()
+        or 0
+    )
+
+    bookmark_count = (
+        db.query(func.count(StudentQuestionBookmark.id))
+        .join(Question, Question.id == StudentQuestionBookmark.question_id)
+        .filter(
+            StudentQuestionBookmark.student_id == student.id,
+            Question.is_active == True,
+        )
+        .scalar()
+        or 0
+    )
+
+    return {
+        "wrong_count": int(wrong_count),
+        "bookmark_count": int(bookmark_count),
+    }
+
+
+@router.get("/review-practice/questions")
+def get_review_practice_questions(
+    mode: str = Query("wrong", pattern="^(wrong|bookmarks)$"),
+    subject_id: int | None = Query(None),
+    limit: int = Query(20, ge=1, le=30),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.SISWA, Role.DEMO_VIEWER)),
+):
+    student = get_student(current_user, db)
+
+    if mode == "bookmarks":
+        q_id_rows = (
+            db.query(StudentQuestionBookmark.question_id)
+            .join(Question, Question.id == StudentQuestionBookmark.question_id)
+            .filter(
+                StudentQuestionBookmark.student_id == student.id,
+                Question.is_active == True,
+                *(
+                    [Question.subject_id == subject_id]
+                    if subject_id is not None
+                    else []
+                ),
+            )
+            .order_by(StudentQuestionBookmark.created_at.desc())
+            .limit(limit)
+            .all()
+        )
+        question_ids = [row[0] for row in q_id_rows]
+    else:
+        q_id_rows = (
+            db.query(Answer.question_id, func.max(Attempt.finished_at).label("last_seen"))
+            .join(Attempt, Attempt.id == Answer.attempt_id)
+            .join(Question, Question.id == Answer.question_id)
+            .filter(
+                Attempt.student_id == student.id,
+                Attempt.status == "SUBMITTED",
+                Answer.is_correct == False,
+                Question.is_active == True,
+                *(
+                    [Question.subject_id == subject_id]
+                    if subject_id is not None
+                    else []
+                ),
+            )
+            .group_by(Answer.question_id)
+            .order_by(func.max(Attempt.finished_at).desc())
+            .limit(limit)
+            .all()
+        )
+        question_ids = [row[0] for row in q_id_rows]
+
+    if not question_ids:
+        return {"mode": mode, "questions": []}
+
+    question_rows = (
+        db.query(
+            Question.id,
+            Question.subject_id,
+            Subject.name.label("subject_name"),
+            Question.question_text,
+            Question.stimulus_text,
+            Question.image_position,
+            Question.question_type,
+            Question.true_label,
+            Question.false_label,
+            Question.materi,
+            Question.sub_materi,
+            Question.image_data.is_not(None).label("has_image"),
+        )
+        .outerjoin(Subject, Subject.id == Question.subject_id)
+        .filter(Question.id.in_(question_ids))
+        .all()
+    )
+    question_map = {row.id: row for row in question_rows}
+
+    options_rows = (
+        db.query(QuestionOption)
+        .filter(QuestionOption.question_id.in_(question_ids))
+        .order_by(QuestionOption.option_code.asc())
+        .all()
+    )
+    options_by_qid: dict[int, list[dict]] = {}
+    for opt in options_rows:
+        options_by_qid.setdefault(opt.question_id, []).append(
+            {
+                "option_code": opt.option_code,
+                "option_text": opt.option_text,
+            }
+        )
+
+    questions_payload = []
+    for qid in question_ids:
+        row = question_map.get(qid)
+        if not row:
+            continue
+        questions_payload.append(
+            {
+                "question_id": row.id,
+                "subject_id": row.subject_id,
+                "subject_name": row.subject_name,
+                "question_text": row.question_text,
+                "stimulus_text": row.stimulus_text,
+                "image_position": row.image_position or "AFTER_STIMULUS",
+                "has_image": bool(row.has_image),
+                "question_type": row.question_type or "MULTIPLE_CHOICE",
+                "true_label": row.true_label or "Benar",
+                "false_label": row.false_label or "Salah",
+                "materi": row.materi,
+                "sub_materi": row.sub_materi,
+                "options": options_by_qid.get(row.id, []),
+            }
+        )
+
+    return {"mode": mode, "questions": questions_payload}
+
+
+@router.post("/review-practice/check")
+def check_review_practice_answer(
+    data: ReviewCheckRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.SISWA)),
+):
+    student = get_student(current_user, db)
+    question = (
+        db.query(Question)
+        .filter(Question.id == data.question_id, Question.is_active == True)
+        .first()
+    )
+    if not question:
+        raise HTTPException(status_code=404, detail="Soal tidak ditemukan.")
+
+    # Pastikan soal memang pernah muncul di attempt atau bookmark siswa
+    allowed_in_bookmark = (
+        db.query(StudentQuestionBookmark.id)
+        .filter(
+            StudentQuestionBookmark.student_id == student.id,
+            StudentQuestionBookmark.question_id == question.id,
+        )
+        .first()
+    )
+    allowed_in_attempt = (
+        db.query(Answer.id)
+        .join(Attempt, Attempt.id == Answer.attempt_id)
+        .filter(
+            Attempt.student_id == student.id,
+            Attempt.status == "SUBMITTED",
+            Answer.question_id == question.id,
+        )
+        .first()
+    )
+    if not allowed_in_bookmark and not allowed_in_attempt:
+        raise HTTPException(status_code=403, detail="Soal tidak termasuk riwayat belajar Anda.")
+
+    options = (
+        db.query(QuestionOption)
+        .filter(QuestionOption.question_id == question.id)
+        .order_by(QuestionOption.option_code.asc())
+        .all()
+    )
+    is_correct, correct_answers = grade_question_answer(
+        question, options, data.selected_option
+    )
+
+    return {
+        "question_id": question.id,
+        "is_correct": is_correct,
+        "correct_answers": correct_answers,
+        "explanation": question.explanation or "",
+    }

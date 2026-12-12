@@ -6,6 +6,7 @@ import ai_providers
 import curriculum_catalog
 import document_parser
 import image_service
+from audit_log import record_audit_log
 from database import get_db
 from dependencies import require_role
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
@@ -513,6 +514,16 @@ def bulk_delete_questions(
         msg_parts.append(
             f"{skipped_practice_count} soal tidak diproses karena masih dipakai latihan terbit"
         )
+
+        record_audit_log(
+            db,
+            current_user,
+            "QUESTION_BULK_DELETE",
+            "question",
+            None,
+            f"Hapus massal soal: {', '.join(msg_parts)}",
+        )
+        db.commit()
 
     return {"message": ", ".join(msg_parts) or "Tidak ada soal yang diproses."}
 
