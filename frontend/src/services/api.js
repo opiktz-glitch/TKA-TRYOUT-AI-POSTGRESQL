@@ -1342,6 +1342,31 @@ export async function getAIStatus() {
 
 }
 
+export async function getUnifiedAIConfig() {
+  return apiFetch("/api/settings/ai-config");
+}
+
+export async function updateUnifiedAIConfig({
+  preset,
+  baseUrl,
+  model,
+  visionModel = "",
+  apiKey = null,
+  clearApiKey = false,
+}) {
+  return apiFetch("/api/settings/ai-config", {
+    method: "PUT",
+    body: {
+      preset,
+      base_url: baseUrl,
+      model,
+      vision_model: visionModel,
+      api_key: apiKey,
+      clear_api_key: clearApiKey,
+    },
+  });
+}
+
 
 
 

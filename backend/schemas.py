@@ -466,6 +466,39 @@ class AIStatusResponse(BaseModel):
     reason: str | None = None
 
 
+class AIPresetItem(BaseModel):
+    key: str
+    label: str
+    base_url: str
+    requires_api_key: bool
+    default_model: str
+    default_vision_model: str = ""
+
+
+class UnifiedAIConfigResponse(BaseModel):
+    configured: bool
+    preset: str
+    label: str
+    base_url: str
+    requires_api_key: bool
+    api_key_configured: bool
+    masked_key: str | None = None
+    model: str
+    vision_model: str = ""
+    online: bool
+    detail: str | None = None
+    presets: list[AIPresetItem] = Field(default_factory=list)
+
+
+class UnifiedAIConfigUpdate(BaseModel):
+    preset: str = "CUSTOM"
+    base_url: str = Field(min_length=1)
+    model: str = Field(min_length=1)
+    vision_model: str = ""
+    api_key: str | None = None
+    clear_api_key: bool = False
+
+
 # ==========================================
 # SECRET_KEY (Pengaturan > Keamanan)
 # ==========================================

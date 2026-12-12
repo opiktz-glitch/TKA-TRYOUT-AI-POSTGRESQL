@@ -109,7 +109,9 @@ function AdminSettings() {
 
       {activeTab === "database" && <DbSchemaTab data={settingsData} />}
 
-      {activeTab === "backup" && backupEnabled && <PostgresBackupTab />}
+      {activeTab === "backup" && backupEnabled && (
+        <PostgresBackupTab onRestoreSuccess={settingsData.loadDbSchemaStatus} />
+      )}
 
 
       {/* ============================================= */}

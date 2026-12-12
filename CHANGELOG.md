@@ -6,6 +6,20 @@ Semua perubahan penting pada proyek **TKA-AI (TKA Tryout)** didokumentasikan di 
 
 ---
 
+## [v04.5] - 2026-12-12 (Konfigurasi AI Tunggal, Pengaturan AI & Penguatan Backup/Restore PostgreSQL)
+
+### Ditambahkan
+- **Konfigurasi AI Tunggal OpenAI-Compatible** ([ai_providers.py](backend/ai_providers.py), [ai_vision.py](backend/ai_vision.py), [settings.py](backend/routers/settings.py), [schemas.py](backend/schemas.py)): menyatukan konfigurasi AI untuk seluruh fitur (Generate Soal, Pembahasan, Verifikasi, Impor Dokumen, Auto-Tag, dan Impor Gambar) dengan preset `OLLAMA`, `GEMINI`, `OPENAI`, `OPENROUTER`, `GROQ`, dan `CUSTOM` melalui endpoint `GET/PUT /api/settings/ai-config`.
+- **Validasi Identitas & Versi Skema Backup PostgreSQL** ([backup_postgres.py](backend/scripts/backup_postgres.py), [settings.py](backend/routers/settings.py)): memastikan file `.dump` hasil backup maupun unggahan restore memuat tabel inti TKA (`t_user`, `t_question`, `t_tryout`, `app_settings`) serta memblokir restore bila versi skema backup lebih baru daripada `TARGET_DB_SCHEMA_VERSION`.
+- **Dukungan & Jadwal Backup Docker Kantor** ([Dockerfile](backend/Dockerfile), [docker-compose.kantor.yml](docker-compose.kantor.yml)): memasang `postgresql-client-18` (PGDG), volume persisten `tka_kantor_backups:/app/backups`, dan service `backup-scheduler` harian pada pukul `02:00` WIB (`Asia/Jakarta`).
+
+### Diubah
+- **UI Pengaturan AI & Pasca-Restore** ([AiModelTab.jsx](frontend/src/components/settings/AiModelTab.jsx), [useAdminSettings.js](frontend/src/hooks/useAdminSettings.js), [api.js](frontend/src/services/api.js), [PostgresBackupTab.jsx](frontend/src/components/settings/PostgresBackupTab.jsx), [AdminSettings.jsx](frontend/src/pages/AdminSettings.jsx), [settings.css](frontend/src/components/settings/settings.css)): menyederhanakan tab AI menjadi satu kartu **Konfigurasi AI Aktif** dengan status koneksi, preset layanan, hint model, serta indikator perubahan belum disimpan; menyinkronkan `loadDbSchemaStatus()` otomatis setelah restore selesai.
+- **Perbaikan Symlink Utilitas PostgreSQL** ([backup_postgres.py](backend/scripts/backup_postgres.py)): mempertahankan nama symlink (`os.path.abspath`) pada `find_postgres_tool()` agar `pg_wrapper` Debian tetap mengenali `pg_dump` dan `pg_restore`.
+- **Pembaruan Rencana Arsitektur** ([RENCANA_MULTI_TENANT_UMUM_DAN_SEKOLAH.md](docs/plans/RENCANA_MULTI_TENANT_UMUM_DAN_SEKOLAH.md)): menambahkan penyesuaian target deployment Vercel + Neon serta menghapus referensi `tzserver`.
+
+---
+
 ## [v04.4] - 2026-12-12 (Penyelarasan Sidebar, Kenyamanan Baca Ujian & Standarisasi UI Global)
 
 ### Diubah

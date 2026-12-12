@@ -44,7 +44,8 @@ def find_postgres_tool(tool_name: str) -> str | None:
             os.name != "nt" and not os.access(tool_path, os.X_OK)
         ):
             return None
-        return str(tool_path.resolve())
+        # Pertahankan nama symlink (mis. /usr/bin/pg_dump -> pg_wrapper di Debian)
+        return os.path.abspath(tool_path)
 
     return shutil.which(tool_name)
 
@@ -119,7 +120,7 @@ def _write_private_file(directory: Path, contents: str) -> Path:
     return path
 
 
-def _run(command: list[str], environment: dict[str, str]) -> None:
+def _run(command: list[str], environment: dict[str, str]) -> str:
     result = subprocess.run(
         command,
         env=environment,
@@ -130,6 +131,97 @@ def _run(command: list[str], environment: dict[str, str]) -> None:
     if result.returncode:
         detail = result.stderr.strip() or "Tidak ada detail dari utilitas PostgreSQL."
         raise RuntimeError(f"Perintah PostgreSQL gagal: {detail}")
+    return result.stdout
+
+
+REQUIRED_BACKUP_TABLES = frozenset(
+    {"t_user", "t_question", "t_tryout", "app_settings"}
+)
+_TABLE_ENTRY_PATTERN = re.compile(
+    r"^\d+;\s+\d+\s+\d+\s+TABLE(?:\s+DATA)?\s+\S+\s+(\S+)",
+    re.MULTILINE,
+)
+_COPY_HEADER_PATTERN = re.compile(
+    r"^COPY\s+(?:\S+\.)?app_settings\s*\(([^)]+)\)\s+FROM\s+stdin;",
+    re.IGNORECASE,
+)
+
+
+def _get_target_schema_version() -> int | None:
+    try:
+        from db_migrations import TARGET_DB_SCHEMA_VERSION
+
+        return int(TARGET_DB_SCHEMA_VERSION)
+    except ImportError:
+        return None
+
+
+def _extract_backup_tables(archive_list_output: str) -> set[str]:
+    return {
+        match.group(1).strip('"')
+        for match in _TABLE_ENTRY_PATTERN.finditer(archive_list_output)
+    }
+
+
+def _extract_schema_version_from_copy(sql_output: str) -> int | None:
+    in_copy = False
+    key_idx = 1
+    value_idx = 2
+    for line in sql_output.splitlines():
+        if not in_copy:
+            header_match = _COPY_HEADER_PATTERN.match(line.strip())
+            if header_match:
+                columns = [
+                    col.strip().strip('"')
+                    for col in header_match.group(1).split(",")
+                ]
+                if "key" in columns and "value" in columns:
+                    key_idx = columns.index("key")
+                    value_idx = columns.index("value")
+                in_copy = True
+            continue
+        if line == r"\.":
+            break
+        parts = line.split("\t")
+        if len(parts) > max(key_idx, value_idx) and parts[key_idx] == "db_schema_version":
+            try:
+                return max(0, int(parts[value_idx]))
+            except ValueError:
+                return None
+    return None
+
+
+def _verify_tka_archive(
+    pg_restore_path: str,
+    backup_path: Path,
+    environment: dict[str, str],
+) -> tuple[set[str], int | None]:
+    archive_list = _run([pg_restore_path, "--list", str(backup_path)], environment)
+    tables = _extract_backup_tables(archive_list)
+    missing_tables = sorted(REQUIRED_BACKUP_TABLES - tables)
+    if missing_tables:
+        raise ValueError(
+            "File backup bukan database TKA TryOut AI yang valid "
+            f"(tabel inti tidak ditemukan: {', '.join(missing_tables)})."
+        )
+
+    schema_version: int | None = None
+    try:
+        app_settings_sql = _run(
+            [
+                pg_restore_path,
+                "--data-only",
+                "--table=app_settings",
+                "--file=-",
+                str(backup_path),
+            ],
+            environment,
+        )
+        schema_version = _extract_schema_version_from_copy(app_settings_sql)
+    except RuntimeError:
+        schema_version = None
+
+    return tables, schema_version
 
 
 def _process_environment(connection_environment: dict[str, str]) -> dict[str, str]:
@@ -268,7 +360,7 @@ def create_backup(
         if temporary_path.stat().st_size == 0:
             raise RuntimeError("pg_dump berhasil tetapi menghasilkan file kosong.")
 
-        _run([pg_restore_path, "--list", str(temporary_path)], environment)
+        _verify_tka_archive(pg_restore_path, temporary_path, environment)
         os.chmod(temporary_path, 0o600)
         with temporary_path.open("rb+") as backup_file:
             backup_file.flush()
@@ -286,18 +378,45 @@ def create_backup(
         temporary_path.unlink(missing_ok=True)
 
 
-def validate_backup(backup_path: Path, database_url: str) -> None:
+def validate_backup(backup_path: Path, database_url: str) -> dict:
     if not backup_path.is_file() or backup_path.stat().st_size == 0:
         raise ValueError("File backup tidak ditemukan atau kosong.")
     _, connection_environment, pgpass_entry = _connection_settings(database_url)
     pg_restore_path = require_postgres_tool("pg_restore")
     environment = _process_environment(connection_environment)
-    _run_with_pgpass(
-        [pg_restore_path, "--list", str(backup_path)],
-        environment,
-        pgpass_entry,
-        backup_path.parent,
+    pgpass_path = _write_private_file(backup_path.parent, pgpass_entry)
+    environment["PGPASSFILE"] = str(pgpass_path)
+    try:
+        tables, schema_version = _verify_tka_archive(
+            pg_restore_path,
+            backup_path,
+            environment,
+        )
+    finally:
+        pgpass_path.unlink(missing_ok=True)
+
+    target_version = _get_target_schema_version()
+    if (
+        target_version is not None
+        and schema_version is not None
+        and schema_version > target_version
+    ):
+        raise ValueError(
+            f"Versi skema file backup (v{schema_version}) lebih baru daripada "
+            f"versi aplikasi saat ini (v{target_version}). Perbarui aplikasi "
+            "terlebih dahulu sebelum melakukan restore."
+        )
+
+    needs_schema_update = bool(
+        target_version is not None
+        and (schema_version is None or schema_version < target_version)
     )
+    return {
+        "tables": sorted(tables),
+        "schema_version": schema_version,
+        "target_schema_version": target_version,
+        "needs_schema_update": needs_schema_update,
+    }
 
 
 def restore_backup(backup_path: Path, database_url: str) -> None:

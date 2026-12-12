@@ -18,7 +18,7 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function PostgresBackupTab() {
+export default function PostgresBackupTab({ onRestoreSuccess }) {
   const fileInput = useRef(null);
   const [backups, setBackups] = useState([]);
   const [retentionCount, setRetentionCount] = useState(14);
@@ -174,6 +174,7 @@ export default function PostgresBackupTab() {
       setConfirmRestore(false);
       if (fileInput.current) fileInput.current.value = "";
       await loadBackups();
+      if (onRestoreSuccess) await onRestoreSuccess();
     } catch (err) {
       console.error("RESTORE POSTGRES BACKUP ERROR:", err);
       setError(err.message || "Gagal memulihkan backup PostgreSQL.");

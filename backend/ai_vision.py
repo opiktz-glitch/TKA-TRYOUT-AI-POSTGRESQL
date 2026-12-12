@@ -403,6 +403,30 @@ async def get_vision_capability(db: Session) -> dict:
          http_status: int }   (http_status hanya dipakai internal)
     """
 
+    if ai_providers.is_unified_configured(db):
+        cfg = ai_providers.get_unified_ai_config(db)
+        vision_model = (cfg["vision_model"] or cfg["model"] or "").strip()
+        if not cfg["base_url"] or not vision_model:
+            return {
+                "available": False,
+                "provider": cfg["preset"],
+                "reason": "Konfigurasi AI / model vision belum lengkap di Pengaturan > AI.",
+                "http_status": 503,
+            }
+        if cfg["requires_api_key"] and not cfg["api_key"]:
+            return {
+                "available": False,
+                "provider": cfg["preset"],
+                "reason": f"API key {cfg['label']} belum diatur di halaman Pengaturan > AI.",
+                "http_status": 503,
+            }
+        return {
+            "available": True,
+            "provider": cfg["preset"],
+            "reason": None,
+            "http_status": 200,
+        }
+
     active_key = ai_providers.get_active_provider(db)
 
     definition = ai_providers.PROVIDERS.get(active_key)
@@ -495,6 +519,15 @@ async def call_active_vision_provider(
         raise HTTPException(
             status_code=capability["http_status"],
             detail=capability["reason"],
+        )
+
+    if ai_providers.is_unified_configured(db):
+        return await ai_providers.call_openai_compatible(
+            prompt,
+            db,
+            larger_output=True,
+            image_bytes=image_bytes,
+            mime_type=mime_type,
         )
 
     caller = VISION_CALLERS[capability["provider"]]

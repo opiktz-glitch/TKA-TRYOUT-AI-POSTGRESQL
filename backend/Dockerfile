@@ -14,8 +14,17 @@ ENV DEBIAN_FRONTEND=noninteractive
 # di beberapa base image; slim biasanya sudah cukup, tapi ini jaga-jaga).
 # psycopg2-binary sudah bawa wheel pre-compiled sendiri, jadi TIDAK
 # butuh libpq-dev di sini -- beda dari psycopg2 versi non-binary.
+# postgresql-client-18 dipasang dari repo resmi PGDG agar versi pg_dump/pg_restore
+# cocok dengan PostgreSQL server 18.x.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gcc tzdata \
+    && apt-get install -y --no-install-recommends gcc tzdata ca-certificates curl gnupg \
+    && install -d -m 0755 /usr/share/keyrings \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/postgresql.gpg \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
+    && apt-get purge -y --auto-remove curl gnupg \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements.txt duluan (terpisah dari COPY kode di bawah)

@@ -224,26 +224,22 @@ async def get_system_status(
     # Pengaturan > AI (tersimpan di t_app_setting) lewat registry
     # generik ai_providers.py — kartu ini otomatis akurat untuk
     # provider baru mana pun tanpa perlu diubah.
-    active_provider = ai_providers.get_active_provider(db)
-
-    provider_status = await ai_providers.get_provider_status(db, active_provider)
-
-    # "host"/"base_url" cuma info kosmetik tambahan untuk 2 provider
-    # bawaan (Ollama = alamat server yang sedang dipakai — bisa
-    # localhost ATAU server lain kalau admin sudah override lewat
-    # Pengaturan, lihat provider_status.base_url; Gemini = endpoint
-    # cloud tetap). Untuk provider baru yang belum dikenal di sini,
-    # cukup tampilkan labelnya saja — tidak memengaruhi status
-    # online/offline di atas.
-    if active_provider == "OLLAMA":
-        host = parse_ai_host(provider_status.base_url or OLLAMA_BASE_URL)
-        base_url = provider_status.base_url or OLLAMA_BASE_URL
-    elif active_provider == "GEMINI":
-        host = "Google Gemini (cloud)"
-        base_url = GEMINI_BASE_URL
+    if ai_providers.is_unified_configured(db):
+        provider_status = await ai_providers.get_unified_ai_status(db)
+        base_url = provider_status.base_url or "-"
+        host = parse_ai_host(base_url) if base_url != "-" else provider_status.label
     else:
-        host = provider_status.label
-        base_url = "-"
+        active_provider = ai_providers.get_active_provider(db)
+        provider_status = await ai_providers.get_provider_status(db, active_provider)
+        if active_provider == "OLLAMA":
+            host = parse_ai_host(provider_status.base_url or OLLAMA_BASE_URL)
+            base_url = provider_status.base_url or OLLAMA_BASE_URL
+        elif active_provider == "GEMINI":
+            host = "Google Gemini (cloud)"
+            base_url = GEMINI_BASE_URL
+        else:
+            host = provider_status.label
+            base_url = "-"
 
     ai_status = {
         "online": provider_status.online,

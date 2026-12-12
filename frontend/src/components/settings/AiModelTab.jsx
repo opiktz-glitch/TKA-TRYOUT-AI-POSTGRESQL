@@ -1,381 +1,272 @@
+import { useState } from "react";
+import { IconCpu, IconEye, IconEyeOff, IconRefresh } from "../Icons";
+
+const PRESET_MODEL_HINTS = {
+  OLLAMA: "Contoh Ollama lokal: qwen2.5:7b, llama3.1:8b, atau gemma2:9b.",
+  GEMINI: "Contoh Gemini: gemini-2.5-flash atau gemini-2.5-pro.",
+  OPENAI: "Contoh OpenAI: gpt-4o-mini atau gpt-4.1-mini.",
+  OPENROUTER: "Contoh OpenRouter: google/gemini-2.5-flash atau openai/gpt-4o-mini.",
+  GROQ: "Contoh Groq: llama-3.3-70b-versatile atau qwen/qwen3-32b.",
+  CUSTOM: "Isi nama model sesuai endpoint OpenAI-compatible yang digunakan.",
+};
 
 export default function AiModelTab({ data }) {
-          const {
-    activeTab,
-    backupActionError,
-    backupActionSuccess,
-    backups,
-    backupsError,
-    backupsLoading,
-    cancelRestoreConfirm,
-    configDrafts,
-    configError,
-    configSaving,
-    configSuccess,
-    confirmRestore,
-    creatingBackup,
-    downloadingFilename,
-    forceLogoutAfterSecretKeyChange,
-    formatBytes,
-    handleClearProviderConfig,
-    handleCreateBackupNow,
-    handleDownloadBackup,
-    handleResetBaseUrl,
-    handleRotateSecretKey,
-    handleSaveProvider,
-    handleSaveProviderConfig,
-    handleSaveSecretKey,
-    handleSelectUploadFile,
-    loadBackups,
-    loadNetworkInfo,
-    loadProviders,
-    loadSecretKeyStatus,
-    loadSystemStatus,
-    navigate,
-    networkError,
-    networkInfo,
-    networkLoading,
-    providerChoice,
-    providerError,
-    providerLoading,
-    providerSaving,
-    providerSuccess,
-    providers,
-    requestRestoreFromExisting,
-    requestRestoreFromUpload,
-    restoreActionError,
-    restoreActionSuccess,
-    restoreConfirmTarget,
-    restoringFilename,
-    restoringUpload,
-    retentionDays,
-    rotatingSecretKey,
-    savingSecretKey,
-    secretKeyConfirm,
-    secretKeyDraft,
-    secretKeyError,
-    secretKeyLoading,
-    secretKeyStatus,
-    selectedUploadFile,
-    setActiveTab,
-    setBackupActionError,
-    setBackupActionSuccess,
-    setBackups,
-    setBackupsError,
-    setBackupsLoading,
-    setConfigDrafts,
-    setConfigError,
-    setConfigSaving,
-    setConfigSuccess,
-    setCreatingBackup,
-    setDownloadingFilename,
-    setNetworkError,
-    setNetworkInfo,
-    setNetworkLoading,
-    setProviderChoice,
-    setProviderError,
-    setProviderLoading,
-    setProviderSaving,
-    setProviderSuccess,
-    setProviders,
-    setRestoreActionError,
-    setRestoreActionSuccess,
-    setRestoreConfirmTarget,
-    setRestoringFilename,
-    setRestoringUpload,
-    setRetentionDays,
-    setRotatingSecretKey,
-    setSavingSecretKey,
-    setSecretKeyConfirm,
-    setSecretKeyDraft,
-    setSecretKeyError,
-    setSecretKeyLoading,
-    setSecretKeyStatus,
-    setSelectedUploadFile,
-    setSystemStatus,
-    systemStatus,
-    updateDraft,
-    visibleTabs
+  const {
+    aiConfig,
+    aiConfigDraft,
+    aiConfigError,
+    aiConfigLoading,
+    aiConfigSaving,
+    aiConfigSuccess,
+    handleSaveUnifiedAIConfig,
+    handleSelectAIPreset,
+    loadUnifiedAIConfig,
+    setAiConfigDraft,
   } = data;
 
+  const [showApiKey, setShowApiKey] = useState(false);
 
+  const selectedPreset = aiConfig?.presets?.find(
+    (item) => item.key === aiConfigDraft.preset
+  );
+  const requiresApiKey = Boolean(selectedPreset?.requires_api_key);
+  const presets = aiConfig?.presets ?? [];
 
+  const hasUnsavedChanges = Boolean(
+    aiConfig &&
+      (aiConfigDraft.preset !== (aiConfig.preset || "CUSTOM") ||
+        aiConfigDraft.baseUrl.trim() !== (aiConfig.base_url || "").trim() ||
+        aiConfigDraft.model.trim() !== (aiConfig.model || "").trim() ||
+        aiConfigDraft.visionModel.trim() !== (aiConfig.vision_model || "").trim() ||
+        Boolean(aiConfigDraft.apiKey) ||
+        aiConfigDraft.clearApiKey)
+  );
 
+  const modelHint =
+    PRESET_MODEL_HINTS[aiConfigDraft.preset] ||
+    (selectedPreset?.default_model
+      ? `Contoh untuk ${selectedPreset.label}: ${selectedPreset.default_model}.`
+      : "Dipakai untuk generate soal, pembahasan, verifikasi jawaban, impor dokumen, dan auto-tag.");
 
   return (
-    <>
-      <div className="settings-grid">
+    <div className="dashboard-card settings-card">
+      <h2>
+        <IconCpu size={18} /> Konfigurasi AI Aktif
+      </h2>
+      <p className="settings-desc">
+        Satu konfigurasi AI digunakan untuk seluruh fitur (Generate Soal, Pembahasan,
+        Verifikasi, Impor Dokumen, Auto-Tag, dan Impor Gambar). Pilih preset atau isi
+        endpoint OpenAI-compatible sesuai server yang digunakan.
+      </p>
 
-          {/* ============================================= */}
-          {/* KARTU: PROVIDER AI AKTIF                       */}
-          {/* ============================================= */}
+      {aiConfigLoading && (
+        <div className="settings-loading">Memeriksa konfigurasi dan koneksi AI...</div>
+      )}
 
-          <div className="dashboard-card settings-card settings-span-all">
-            <h2>Provider AI Aktif</h2>
-            <p className="settings-desc">
-              Pilih AI mana yang dipakai fitur "Generate Soal AI" di Bank Soal.
-              Guru hanya memakai satu provider yang aktif di sini.
-            </p>
+      {!aiConfigLoading && aiConfigError && (
+        <div className="error-message" role="alert">
+          {aiConfigError}
+        </div>
+      )}
 
-            {providerLoading ? (
-              <p className="settings-loading">Memuat status provider...</p>
-            ) : (
-              <>
-                {providerError && (
-                  <div className="error-message">
-                    {providerError}
-                  </div>
-                )}
+      {aiConfigSuccess && (
+        <div className="success-message" role="status">
+          {aiConfigSuccess}
+        </div>
+      )}
 
-                {providerSuccess && (
-                  <div className="success-message">
-                    {providerSuccess}
-                  </div>
-                )}
-
-                <div className="settings-options">
-
-                  {(providers?.providers || []).map((option) => {
-                    const isChecked = providerChoice === option.provider;
-
-                    return (
-                      <label
-                        key={option.provider}
-                        className={`settings-provider-option${isChecked ? " is-selected" : ""}`}
-                      >
-                        <input
-                          id={`ai-provider-${option.provider}`}
-                          type="radio"
-                          name="ai-provider-choice"
-                          value={option.provider}
-                          checked={isChecked}
-                          onChange={() => setProviderChoice(option.provider)}
-                        />
-
-                        <div className="settings-provider-content">
-                          <div className="settings-provider-name">
-                            {option.label}
-                            {providers?.active_provider === option.provider && (
-                              <span className="settings-provider-active">
-                                &middot; SEDANG AKTIF
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="settings-provider-model">
-                            Model: <code>{option.model || "-"}</code>
-                          </div>
-
-                          {option.detail && (
-                            <div className="settings-provider-detail">
-                              {option.detail}
-                            </div>
-                          )}
-                        </div>
-
-                        <span className={`settings-provider-status${option.online ? " is-online" : " is-offline"}`}>
-                          {option.online ? "Online" : "Offline"}
-                        </span>
-                      </label>
-                    );
-                  })}
-
-                </div>
-
-                <div className="settings-form-actions">
-                  <button
-                    type="button"
-                    className="primary-button"
-                    disabled={providerSaving || providerChoice === providers?.active_provider}
-                    onClick={handleSaveProvider}
-                  >
-                    {providerSaving ? "Menyimpan..." : "Jadikan Provider Aktif"}
-                  </button>
-                </div>
-              </>
-            )}
+      {!aiConfigLoading && aiConfig && (
+        <>
+          <div className="settings-ai-status">
+            <div className="settings-ai-status-main">
+              <div className="settings-ai-status-header">
+                <span
+                  className={`settings-provider-status ${
+                    aiConfig.online ? "is-online" : "is-offline"
+                  }`}
+                >
+                  {aiConfig.online ? "Terhubung" : "Belum Terhubung"}
+                </span>
+                <strong>{aiConfig.label}</strong>
+                <code>{aiConfig.model || "-"}</code>
+              </div>
+              <div className="settings-muted">
+                {aiConfig.detail || "Simpan konfigurasi untuk menguji koneksi AI."}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={aiConfigLoading || aiConfigSaving}
+              onClick={loadUnifiedAIConfig}
+              title="Uji ulang koneksi konfigurasi AI yang sedang tersimpan"
+            >
+              <IconRefresh size={16} /> Periksa Koneksi Tersimpan
+            </button>
           </div>
 
-          {/* ============================================= */}
-          {/* KARTU KONFIGURASI — SATU KARTU PER PROVIDER    */}
-          {/* (di-render dari list, bukan hardcode per nama)  */}
-          {/* ============================================= */}
+          <form onSubmit={handleSaveUnifiedAIConfig}>
+            <div className="form-group">
+              <span id="ai-preset-label" className="settings-block-title">
+                Preset Layanan AI
+              </span>
+              <div
+                className="settings-ai-presets"
+                role="group"
+                aria-labelledby="ai-preset-label"
+              >
+                {presets.map((preset) => {
+                  const active = aiConfigDraft.preset === preset.key;
+                  return (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      className={active ? "primary-button" : "secondary-button"}
+                      aria-pressed={active}
+                      onClick={() => handleSelectAIPreset(preset.key)}
+                      disabled={aiConfigSaving}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          {!providerLoading && (providers?.providers || []).map((option) => {
-            const draft = configDrafts[option.provider] || {
-              apiKey: "",
-              model: "",
-              visionModel: "",
-              baseUrl: "",
-            };
-            const isSaving = !!configSaving[option.provider];
-            const errMsg = configError[option.provider];
-            const okMsg = configSuccess[option.provider];
+            <div className="settings-cols">
+              <div className="form-group">
+                <label htmlFor="ai-base-url">Endpoint / Base URL</label>
+                <input
+                  id="ai-base-url"
+                  type="url"
+                  value={aiConfigDraft.baseUrl}
+                  onChange={(e) =>
+                    setAiConfigDraft((prev) => ({ ...prev, baseUrl: e.target.value }))
+                  }
+                  placeholder="Contoh: http://localhost:11434/v1"
+                  required
+                />
+                <small className="settings-muted">
+                  Untuk Ollama lokal, alamat <code>http://localhost:11434</code> otomatis
+                  diarahkan ke endpoint <code>/v1</code>.
+                </small>
+              </div>
 
-            return (
-              <div key={option.provider} className="dashboard-card settings-card">
-                <h2>
-                  Konfigurasi {option.label}
-                </h2>
-
-                <p className="settings-desc">
-                  {option.requires_api_key
-                    ? "API key disimpan di database, bukan di file .env — bisa diganti kapan saja dari sini tanpa perlu akses server."
-                    : "Provider ini berjalan lokal dan tidak memerlukan API key. Cukup atur nama model yang dipakai."}
-                </p>
-
-                {errMsg && (
-                  <div className="error-message">
-                    {errMsg}
-                  </div>
-                )}
-
-                {okMsg && (
-                  <div className="success-message">
-                    {okMsg}
-                  </div>
-                )}
-
-                {!option.online && option.detail && (
-                  <div className="settings-notice--warning">
-                    {option.detail}
-                  </div>
-                )}
-
-                {option.requires_api_key && (
-                  <div className="form-group">
-                    <label htmlFor={`ai-api-key-${option.provider}`}>API Key</label>
-
-                    <input
-                      id={`ai-api-key-${option.provider}`}
-                      type="password"
-                      value={draft.apiKey}
-                      onChange={(e) => updateDraft(option.provider, "apiKey", e.target.value)}
-                      placeholder={
-                        option.masked_key
-                          ? `Tersimpan: ${option.masked_key} (isi untuk mengganti)`
-                          : "Tempel API key di sini"
-                      }
-                      autoComplete="off"
-                      aria-describedby={`ai-api-key-help-${option.provider}`}
-                    />
-
-                    <small className="settings-help-text" id={`ai-api-key-help-${option.provider}`}>
-                      {option.configured
-                        ? "Sudah ada key tersimpan. Kosongkan kalau cuma mau ganti model, jangan ganti key."
-                        : "Belum ada API key tersimpan."}
-                    </small>
-                  </div>
-                )}
-
-                <div className="form-group">
-                  <label htmlFor={`ai-model-${option.provider}`}>Model</label>
-
+              <div className="form-group">
+                <label htmlFor="ai-api-key">
+                  API Key {requiresApiKey ? "(Wajib)" : "(Opsional)"}
+                </label>
+                <div className="settings-ai-input-group">
                   <input
-                    id={`ai-model-${option.provider}`}
-                    type="text"
-                    value={draft.model}
-                    onChange={(e) => updateDraft(option.provider, "model", e.target.value)}
-                    placeholder="mis. nama-model"
-                    aria-describedby={`ai-model-help-${option.provider}`}
+                    id="ai-api-key"
+                    type={showApiKey ? "text" : "password"}
+                    value={aiConfigDraft.apiKey}
+                    onChange={(e) =>
+                      setAiConfigDraft((prev) => ({
+                        ...prev,
+                        apiKey: e.target.value,
+                        clearApiKey: false,
+                      }))
+                    }
+                    placeholder={
+                      aiConfig.api_key_configured
+                        ? `Tersimpan (${aiConfig.masked_key || "••••"}) — kosongkan jika tidak diubah`
+                        : requiresApiKey
+                          ? "Masukkan API key layanan AI"
+                          : "Kosongkan jika server lokal tidak memakai key"
+                    }
+                    autoComplete="new-password"
                   />
-
-                  <small className="settings-help-text" id={`ai-model-help-${option.provider}`}>
-                    Dipakai untuk generate soal, pembahasan, dan Impor Soal
-                    dari Dokumen (teks).
-                  </small>
-                </div>
-
-                {option.vision_model != null && (
-                  <div className="form-group">
-                    <label htmlFor={`ai-vision-model-${option.provider}`}>Model Vision</label>
-
-                    <input
-                      id={`ai-vision-model-${option.provider}`}
-                      type="text"
-                      value={draft.visionModel}
-                      onChange={(e) =>
-                        updateDraft(option.provider, "visionModel", e.target.value)
-                      }
-                      placeholder="mis. qwen3vl:8b"
-                      aria-describedby={`ai-vision-model-help-${option.provider}`}
-                    />
-
-                    <small className="settings-help-text" id={`ai-vision-model-help-${option.provider}`}>
-                      Model TERPISAH khusus untuk fitur "Impor Soal dari
-                      Gambar" — harus model vision (bisa membaca gambar),
-                      BEDA dari Model di atas yang cuma untuk teks. Kosongkan
-                      untuk menonaktifkan fitur impor gambar lewat provider
-                      ini. Pastikan modelnya sudah di-pull di server
-                      (<code>ollama pull &lt;model&gt;</code>) sebelum diisi
-                      di sini.
-                    </small>
-                  </div>
-                )}
-
-                {option.configurable_base_url && (
-                  <div className="form-group">
-                    <label htmlFor={`ai-base-url-${option.provider}`}>Alamat Server (Base URL)</label>
-
-                    <input
-                      id={`ai-base-url-${option.provider}`}
-                      type="text"
-                      value={draft.baseUrl}
-                      onChange={(e) => updateDraft(option.provider, "baseUrl", e.target.value)}
-                      placeholder={option.default_base_url || "http://localhost:11434"}
-                      autoComplete="off"
-                      aria-describedby={`ai-base-url-help-${option.provider}`}
-                    />
-
-                    <small className="settings-help-text" id={`ai-base-url-help-${option.provider}`}>
-                      Kosongkan lalu klik "Kembalikan ke Default" untuk
-                      pakai mesin sendiri ({option.default_base_url || "http://localhost:11434"}).
-                      Untuk production, isi manual dengan alamat server
-                      tempat Ollama benar-benar berjalan, mis.{" "}
-                      <code>http://ollama:11434</code> (service Docker
-                      Compose) atau <code>http://10.0.0.5:11434</code>{" "}
-                      (server terpisah di jaringan).
-                    </small>
-                  </div>
-                )}
-
-                <div className="settings-form-actions">
-                  {option.configurable_base_url && (
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      disabled={isSaving}
-                      onClick={() => handleResetBaseUrl(option.provider)}
-                    >
-                      Kembalikan ke Default
-                    </button>
-                  )}
-
-                  {option.requires_api_key && option.configured && (
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      disabled={isSaving}
-                      onClick={() => handleClearProviderConfig(option.provider)}
-                    >
-                      Hapus API Key
-                    </button>
-                  )}
-
                   <button
                     type="button"
-                    className="primary-button"
-                    disabled={isSaving}
-                    onClick={() => handleSaveProviderConfig(option.provider)}
+                    className="secondary-button settings-ai-icon-btn"
+                    aria-label={showApiKey ? "Sembunyikan API key" : "Tampilkan API key"}
+                    aria-pressed={showApiKey}
+                    onClick={() => setShowApiKey((prev) => !prev)}
                   >
-                    {isSaving ? "Menyimpan..." : `Simpan ${option.label}`}
+                    {showApiKey ? <IconEyeOff size={16} /> : <IconEye size={16} />}
                   </button>
                 </div>
+                {aiConfig.api_key_configured && !aiConfigDraft.clearApiKey && (
+                  <button
+                    type="button"
+                    className="link-button settings-ai-clear-btn"
+                    onClick={() =>
+                      setAiConfigDraft((prev) => ({
+                        ...prev,
+                        apiKey: "",
+                        clearApiKey: true,
+                      }))
+                    }
+                  >
+                    Hapus API key tersimpan
+                  </button>
+                )}
+                {aiConfigDraft.clearApiKey && (
+                  <small className="settings-muted">
+                    API key tersimpan akan dihapus saat Anda klik Simpan.
+                  </small>
+                )}
               </div>
-            );
-          })}
+            </div>
 
-        </div>
-    </>
+            <div className="settings-cols">
+              <div className="form-group">
+                <label htmlFor="ai-model-name">Model Utama</label>
+                <input
+                  id="ai-model-name"
+                  type="text"
+                  value={aiConfigDraft.model}
+                  onChange={(e) =>
+                    setAiConfigDraft((prev) => ({ ...prev, model: e.target.value }))
+                  }
+                  placeholder={selectedPreset?.default_model || "Contoh: gemini-2.5-flash"}
+                  required
+                />
+                <small className="settings-muted">
+                  {modelHint} Dipakai untuk generate soal, pembahasan, verifikasi jawaban,
+                  impor dokumen, dan auto-tag.
+                </small>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="ai-vision-model">Model Vision (Opsional)</label>
+                <input
+                  id="ai-vision-model"
+                  type="text"
+                  value={aiConfigDraft.visionModel}
+                  onChange={(e) =>
+                    setAiConfigDraft((prev) => ({
+                      ...prev,
+                      visionModel: e.target.value,
+                    }))
+                  }
+                  placeholder="Kosongkan untuk memakai Model Utama"
+                />
+                <small className="settings-muted">
+                  Khusus fitur Impor Soal dari Gambar (mis. <code>qwen3vl:8b</code> untuk
+                  Ollama).
+                </small>
+              </div>
+            </div>
+
+            <div className="settings-ai-actions">
+              {hasUnsavedChanges && (
+                <span className="settings-ai-dirty">
+                  Ada perubahan yang belum disimpan
+                </span>
+              )}
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={aiConfigSaving}
+              >
+                {aiConfigSaving ? "Menyimpan & Menguji..." : "Simpan & Uji Koneksi"}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+    </div>
   );
 }

@@ -3,8 +3,8 @@ import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import {
-  getSecretKeyStatus, getNetworkInfo, getAIProviders, getPostgresBackupStatus, getDbSchemaStatus,
-  updateSecretKey, rotateSecretKey, updateActiveProvider, updateProviderConfig, clearProviderConfig, updateDbSchema,
+  getSecretKeyStatus, getNetworkInfo, getUnifiedAIConfig, getPostgresBackupStatus, getDbSchemaStatus,
+  updateSecretKey, rotateSecretKey, updateUnifiedAIConfig, updateDbSchema,
 } from "../services/api";
 
 
@@ -33,30 +33,22 @@ export function useAdminSettings() {
   }
 
   // ======================================================
-  // PROVIDER AI — GENERIK
-  //
-  // "providers" datang dari backend sebagai LIST (bukan field
-  // terpisah per nama seperti "ollama"/"gemini"). Jadi kalau nanti
-  // ada provider baru didaftarkan di backend/ai_providers.py, UI
-  // di bawah ini otomatis ikut menampilkannya tanpa perlu tambahan
-  // state atau komponen baru.
+  // KONFIGURASI AI TUNGGAL (OpenAI-Compatible)
   // ======================================================
 
-  const [providers, setProviders] = useState(null);
-  const [providerChoice, setProviderChoice] = useState("");
-  const [providerLoading, setProviderLoading] = useState(true);
-  const [providerSaving, setProviderSaving] = useState(false);
-  const [providerError, setProviderError] = useState("");
-  const [providerSuccess, setProviderSuccess] = useState("");
-
-  // Form konfigurasi (API key & model) per provider, key-nya =
-  // provider key (mis. "GEMINI"). apiKey sengaja SELALU dimulai
-  // kosong (key asli tidak pernah dikirim balik oleh backend);
-  // model diisi dari nilai yang sedang aktif supaya enak diedit.
-  const [configDrafts, setConfigDrafts] = useState({});
-  const [configSaving, setConfigSaving] = useState({});
-  const [configError, setConfigError] = useState({});
-  const [configSuccess, setConfigSuccess] = useState({});
+  const [aiConfig, setAiConfig] = useState(null);
+  const [aiConfigDraft, setAiConfigDraft] = useState({
+    preset: "OLLAMA",
+    baseUrl: "",
+    apiKey: "",
+    clearApiKey: false,
+    model: "",
+    visionModel: "",
+  });
+  const [aiConfigLoading, setAiConfigLoading] = useState(true);
+  const [aiConfigSaving, setAiConfigSaving] = useState(false);
+  const [aiConfigError, setAiConfigError] = useState("");
+  const [aiConfigSuccess, setAiConfigSuccess] = useState("");
 
 
   // ======================================================
@@ -106,7 +98,7 @@ export function useAdminSettings() {
   const [dbSchemaSuccess, setDbSchemaSuccess] = useState("");
 
   useEffect(() => {
-    loadProviders();
+    loadUnifiedAIConfig();
     loadSecretKeyStatus();
     loadNetworkInfo();
     loadPostgresBackupStatus();
@@ -276,235 +268,76 @@ export function useAdminSettings() {
   }
 
 
-  async function loadProviders() {
-    setProviderLoading(true);
-    setProviderError("");
+  function syncAiConfigState(data) {
+    setAiConfig(data);
+    setAiConfigDraft({
+      preset: data.preset || "CUSTOM",
+      baseUrl: data.base_url || "",
+      apiKey: "",
+      clearApiKey: false,
+      model: data.model || "",
+      visionModel: data.vision_model || "",
+    });
+  }
 
-    try {
-      const data = await getAIProviders();
-
-      setProviders(data);
-      setProviderChoice(data.active_provider);
-
-      const drafts = {};
-      for (const p of data.providers) {
-        drafts[p.provider] = {
-          apiKey: "",
-          model: p.model || "",
-          // Cuma relevan untuk provider yang punya konsep "model
-          // vision terpisah" (saat ini: Ollama) — lihat vision_model
-          // di ProviderStatus (backend/schemas.py).
-          visionModel: p.vision_model || "",
-          // Alamat EFEKTIF yang sedang dipakai (override admin kalau
-          // ada, atau default bawaan) — bukan dikosongkan seperti
-          // apiKey, supaya admin langsung lihat & bisa edit nilainya.
-          baseUrl: p.base_url || p.default_base_url || "",
-        };
+  function loadUnifiedAIConfig() {
+    return runWithStatus(
+      {
+        setLoading: setAiConfigLoading,
+        setError: setAiConfigError,
+        logLabel: "GET UNIFIED AI CONFIG ERROR:",
+        fallbackMessage: "Gagal memuat konfigurasi AI.",
+      },
+      async () => {
+        const data = await getUnifiedAIConfig();
+        syncAiConfigState(data);
       }
-      setConfigDrafts(drafts);
-    } catch (err) {
-      console.error("GET AI PROVIDERS ERROR:", err);
-      setProviderError(err.message || "Gagal memuat status provider AI");
-    } finally {
-      setProviderLoading(false);
-    }
+    );
   }
 
-
-  async function handleSaveProvider() {
-    setProviderError("");
-    setProviderSuccess("");
-
-    try {
-      setProviderSaving(true);
-
-      const data = await updateActiveProvider(providerChoice);
-
-      setProviders(data);
-      setProviderChoice(data.active_provider);
-
-      const activeLabel =
-        data.providers.find((p) => p.provider === data.active_provider)?.label ||
-        data.active_provider;
-
-      setProviderSuccess(`Provider AI aktif sekarang: ${activeLabel}.`);
-    } catch (err) {
-      console.error("UPDATE AI PROVIDER ERROR:", err);
-      setProviderError(err.message || "Gagal mengganti provider AI aktif");
-    } finally {
-      setProviderSaving(false);
-    }
-  }
-
-
-  function updateDraft(providerKey, field, value) {
-    setConfigDrafts((prev) => ({
+  function handleSelectAIPreset(presetKey) {
+    const presetItem = aiConfig?.presets?.find((item) => item.key === presetKey);
+    setAiConfigError("");
+    setAiConfigSuccess("");
+    setAiConfigDraft((prev) => ({
       ...prev,
-      [providerKey]: { ...prev[providerKey], [field]: value },
+      preset: presetKey,
+      baseUrl: presetItem ? presetItem.base_url : prev.baseUrl,
+      model: presetItem?.default_model || prev.model,
+      visionModel: presetItem?.default_vision_model ?? "",
+      clearApiKey: false,
     }));
   }
 
-
-  async function handleSaveProviderConfig(providerKey) {
-    setConfigError((prev) => ({ ...prev, [providerKey]: "" }));
-    setConfigSuccess((prev) => ({ ...prev, [providerKey]: "" }));
-
-    const providerOption = (providers?.providers || []).find(
-      (p) => p.provider === providerKey
+  function handleSaveUnifiedAIConfig(event) {
+    if (event?.preventDefault) {
+      event.preventDefault();
+    }
+    return runWithStatus(
+      {
+        setLoading: setAiConfigSaving,
+        setError: setAiConfigError,
+        setSuccess: setAiConfigSuccess,
+        logLabel: "SAVE UNIFIED AI CONFIG ERROR:",
+        fallbackMessage: "Gagal menyimpan konfigurasi AI.",
+      },
+      async () => {
+        const data = await updateUnifiedAIConfig({
+          preset: aiConfigDraft.preset,
+          baseUrl: aiConfigDraft.baseUrl,
+          model: aiConfigDraft.model,
+          visionModel: aiConfigDraft.visionModel,
+          apiKey: aiConfigDraft.apiKey ? aiConfigDraft.apiKey : null,
+          clearApiKey: aiConfigDraft.clearApiKey,
+        });
+        syncAiConfigState(data);
+        setAiConfigSuccess(
+          data.online
+            ? `Konfigurasi AI disimpan dan terhubung (${data.label}).`
+            : `Konfigurasi AI disimpan, namun koneksi belum aktif: ${data.detail || "periksa endpoint/key."}`
+        );
+      }
     );
-
-    const draft = configDrafts[providerKey] || {};
-    const trimmedKey = (draft.apiKey || "").trim();
-    const trimmedModel = (draft.model || "").trim();
-    const trimmedVisionModel = (draft.visionModel || "").trim();
-    const trimmedBaseUrl = (draft.baseUrl || "").trim();
-    const supportsBaseUrl = !!providerOption?.configurable_base_url;
-    // vision_model bernilai null (bukan "") untuk provider yang TIDAK
-    // punya konsep model vision terpisah (mis. Gemini, karena model
-    // teksnya sendiri sudah bisa baca gambar) — beda dari Ollama yang
-    // selalu string (walau boleh kosong "" kalau belum diisi admin).
-    const supportsVisionModel = providerOption?.vision_model != null;
-
-    if (!trimmedModel) {
-      setConfigError((prev) => ({
-        ...prev,
-        [providerKey]: "Nama model wajib diisi",
-      }));
-      return;
-    }
-
-    if (supportsBaseUrl && !trimmedBaseUrl) {
-      setConfigError((prev) => ({
-        ...prev,
-        [providerKey]: "Alamat server wajib diisi (atau tekan \"Kembalikan ke Default\")",
-      }));
-      return;
-    }
-
-    try {
-      setConfigSaving((prev) => ({ ...prev, [providerKey]: true }));
-
-      // Kalau input key dikosongkan, jangan kirim api_key sama
-      // sekali (undefined) supaya key lama yang sudah tersimpan
-      // di database tidak ikut terhapus hanya karena admin cuma
-      // mau ganti nama model. baseUrl cuma dikirim untuk provider
-      // yang memang mendukungnya (mis. Ollama).
-      const data = await updateProviderConfig(providerKey, {
-        apiKey: trimmedKey ? trimmedKey : undefined,
-        model: trimmedModel,
-        visionModel: supportsVisionModel ? trimmedVisionModel : undefined,
-        baseUrl: supportsBaseUrl ? trimmedBaseUrl : undefined,
-      });
-
-      setProviders(data);
-
-      const updated = data.providers.find((p) => p.provider === providerKey);
-
-      setConfigDrafts((prev) => ({
-        ...prev,
-        [providerKey]: {
-          apiKey: "",
-          model: updated?.model || trimmedModel,
-          visionModel: updated?.vision_model || trimmedVisionModel,
-          baseUrl: updated?.base_url || updated?.default_base_url || trimmedBaseUrl,
-        },
-      }));
-
-      setConfigSuccess((prev) => ({
-        ...prev,
-        [providerKey]: trimmedKey
-          ? "API key & model berhasil disimpan."
-          : "Pengaturan berhasil diperbarui.",
-      }));
-    } catch (err) {
-      console.error("UPDATE PROVIDER CONFIG ERROR:", err);
-      setConfigError((prev) => ({
-        ...prev,
-        [providerKey]: err.message || "Gagal menyimpan pengaturan",
-      }));
-    } finally {
-      setConfigSaving((prev) => ({ ...prev, [providerKey]: false }));
-    }
-  }
-
-
-  async function handleClearProviderConfig(providerKey) {
-    setConfigError((prev) => ({ ...prev, [providerKey]: "" }));
-    setConfigSuccess((prev) => ({ ...prev, [providerKey]: "" }));
-
-    try {
-      setConfigSaving((prev) => ({ ...prev, [providerKey]: true }));
-
-      const data = await clearProviderConfig(providerKey);
-
-      setProviders(data);
-      setProviderChoice(data.active_provider);
-
-      const updated = data.providers.find((p) => p.provider === providerKey);
-
-      setConfigDrafts((prev) => ({
-        ...prev,
-        [providerKey]: {
-          apiKey: "",
-          model: updated?.model || "",
-          visionModel: updated?.vision_model || "",
-        },
-      }));
-
-      setConfigSuccess((prev) => ({
-        ...prev,
-        [providerKey]: "API key telah dihapus.",
-      }));
-    } catch (err) {
-      console.error("CLEAR PROVIDER CONFIG ERROR:", err);
-      setConfigError((prev) => ({
-        ...prev,
-        [providerKey]: err.message || "Gagal menghapus API key",
-      }));
-    } finally {
-      setConfigSaving((prev) => ({ ...prev, [providerKey]: false }));
-    }
-  }
-
-
-  // Kembalikan alamat server (base URL) provider ke default bawaan
-  // (mesin sendiri, mis. http://localhost:11434) — mengirim base_url
-  // kosong secara eksplisit supaya backend menghapus override yang
-  // tersimpan, BUKAN cuma mengosongkan input di layar.
-  async function handleResetBaseUrl(providerKey) {
-    setConfigError((prev) => ({ ...prev, [providerKey]: "" }));
-    setConfigSuccess((prev) => ({ ...prev, [providerKey]: "" }));
-
-    try {
-      setConfigSaving((prev) => ({ ...prev, [providerKey]: true }));
-
-      const data = await updateProviderConfig(providerKey, { baseUrl: "" });
-
-      setProviders(data);
-
-      const updated = data.providers.find((p) => p.provider === providerKey);
-
-      setConfigDrafts((prev) => ({
-        ...prev,
-        [providerKey]: {
-          ...prev[providerKey],
-          baseUrl: updated?.base_url || updated?.default_base_url || "",
-        },
-      }));
-
-      setConfigSuccess((prev) => ({
-        ...prev,
-        [providerKey]: `Alamat server dikembalikan ke default (${updated?.default_base_url || "mesin sendiri"}).`,
-      }));
-    } catch (err) {
-      console.error("RESET BASE URL ERROR:", err);
-      setConfigError((prev) => ({
-        ...prev,
-        [providerKey]: err.message || "Gagal mengembalikan alamat default",
-      }));
-    } finally {
-      setConfigSaving((prev) => ({ ...prev, [providerKey]: false }));
-    }
   }
 
   function loadDbSchemaStatus() {
@@ -541,40 +374,34 @@ export function useAdminSettings() {
 
   return {
     activeTab,
+    aiConfig,
+    aiConfigDraft,
+    aiConfigError,
+    aiConfigLoading,
+    aiConfigSaving,
+    aiConfigSuccess,
     backupStatusError,
     backupEnabled,
-    configDrafts,
-    configError,
-    configSaving,
-    configSuccess,
     dbSchemaError,
     dbSchemaLoading,
     dbSchemaStatus,
     dbSchemaSuccess,
     dbSchemaUpdating,
     forceLogoutAfterSecretKeyChange,
-    handleClearProviderConfig,
-    handleResetBaseUrl,
     handleRotateSecretKey,
-    handleSaveProvider,
-    handleSaveProviderConfig,
     handleSaveSecretKey,
+    handleSaveUnifiedAIConfig,
+    handleSelectAIPreset,
     handleUpdateDbSchema,
     loadDbSchemaStatus,
     loadNetworkInfo,
     loadPostgresBackupStatus,
-    loadProviders,
     loadSecretKeyStatus,
+    loadUnifiedAIConfig,
     navigate,
     networkError,
     networkInfo,
     networkLoading,
-    providerChoice,
-    providerError,
-    providerLoading,
-    providerSaving,
-    providerSuccess,
-    providers,
     rotatingSecretKey,
     savingSecretKey,
     secretKeyConfirm,
@@ -583,19 +410,10 @@ export function useAdminSettings() {
     secretKeyLoading,
     secretKeyStatus,
     setActiveTab,
-    setConfigDrafts,
-    setConfigError,
-    setConfigSaving,
-    setConfigSuccess,
+    setAiConfigDraft,
     setNetworkError,
     setNetworkInfo,
     setNetworkLoading,
-    setProviderChoice,
-    setProviderError,
-    setProviderLoading,
-    setProviderSaving,
-    setProviderSuccess,
-    setProviders,
     setRotatingSecretKey,
     setSavingSecretKey,
     setSecretKeyConfirm,
@@ -603,7 +421,6 @@ export function useAdminSettings() {
     setSecretKeyError,
     setSecretKeyLoading,
     setSecretKeyStatus,
-    updateDraft,
-    visibleTabs
+    visibleTabs,
   };
 }

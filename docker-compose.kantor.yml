@@ -10,6 +10,10 @@ services:
     environment:
       - PORT=8000
       - APP_MODE=production
+      - POSTGRES_PG_DUMP_PATH=/usr/lib/postgresql/18/bin/pg_dump
+      - POSTGRES_PG_RESTORE_PATH=/usr/lib/postgresql/18/bin/pg_restore
+    volumes:
+      - tka_kantor_backups:/app/backups
     expose:
       - "8000"
 
@@ -27,3 +31,27 @@ services:
       - "8089:80"
     depends_on:
       - backend
+
+  backup-scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tka_kantor_backup_scheduler
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      - TZ=Asia/Jakarta
+      - POSTGRES_PG_DUMP_PATH=/usr/lib/postgresql/18/bin/pg_dump
+      - POSTGRES_PG_RESTORE_PATH=/usr/lib/postgresql/18/bin/pg_restore
+    volumes:
+      - tka_kantor_backups:/app/backups
+    command:
+      - sh
+      - -c
+      - "while true; do if [ \"$$(date +%H:%M)\" = \"02:00\" ]; then python scripts/backup_postgres.py; sleep 65; else sleep 30; fi; done"
+    depends_on:
+      - backend
+
+volumes:
+  tka_kantor_backups:

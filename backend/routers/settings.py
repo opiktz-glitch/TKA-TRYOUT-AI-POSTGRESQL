@@ -20,6 +20,9 @@ from schemas import (
     AIProvidersResponse,
     AIProviderUpdate,
     AIStatusResponse,
+    AIPresetItem,
+    UnifiedAIConfigResponse,
+    UnifiedAIConfigUpdate,
     DbSchemaStatusResponse,
     DbSchemaUpdateResponse,
     PostgresBackupAvailabilityResponse,
@@ -390,15 +393,15 @@ async def restore_postgres_backup(
             raise HTTPException(status_code=400, detail="File backup kosong.")
 
         try:
-            await run_in_threadpool(
+            validation = await run_in_threadpool(
                 backup_postgres.validate_backup,
                 temporary_path,
                 DATABASE_URL,
             )
-        except RuntimeError as exc:
+        except (RuntimeError, ValueError) as exc:
             raise HTTPException(
                 status_code=400,
-                detail=f"File bukan arsip PostgreSQL yang valid: {exc}",
+                detail=f"File backup tidak valid untuk restore: {exc}",
             ) from exc
 
         safety_backup = await run_in_threadpool(
@@ -412,12 +415,21 @@ async def restore_postgres_backup(
             temporary_path,
             DATABASE_URL,
         )
+        restore_message = (
+            "Restore selesai. Backup kondisi sebelum restore tersimpan "
+            "di server dan dapat diunduh dari daftar backup."
+        )
+        if validation.get("needs_schema_update"):
+            dump_ver = validation.get("schema_version")
+            target_ver = validation.get("target_schema_version")
+            ver_label = f"v{dump_ver}" if dump_ver is not None else "v0"
+            restore_message += (
+                f" Catatan: file backup memakai skema {ver_label} (aplikasi membutuhkan "
+                f"v{target_ver}); silakan buka tab Pembaruan Database."
+            )
         return PostgresRestoreResponse(
             success=True,
-            message=(
-                "Restore selesai. Backup kondisi sebelum restore tersimpan "
-                "di server dan dapat diunduh dari daftar backup."
-            ),
+            message=restore_message,
             safety_backup_filename=safety_backup.name,
         )
     except HTTPException:
@@ -734,9 +746,8 @@ async def get_ai_status(
     modal & mengisi form dulu baru gagal di akhir.
     """
 
-    active_provider = ai_providers.get_active_provider(db)
-
-    status = await ai_providers.get_provider_status(db, active_provider)
+    status = await ai_providers.get_unified_ai_status(db)
+    active_provider = status.provider
 
     if status.online:
         return AIStatusResponse(
@@ -755,6 +766,62 @@ async def get_ai_status(
             "Pengaturan AI, atau coba lagi nanti."
         ),
     )
+
+
+async def _build_unified_ai_response(db: Session) -> UnifiedAIConfigResponse:
+    cfg = ai_providers.get_unified_ai_config(db)
+    status = await ai_providers.get_unified_ai_status(db)
+    presets = [
+        AIPresetItem(
+            key=key,
+            label=meta["label"],
+            base_url=meta["base_url"],
+            requires_api_key=meta["requires_api_key"],
+            default_model=meta["default_model"],
+            default_vision_model=meta.get("default_vision_model", ""),
+        )
+        for key, meta in ai_providers.AI_PRESETS.items()
+    ]
+    return UnifiedAIConfigResponse(
+        configured=cfg["configured"],
+        preset=cfg["preset"],
+        label=cfg["label"],
+        base_url=cfg["base_url"],
+        requires_api_key=cfg["requires_api_key"],
+        api_key_configured=cfg["api_key_configured"],
+        masked_key=cfg["api_key_masked"],
+        model=cfg["model"],
+        vision_model=cfg["vision_model"],
+        online=status.online,
+        detail=status.detail,
+        presets=presets,
+    )
+
+
+@router.get("/ai-config", response_model=UnifiedAIConfigResponse)
+async def get_unified_ai_config_endpoint(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN)),
+):
+    return await _build_unified_ai_response(db)
+
+
+@router.put("/ai-config", response_model=UnifiedAIConfigResponse)
+async def update_unified_ai_config_endpoint(
+    data: UnifiedAIConfigUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN)),
+):
+    ai_providers.save_unified_ai_config(
+        db,
+        preset=data.preset,
+        base_url=data.base_url,
+        model=data.model,
+        vision_model=data.vision_model,
+        api_key=data.api_key,
+        clear_api_key=data.clear_api_key,
+    )
+    return await _build_unified_ai_response(db)
 
 
 # =========================================================

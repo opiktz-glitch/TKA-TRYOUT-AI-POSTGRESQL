@@ -141,6 +141,58 @@ def register_provider(definition: ProviderDefinition) -> None:
 # =========================================================
 
 ACTIVE_PROVIDER_SETTING_KEY = "ai_provider:active"
+UNIFIED_SETTING_PREFIX = "ai_unified"
+
+AI_PRESETS: dict[str, dict] = {
+    "OLLAMA": {
+        "label": "Ollama Lokal",
+        "base_url": OLLAMA_BASE_URL,
+        "requires_api_key": False,
+        "default_model": OLLAMA_MODEL,
+        "default_vision_model": OLLAMA_VISION_MODEL,
+        "extract_chunk_chars": 2200,
+    },
+    "GEMINI": {
+        "label": "Google Gemini",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "requires_api_key": True,
+        "default_model": GEMINI_MODEL,
+        "default_vision_model": "",
+        "extract_chunk_chars": 12000,
+    },
+    "OPENAI": {
+        "label": "OpenAI",
+        "base_url": "https://api.openai.com/v1",
+        "requires_api_key": True,
+        "default_model": "gpt-4o-mini",
+        "default_vision_model": "",
+        "extract_chunk_chars": 12000,
+    },
+    "OPENROUTER": {
+        "label": "OpenRouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "requires_api_key": True,
+        "default_model": "google/gemini-2.5-flash",
+        "default_vision_model": "",
+        "extract_chunk_chars": 12000,
+    },
+    "GROQ": {
+        "label": "Groq",
+        "base_url": "https://api.groq.com/openai/v1",
+        "requires_api_key": True,
+        "default_model": "llama-3.3-70b-versatile",
+        "default_vision_model": "",
+        "extract_chunk_chars": 8000,
+    },
+    "CUSTOM": {
+        "label": "Custom (OpenAI-Compatible)",
+        "base_url": "",
+        "requires_api_key": False,
+        "default_model": "",
+        "default_vision_model": "",
+        "extract_chunk_chars": 6000,
+    },
+}
 
 
 def _config_key(provider_key: str, field: str) -> str:
@@ -1360,6 +1412,9 @@ async def call_active_provider(
     prompt: str, db: Session, larger_output: bool = False
 ) -> dict:
 
+    if is_unified_configured(db):
+        return await call_openai_compatible(prompt, db, larger_output=larger_output)
+
     active_key = get_active_provider(db)
 
     definition = PROVIDERS.get(active_key)
@@ -1392,6 +1447,10 @@ def get_extract_chunk_chars(db: Session) -> int:
     berbeda.
     """
 
+    if is_unified_configured(db):
+        cfg = get_unified_ai_config(db)
+        return cfg["extract_chunk_chars"]
+
     active_key = get_active_provider(db)
 
     definition = PROVIDERS.get(active_key)
@@ -1400,3 +1459,393 @@ def get_extract_chunk_chars(db: Session) -> int:
         return DEFAULT_EXTRACT_CHUNK_CHARS
 
     return definition.extract_chunk_chars
+
+
+# =========================================================
+# KONFIGURASI & KLIEN AI TUNGGAL (OPENAI-COMPATIBLE)
+# =========================================================
+
+def _unified_key(field: str) -> str:
+    return f"{UNIFIED_SETTING_PREFIX}:{field}"
+
+
+def _get_unified_raw(db: Session, field: str, encrypted: bool = False) -> str:
+    row = db.query(AppSetting).filter(AppSetting.key == _unified_key(field)).first()
+    if not row or not row.value:
+        return ""
+    if encrypted:
+        return _decrypt(row.value, db)
+    return row.value
+
+
+def _set_unified_raw(
+    db: Session, field: str, value: str, encrypt: bool = False
+) -> None:
+    key = _unified_key(field)
+    stored = _encrypt(value, db) if encrypt else value
+    row = db.query(AppSetting).filter(AppSetting.key == key).first()
+    if row:
+        row.value = stored
+    else:
+        db.add(AppSetting(key=key, value=stored))
+
+
+def _delete_unified_raw(db: Session, field: str) -> None:
+    db.query(AppSetting).filter(AppSetting.key == _unified_key(field)).delete()
+
+
+def is_unified_configured(db: Session) -> bool:
+    return _get_unified_raw(db, "configured") == "1"
+
+
+def normalize_openai_base_url(base_url: str, preset: str = "CUSTOM") -> str:
+    cleaned = (base_url or "").strip().rstrip("/")
+    if not cleaned:
+        return ""
+    if preset == "OLLAMA" or cleaned.endswith(":11434"):
+        if not cleaned.endswith("/v1"):
+            return f"{cleaned}/v1"
+    return cleaned
+
+
+def get_unified_ai_config(db: Session) -> dict:
+    """
+    Membaca konfigurasi AI aktif tunggal. Bila admin belum pernah
+    menyimpan konfigurasi tunggal (`ai_unified:configured`), otomatis
+    melakukan fallback dari setting Ollama/Gemini lama.
+    """
+    if is_unified_configured(db):
+        preset = (_get_unified_raw(db, "preset") or "CUSTOM").upper()
+        if preset not in AI_PRESETS:
+            preset = "CUSTOM"
+        preset_meta = AI_PRESETS[preset]
+        base_url = _get_unified_raw(db, "base_url") or preset_meta["base_url"]
+        api_key = _get_unified_raw(db, "api_key", encrypted=True)
+        model = _get_unified_raw(db, "model") or preset_meta["default_model"]
+        vision_model = _get_unified_raw(db, "vision_model")
+        return {
+            "configured": True,
+            "preset": preset,
+            "label": preset_meta["label"],
+            "base_url": base_url,
+            "api_key": api_key,
+            "api_key_configured": bool(api_key),
+            "api_key_masked": mask_api_key(api_key) if api_key else None,
+            "model": model,
+            "vision_model": vision_model,
+            "requires_api_key": preset_meta["requires_api_key"],
+            "extract_chunk_chars": preset_meta["extract_chunk_chars"],
+        }
+
+    legacy_key = get_active_provider(db)
+    preset = legacy_key if legacy_key in AI_PRESETS else "CUSTOM"
+    preset_meta = AI_PRESETS[preset]
+
+    if legacy_key == "GEMINI":
+        api_key = get_provider_config(db, "GEMINI", "api_key", encrypted=True) or GEMINI_API_KEY
+        model = get_provider_config(db, "GEMINI", "model") or GEMINI_MODEL
+        base_url = preset_meta["base_url"]
+        vision_model = ""
+    else:
+        api_key = ""
+        base_url = get_provider_base_url(db, "OLLAMA", OLLAMA_BASE_URL)
+        model = get_provider_config(db, "OLLAMA", "model") or OLLAMA_MODEL
+        vision_model = (
+            get_provider_config(db, "OLLAMA", "vision_model") or OLLAMA_VISION_MODEL
+        )
+
+    return {
+        "configured": False,
+        "preset": preset,
+        "label": preset_meta["label"],
+        "base_url": base_url,
+        "api_key": api_key,
+        "api_key_configured": bool(api_key),
+        "api_key_masked": mask_api_key(api_key) if api_key else None,
+        "model": model,
+        "vision_model": vision_model,
+        "requires_api_key": preset_meta["requires_api_key"],
+        "extract_chunk_chars": preset_meta["extract_chunk_chars"],
+    }
+
+
+def save_unified_ai_config(
+    db: Session,
+    *,
+    preset: str,
+    base_url: str,
+    model: str,
+    vision_model: str = "",
+    api_key: str | None = None,
+    clear_api_key: bool = False,
+) -> dict:
+    preset_key = (preset or "CUSTOM").strip().upper()
+    if preset_key not in AI_PRESETS:
+        preset_key = "CUSTOM"
+
+    validated_url = validate_base_url(base_url)
+    cleaned_model = (model or "").strip()
+    if not cleaned_model:
+        raise HTTPException(status_code=400, detail="Nama model AI wajib diisi.")
+
+    _set_unified_raw(db, "preset", preset_key)
+    _set_unified_raw(db, "base_url", validated_url)
+    _set_unified_raw(db, "model", cleaned_model)
+
+    cleaned_vision = (vision_model or "").strip()
+    if cleaned_vision:
+        _set_unified_raw(db, "vision_model", cleaned_vision)
+    else:
+        _delete_unified_raw(db, "vision_model")
+
+    if clear_api_key:
+        _delete_unified_raw(db, "api_key")
+    elif api_key is not None and api_key.strip():
+        _set_unified_raw(db, "api_key", api_key.strip(), encrypt=True)
+
+    _set_unified_raw(db, "configured", "1")
+    db.commit()
+    return get_unified_ai_config(db)
+
+
+async def check_openai_compatible_status(
+    base_url: str,
+    api_key: str,
+    model: str,
+    *,
+    preset: str = "CUSTOM",
+    label: str = "AI Aktif",
+    requires_api_key: bool = False,
+) -> ProviderStatus:
+    endpoint = normalize_openai_base_url(base_url, preset)
+    masked = mask_api_key(api_key) if api_key else None
+
+    if not endpoint:
+        return ProviderStatus(
+            provider=preset,
+            label=label,
+            online=False,
+            configured=False,
+            model=model or "",
+            requires_api_key=requires_api_key,
+            masked_key=masked,
+            configurable_base_url=True,
+            base_url=base_url or "",
+            detail="Alamat endpoint (Base URL) AI belum diatur.",
+        )
+
+    if requires_api_key and not api_key:
+        return ProviderStatus(
+            provider=preset,
+            label=label,
+            online=False,
+            configured=False,
+            model=model or "",
+            requires_api_key=True,
+            masked_key=None,
+            configurable_base_url=True,
+            base_url=endpoint,
+            detail=f"API key {label} belum diatur.",
+        )
+
+    if not model:
+        return ProviderStatus(
+            provider=preset,
+            label=label,
+            online=False,
+            configured=False,
+            model="",
+            requires_api_key=requires_api_key,
+            masked_key=masked,
+            configurable_base_url=True,
+            base_url=endpoint,
+            detail="Nama model AI belum diatur.",
+        )
+
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            response = await client.get(f"{endpoint}/models", headers=headers)
+            if response.status_code in (401, 403):
+                return ProviderStatus(
+                    provider=preset,
+                    label=label,
+                    online=False,
+                    configured=False,
+                    model=model,
+                    requires_api_key=requires_api_key,
+                    masked_key=masked,
+                    configurable_base_url=True,
+                    base_url=endpoint,
+                    detail="API key ditolak oleh server AI (401/403).",
+                )
+            response.raise_for_status()
+            response.json()
+    except httpx.ConnectError:
+        return ProviderStatus(
+            provider=preset,
+            label=label,
+            online=False,
+            configured=bool(model),
+            model=model,
+            requires_api_key=requires_api_key,
+            masked_key=masked,
+            configurable_base_url=True,
+            base_url=endpoint,
+            detail=f"Tidak dapat terhubung ke server AI ({endpoint}).",
+        )
+    except httpx.TimeoutException:
+        return ProviderStatus(
+            provider=preset,
+            label=label,
+            online=False,
+            configured=bool(model),
+            model=model,
+            requires_api_key=requires_api_key,
+            masked_key=masked,
+            configurable_base_url=True,
+            base_url=endpoint,
+            detail=f"Server AI lambat merespons ({endpoint}).",
+        )
+    except Exception as exc:
+        return ProviderStatus(
+            provider=preset,
+            label=label,
+            online=False,
+            configured=bool(model),
+            model=model,
+            requires_api_key=requires_api_key,
+            masked_key=masked,
+            configurable_base_url=True,
+            base_url=endpoint,
+            detail=f"Gagal memeriksa endpoint AI: {str(exc)[:120]}",
+        )
+
+    return ProviderStatus(
+        provider=preset,
+        label=label,
+        online=True,
+        configured=True,
+        model=model,
+        requires_api_key=requires_api_key,
+        masked_key=masked,
+        configurable_base_url=True,
+        base_url=endpoint,
+        detail=f"Terhubung ke {label} ({model}).",
+    )
+
+
+async def get_unified_ai_status(db: Session) -> ProviderStatus:
+    if not is_unified_configured(db):
+        return await get_provider_status(db, get_active_provider(db))
+
+    cfg = get_unified_ai_config(db)
+    return await check_openai_compatible_status(
+        cfg["base_url"],
+        cfg["api_key"],
+        cfg["model"],
+        preset=cfg["preset"],
+        label=cfg["label"],
+        requires_api_key=cfg["requires_api_key"],
+    )
+
+
+async def call_openai_compatible(
+    prompt: str,
+    db: Session,
+    *,
+    larger_output: bool = False,
+    image_bytes: bytes | None = None,
+    mime_type: str | None = None,
+) -> dict:
+    cfg = get_unified_ai_config(db)
+    endpoint = normalize_openai_base_url(cfg["base_url"], cfg["preset"])
+    model = (cfg["vision_model"] or cfg["model"]) if image_bytes else cfg["model"]
+
+    if not endpoint or not model:
+        raise HTTPException(
+            status_code=503,
+            detail="Konfigurasi AI belum lengkap. Hubungi admin di Pengaturan > AI.",
+        )
+
+    if cfg["requires_api_key"] and not cfg["api_key"]:
+        raise HTTPException(
+            status_code=503,
+            detail=f"API key {cfg['label']} belum diatur di Pengaturan > AI.",
+        )
+
+    if image_bytes:
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        user_content: str | list[dict] = [
+            {"type": "text", "text": prompt},
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{mime_type or 'image/png'};base64,{b64}"},
+            },
+        ]
+    else:
+        user_content = prompt
+
+    payload: dict = {
+        "model": model,
+        "messages": [{"role": "user", "content": user_content}],
+        "temperature": 0.3,
+        "max_tokens": 4096 if larger_output else 2048,
+    }
+    if not image_bytes:
+        payload["response_format"] = {"type": "json_object"}
+
+    headers = {"Content-Type": "application/json"}
+    if cfg["api_key"]:
+        headers["Authorization"] = f"Bearer {cfg['api_key']}"
+
+    timeout = 180.0 if (larger_output or image_bytes) else 120.0
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(
+                f"{endpoint}/chat/completions",
+                headers=headers,
+                json=payload,
+            )
+            if response.status_code == 400 and "response_format" in payload:
+                payload.pop("response_format", None)
+                response = await client.post(
+                    f"{endpoint}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                )
+            response.raise_for_status()
+            data = response.json()
+    except httpx.ConnectError:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Tidak dapat terhubung ke server AI ({endpoint}).",
+        )
+    except httpx.TimeoutException:
+        raise HTTPException(
+            status_code=504,
+            detail="AI terlalu lama memproses permintaan. Coba lagi.",
+        )
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in (401, 403):
+            raise HTTPException(
+                status_code=502,
+                detail="Server AI menolak API key (401/403). Periksa Pengaturan > AI.",
+            )
+        raise HTTPException(
+            status_code=502,
+            detail=f"Server AI mengembalikan error ({exc.response.status_code}): {exc.response.text[:200]}",
+        )
+
+    choices = data.get("choices") or []
+    content = ""
+    if choices and isinstance(choices[0], dict):
+        content = (choices[0].get("message") or {}).get("content") or ""
+
+    if not content:
+        raise HTTPException(
+            status_code=502,
+            detail="AI mengembalikan respons kosong.",
+        )
+
+    return _parse_ai_json(content, cfg["label"])
