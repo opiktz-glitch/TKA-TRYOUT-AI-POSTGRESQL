@@ -25,7 +25,12 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+RUN groupadd -r appuser \
+    && useradd -r -g appuser -u 10001 -m appuser
+
+COPY --chown=appuser:appuser . .
+RUN mkdir -p /app/backups \
+    && chown -R appuser:appuser /app/backups
 
 # Back4App (dan kebanyakan platform container hosting lain) inject
 # PORT sendiri saat runtime, beda-beda tiap platform -- ENV di sini
@@ -35,6 +40,8 @@ ENV PORT=8000
 ENV APP_MODE=production
 
 EXPOSE ${PORT}
+
+USER appuser
 
 # Bentuk shell (bukan bentuk exec array) SENGAJA dipakai di sini --
 # supaya ${PORT} di-expand oleh shell saat container start, bukan

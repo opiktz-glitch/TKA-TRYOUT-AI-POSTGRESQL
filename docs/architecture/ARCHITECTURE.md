@@ -45,7 +45,7 @@ Model utama di `backend/models.py` meliputi:
 - Ujian & Latihan: `Tryout`, `TryoutQuestion`, `Attempt`, `Answer`, `Result`, `Practice`, `PracticeQuestion`, `PracticeAttempt`, `PracticeAnswer`.
 - Pendukung aplikasi: `Notification`, `AppSetting`.
 
-Relasi antarentitas dan aturan database menjadi sumber kebenaran untuk integritas data. Daftar kolom dan relasi rinci dapat dilihat di `backend/models.py`, `SCHEMA_DOCS.md`, dan `ERD.mermaid`.
+Relasi antarentitas dan aturan database menjadi sumber kebenaran untuk integritas data. Daftar kolom dan relasi rinci dapat dilihat di `backend/models.py`, `docs/architecture/SCHEMA_DOCS.md`, dan `docs/architecture/ERD.mermaid`.
 
 ## Cakupan fitur dan peran
 
@@ -102,7 +102,7 @@ Rute frontend dibatasi menurut peran, tetapi otorisasi sebenarnya tetap ditegakk
 - Production frontend dan backend dideploy terpisah melalui Vercel.
 - tzserver menjalankan backend secara native sebagai service `systemd`, dan menyajikan frontend statis melalui Nginx. GitHub Actions membangun serta mengirim frontend saja saat perubahan `frontend/` masuk ke `main`; backend dan perubahan skema tidak ikut ter-deploy otomatis.
 - Build tzserver menggunakan `VITE_API_URL=/`, dengan Nginx meneruskan `/api/` ke backend pada origin yang sama. Pengaturan build tersebut tidak menggantikan konfigurasi frontend di Vercel.
-- Prosedur dan batas cakupan deploy tzserver ada di `docs/DEPLOY_TZSERVER.md`.
+- Prosedur dan batas cakupan deploy tzserver ada di `docs/deployment/DEPLOY_TZSERVER.md`.
 
 ### Docker Compose
 
@@ -117,4 +117,4 @@ Rute frontend dibatasi menurut peran, tetapi otorisasi sebenarnya tetap ditegakk
 - Belum ada instrumentasi durasi request/query yang terlihat pada kode; angka performa harus diukur pada deployment yang digunakan.
 - Migrasi startup hanya menangani perubahan kolom tertentu. Perubahan skema baru harus disertai migrasi yang berlaku untuk database target.
 - Periksa konfigurasi dan runner tes sebelum menjalankan tes backend karena runner yang ada membaca `.env`.
-- Dokumentasi operasional tambahan: `README.md`, `DEPLOY_LAN.md`, `docs/DEPLOY_TZSERVER.md`, dan `SCHEMA_DOCS.md`.
+- Dokumentasi operasional tambahan: `README.md`, `docs/deployment/DEPLOY_LAN.md`, `docs/deployment/DEPLOY_TZSERVER.md`, dan `docs/architecture/SCHEMA_DOCS.md`.

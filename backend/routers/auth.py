@@ -13,7 +13,7 @@ from config import ACCESS_TOKEN_EXPIRE_MINUTES
 from database import get_db, get_primary_db, utc_now
 from config import DEMO_DATABASE_URL, DEMO_SECRET_KEY
 from dependencies import get_current_user
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from models import User
 from roles import Role
 from schemas import (
@@ -42,9 +42,22 @@ router = APIRouter(
 # ==========================================
 
 MAX_FAILED_ATTEMPTS = 5
+MAX_IP_FAILED_ATTEMPTS = 25
 LOCKOUT_MINUTES = 15
 
 _failed_attempts: dict[str, list[datetime]] = {}
+
+
+def _get_client_ip(request: Request) -> str:
+    real_ip = request.headers.get("x-real-ip", "").strip()
+    if real_ip:
+        return real_ip
+    forwarded_for = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded_for:
+        return forwarded_for.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
 
 
 def _get_recent_failures(key: str) -> list[datetime]:
@@ -88,14 +101,21 @@ def _reset_failures(key: str):
 )
 def login(
     login_data: LoginRequest,
+    request: Request,
     db: Session = Depends(get_primary_db)
 ):
 
-    limiter_key = login_data.username.lower()
+    user_key = f"user:{login_data.username.lower()}"
+    client_ip = _get_client_ip(request)
+    ip_key = f"ip:{client_ip}" if client_ip != "unknown" else None
 
-    recent_failures = _get_recent_failures(limiter_key)
+    recent_user_failures = _get_recent_failures(user_key)
+    recent_ip_failures = _get_recent_failures(ip_key) if ip_key else []
 
-    if len(recent_failures) >= MAX_FAILED_ATTEMPTS:
+    if (
+        len(recent_user_failures) >= MAX_FAILED_ATTEMPTS
+        or len(recent_ip_failures) >= MAX_IP_FAILED_ATTEMPTS
+    ):
         raise HTTPException(
             status_code=429,
             detail=(
@@ -116,7 +136,9 @@ def login(
 
     if not user:
 
-        _register_failure(limiter_key)
+        _register_failure(user_key)
+        if ip_key:
+            _register_failure(ip_key)
 
         return LoginResponse(
             success=False,
@@ -137,7 +159,9 @@ def login(
         user.password_hash
     ):
 
-        _register_failure(limiter_key)
+        _register_failure(user_key)
+        if ip_key:
+            _register_failure(ip_key)
 
         return LoginResponse(
             success=False,
@@ -185,7 +209,7 @@ def login(
         )
 
 
-    _reset_failures(limiter_key)
+    _reset_failures(user_key)
 
     expires = timedelta(
         minutes=ACCESS_TOKEN_EXPIRE_MINUTES

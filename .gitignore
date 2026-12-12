@@ -42,3 +42,6 @@ Thumbs.db
 
 # Graphify generated knowledge graph
 graphify-out/
+
+# Linter cache
+.ruff_cache/

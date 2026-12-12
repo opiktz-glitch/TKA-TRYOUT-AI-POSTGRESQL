@@ -312,7 +312,7 @@ export function useDashboard() {
   async function loadAdminData(currentUser) {
     getDbSchemaStatus()
       .then((status) => setDbSchemaStatus(status))
-      .catch(() => {});
+      .catch((err) => console.warn("LOAD DB SCHEMA STATUS ERROR:", err));
     const data = await getAdminDashboardSummary();
 
     const nextStats = {

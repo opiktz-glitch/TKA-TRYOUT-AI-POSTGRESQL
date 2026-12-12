@@ -2,7 +2,21 @@
 
 Semua perubahan penting pada proyek **TKA-AI (TKA Tryout)** didokumentasikan di dalam file ini.
 
-> Catatan: entri di bawah adalah catatan historis pada saat perubahan dibuat, bukan panduan operasional terkini. Untuk kondisi saat ini, lihat `README.md`, `ARCHITECTURE.md`, dan `AGENTS.md`. Khususnya, runner tes backend saat ini belum mengisolasi database tes; jangan gunakan terhadap database production.
+> Catatan: entri di bawah adalah catatan historis pada saat perubahan dibuat, bukan panduan operasional terkini. Untuk kondisi saat ini, lihat `README.md`, `docs/architecture/ARCHITECTURE.md`, dan `AGENTS.md`. Khususnya, runner tes backend saat ini belum mengisolasi database tes; jangan gunakan terhadap database production.
+
+---
+
+## [v04.3] - 2026-12-12 (Hardening Keamanan, Pembaruan Dependensi & Penataan Dokumentasi)
+
+### Ditambahkan
+- **HTTP Security Headers**: menambahkan `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, dan `Permissions-Policy` pada middleware FastAPI ([main.py](backend/main.py)) serta konfigurasi Nginx ([nginx.kantor.conf](frontend/nginx.kantor.conf), [nginx.conf](frontend/nginx.conf), [nginx.conf.template](frontend/nginx.conf.template)).
+- **Rate-Limit Login Berbasis IP** ([auth.py](backend/routers/auth.py)): menambahkan batas percobaan gagal per IP (`MAX_IP_FAILED_ATTEMPTS = 25`) di samping batas per-username (`MAX_FAILED_ATTEMPTS = 5`).
+
+### Diubah
+- **Hardening Docker & CORS**: menjalankan container backend sebagai non-root user `appuser` ([Dockerfile](backend/Dockerfile)), memperketat `allow_methods`, `allow_headers`, dan `allow_origin_regex` (`APP_MODE != "production"`) pada `CORSMiddleware` ([main.py](backend/main.py)), serta memperbarui [.dockerignore](.dockerignore) dan [.gitignore](.gitignore) (`.ruff_cache/`).
+- **Pembaruan Dependensi**: menjalankan `npm audit fix` pada `frontend/` (`0 vulnerabilities`) dan memperbarui `Pillow==13.0.0`, `PyJWT==2.15.0`, `pypdf==6.21.4`, dan `python-multipart==0.0.31` di [requirements.txt](backend/requirements.txt).
+- **Kualitas Kode Frontend**: mengganti silent catch `getDbSchemaStatus()` di [useDashboard.js](frontend/src/hooks/useDashboard.js) menjadi `console.warn` dan menyederhanakan loader di [useAdminSettings.js](frontend/src/hooks/useAdminSettings.js) melalui helper `runWithStatus()`.
+- **Penataan Dokumentasi & Root**: mengelompokkan dokumen ke `docs/architecture/`, `docs/deployment/`, `docs/guides/`, `docs/plans/`, dan `docs/security/`, memindahkan `ERD.mermaid`, menghapus `USER_MANUAL.pdf` dan `schema.sql` dari root, serta memperbarui seluruh tautan referensi.
 
 ---
 

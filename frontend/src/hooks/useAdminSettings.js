@@ -119,19 +119,38 @@ export function useAdminSettings() {
     }
   }, [activeTab]);
 
-  async function loadNetworkInfo() {
-    setNetworkLoading(true);
-    setNetworkError("");
-
-    try {
-      const data = await getNetworkInfo();
-      setNetworkInfo(data);
-    } catch (err) {
-      console.error("GET NETWORK INFO ERROR:", err);
-      setNetworkError(err.message || "Gagal memuat info jaringan");
-    } finally {
-      setNetworkLoading(false);
+  async function runWithStatus(
+    { setLoading, setError, setSuccess, logLabel, fallbackMessage },
+    task
+  ) {
+    setLoading(true);
+    setError("");
+    if (setSuccess) {
+      setSuccess("");
     }
+    try {
+      await task();
+    } catch (err) {
+      console.error(logLabel, err);
+      setError(err.message || fallbackMessage);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function loadNetworkInfo() {
+    return runWithStatus(
+      {
+        setLoading: setNetworkLoading,
+        setError: setNetworkError,
+        logLabel: "GET NETWORK INFO ERROR:",
+        fallbackMessage: "Gagal memuat info jaringan",
+      },
+      async () => {
+        const data = await getNetworkInfo();
+        setNetworkInfo(data);
+      }
+    );
   }
 
   async function loadPostgresBackupStatus() {
@@ -178,19 +197,19 @@ export function useAdminSettings() {
 
 
 
-  async function loadSecretKeyStatus() {
-    setSecretKeyLoading(true);
-    setSecretKeyError("");
-
-    try {
-      const data = await getSecretKeyStatus();
-      setSecretKeyStatus(data);
-    } catch (err) {
-      console.error("GET SECRET KEY STATUS ERROR:", err);
-      setSecretKeyError(err.message || "Gagal memuat status SECRET_KEY");
-    } finally {
-      setSecretKeyLoading(false);
-    }
+  function loadSecretKeyStatus() {
+    return runWithStatus(
+      {
+        setLoading: setSecretKeyLoading,
+        setError: setSecretKeyError,
+        logLabel: "GET SECRET KEY STATUS ERROR:",
+        fallbackMessage: "Gagal memuat status SECRET_KEY",
+      },
+      async () => {
+        const data = await getSecretKeyStatus();
+        setSecretKeyStatus(data);
+      }
+    );
   }
 
 
@@ -488,34 +507,36 @@ export function useAdminSettings() {
     }
   }
 
-  async function loadDbSchemaStatus() {
-    setDbSchemaLoading(true);
-    setDbSchemaError("");
-    try {
-      const data = await getDbSchemaStatus();
-      setDbSchemaStatus(data);
-    } catch (err) {
-      console.error("GET DB SCHEMA STATUS ERROR:", err);
-      setDbSchemaError(err.message || "Gagal memeriksa versi skema database.");
-    } finally {
-      setDbSchemaLoading(false);
-    }
+  function loadDbSchemaStatus() {
+    return runWithStatus(
+      {
+        setLoading: setDbSchemaLoading,
+        setError: setDbSchemaError,
+        logLabel: "GET DB SCHEMA STATUS ERROR:",
+        fallbackMessage: "Gagal memeriksa versi skema database.",
+      },
+      async () => {
+        const data = await getDbSchemaStatus();
+        setDbSchemaStatus(data);
+      }
+    );
   }
 
-  async function handleUpdateDbSchema() {
-    setDbSchemaUpdating(true);
-    setDbSchemaError("");
-    setDbSchemaSuccess("");
-    try {
-      const result = await updateDbSchema();
-      setDbSchemaSuccess(result.message || "Skema database berhasil diperbarui.");
-      await loadDbSchemaStatus();
-    } catch (err) {
-      console.error("UPDATE DB SCHEMA ERROR:", err);
-      setDbSchemaError(err.message || "Gagal memperbarui skema database.");
-    } finally {
-      setDbSchemaUpdating(false);
-    }
+  function handleUpdateDbSchema() {
+    return runWithStatus(
+      {
+        setLoading: setDbSchemaUpdating,
+        setError: setDbSchemaError,
+        setSuccess: setDbSchemaSuccess,
+        logLabel: "UPDATE DB SCHEMA ERROR:",
+        fallbackMessage: "Gagal memperbarui skema database.",
+      },
+      async () => {
+        const result = await updateDbSchema();
+        setDbSchemaSuccess(result.message || "Skema database berhasil diperbarui.");
+        await loadDbSchemaStatus();
+      }
+    );
   }
 
   return {

@@ -11,6 +11,8 @@ env
 
 # Cache & Temporary
 .cache
+.ruff_cache
+graphify-out
 tmp
 temp
 *.log

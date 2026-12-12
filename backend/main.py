@@ -327,6 +327,19 @@ async def enforce_demo_read_only(request: Request, call_next):
     )
 
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=()",
+    )
+    return response
+
+
 # ==========================================
 # CORS
 # ==========================================
@@ -336,18 +349,16 @@ app.add_middleware(
 
     allow_origins=ALLOWED_ORIGINS,
 
-    # Tambahan: izinkan juga origin manapun yang berasal dari IP
-    # jaringan lokal (192.168.x.x / 10.x.x.x / 172.16-31.x.x), supaya
-    # laptop/HP lain di WiFi yang sama otomatis bisa mengakses API
-    # tanpa perlu admin menambahkan IP itu satu-satu ke CORS_ORIGINS
-    # tiap kali ganti jaringan. Lihat config.py untuk detail regex-nya.
-    allow_origin_regex=CORS_ORIGIN_REGEX,
+    # Di mode non-production (development / server LAN), izinkan IP
+    # jaringan lokal tanpa daftar satu-satu di CORS_ORIGINS.
+    # Di production, hanya ALLOWED_ORIGINS eksplisit yang diizinkan.
+    allow_origin_regex=None if APP_MODE == "production" else CORS_ORIGIN_REGEX,
 
     allow_credentials=True,
 
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 
-    allow_headers=["*"]
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 
