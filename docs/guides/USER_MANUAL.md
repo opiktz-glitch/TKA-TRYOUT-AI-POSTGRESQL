@@ -121,6 +121,6 @@ Sistem ini mendukung transisi mulus antara AI berbasis Cloud dan Offline.
 
 ### D. Pembaruan Skema & Backup Database
 1. Jika aplikasi menampilkan banner peringatan bahwa versi skema database tertinggal, buka **Pengaturan → Pembaruan Database** (atau klik tombol **Perbarui Database** pada banner di Dashboard Admin), lalu konfirmasi pembaruan.
-2. Untuk backup/restore: pada deployment native tzserver tersedia tab **Backup Database**; pada deployment Vercel/Neon, backup dan pemulihan dikelola melalui layanan PostgreSQL/Neon yang digunakan. Pastikan jadwal backup aktif secara berkala.
+2. Untuk backup/restore: pada deployment server Docker (`kantor`) tersedia tab **Backup Database**; pada deployment Vercel/Neon, backup dan pemulihan dikelola melalui layanan PostgreSQL/Neon yang digunakan. Pastikan jadwal backup aktif secara berkala.
 
 > **Catatan:** Dokumentasi gambar antarmuka selain halaman login belum tersedia di repository. Nama menu atau susunan tab dapat berubah mengikuti versi UI.

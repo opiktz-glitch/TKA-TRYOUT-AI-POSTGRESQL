@@ -100,9 +100,7 @@ Rute frontend dibatasi menurut peran, tetapi otorisasi sebenarnya tetap ditegakk
 ### Hosting aplikasi
 
 - Production frontend dan backend dideploy terpisah melalui Vercel.
-- tzserver menjalankan backend secara native sebagai service `systemd`, dan menyajikan frontend statis melalui Nginx. GitHub Actions membangun serta mengirim frontend saja saat perubahan `frontend/` masuk ke `main`; backend dan perubahan skema tidak ikut ter-deploy otomatis.
-- Build tzserver menggunakan `VITE_API_URL=/`, dengan Nginx meneruskan `/api/` ke backend pada origin yang sama. Pengaturan build tersebut tidak menggantikan konfigurasi frontend di Vercel.
-- Prosedur dan batas cakupan deploy tzserver ada di `docs/deployment/DEPLOY_TZSERVER.md`.
+- Server Docker `kantor` menjalankan backend dan frontend (Nginx reverse proxy `VITE_API_URL=/` ke `/api/` pada origin yang sama) via `docker-compose.kantor.yml`; lihat `docs/deployment/DEPLOY_KANTOR.md`.
 
 ### Docker Compose
 
@@ -117,4 +115,4 @@ Rute frontend dibatasi menurut peran, tetapi otorisasi sebenarnya tetap ditegakk
 - Belum ada instrumentasi durasi request/query yang terlihat pada kode; angka performa harus diukur pada deployment yang digunakan.
 - Migrasi startup hanya menangani perubahan kolom tertentu. Perubahan skema baru harus disertai migrasi yang berlaku untuk database target.
 - Periksa konfigurasi dan runner tes sebelum menjalankan tes backend karena runner yang ada membaca `.env`.
-- Dokumentasi operasional tambahan: `README.md`, `docs/deployment/DEPLOY_LAN.md`, `docs/deployment/DEPLOY_TZSERVER.md`, dan `docs/architecture/SCHEMA_DOCS.md`.
+- Dokumentasi operasional tambahan: `README.md`, `docs/deployment/DEPLOY_LAN.md`, `docs/deployment/DEPLOY_KANTOR.md`, dan `docs/architecture/SCHEMA_DOCS.md`.

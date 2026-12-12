@@ -82,10 +82,7 @@ Pilih hanya file yang memang diubah. Perubahan frontend level 1 cukup lint dan p
 
 ## Deployment
 
-- Vercel dan tzserver adalah deployment terpisah. Jangan mengubah environment variable Vercel untuk memenuhi kebutuhan tzserver.
-- Push perubahan di `frontend/` ke branch `main` memicu workflow deploy frontend tzserver. Workflow ini tidak memperbarui backend, skema, atau migrasi database.
-- Build frontend tzserver memakai `VITE_API_URL=/` agar API menggunakan reverse proxy same-origin. Pertahankan konfigurasi build Vercel secara terpisah.
-- Ikuti [docs/deployment/DEPLOY_TZSERVER.md](docs/deployment/DEPLOY_TZSERVER.md) untuk persiapan, operasi, dan pemulihan deploy. Jangan menaruh secrets atau kredensial deployment di repository.
+- Vercel dan server Docker `kantor` adalah deployment terpisah. Jangan mengubah environment variable Vercel untuk memenuhi kebutuhan server lokal/kantor.
 - Untuk deploy ke server kantor, gunakan `docker --context kantor compose -f docker-compose.kantor.yml up -d --build <service>` sesuai [docs/deployment/DEPLOY_KANTOR.md](docs/deployment/DEPLOY_KANTOR.md) saat diminta, dan jangan melakukan `git push` sebelum diminta pengguna.
 
 ## Verifikasi backend dan database

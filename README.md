@@ -20,9 +20,9 @@ Tanggal yang ditampilkan aplikasi menggunakan format `dd-mm-yyyy`; tanggal beser
 - **Backend:** FastAPI, SQLAlchemy, PostgreSQL.
 - **Frontend:** React 19, React Router, Vite.
 - **AI:** Ollama dan Gemini melalui registry backend.
-- **Deployment:** Vercel dan tzserver adalah deployment terpisah. Di tzserver, frontend dan backend native masing-masing di-deploy otomatis melalui GitHub Actions; Docker Compose tersedia untuk setup self-hosted/LAN.
+- **Deployment:** Vercel dan server Docker `kantor` / self-hosted adalah deployment terpisah; Docker Compose tersedia untuk setup kantor maupun LAN.
 
-Backend mewajibkan PostgreSQL melalui `DATABASE_URL` di `backend/.env` atau environment deployment. SQLite tidak didukung. Backup PostgreSQL manual melalui UI aktif pada backend native tzserver; workflow deploy backend terpisah dari workflow frontend dan tidak mengirim `.env` atau kredensial. Lihat [panduan deploy dan backup tzserver](docs/deployment/DEPLOY_TZSERVER.md) untuk pengoperasian. Di deployment lain, gunakan layanan PostgreSQL/provider atau prosedur PostgreSQL yang disiapkan operator.
+Backend mewajibkan PostgreSQL melalui `DATABASE_URL` di `backend/.env` atau environment deployment. SQLite tidak didukung. Backup PostgreSQL manual maupun terjadwal melalui UI aktif pada deployment Docker server (`kantor`); lihat [panduan deploy kantor](docs/deployment/DEPLOY_KANTOR.md) untuk pengoperasian. Di deployment Vercel/cloud, gunakan layanan PostgreSQL/Neon atau prosedur operator.
 
 ## Menjalankan secara lokal di Windows
 
@@ -46,14 +46,14 @@ frontend/      Aplikasi React/Vite
 migrations/    Skrip SQL migrasi v01-v06
 scripts/       Runner migrasi dan pemeriksaan pasca-update
 tests/         Tes alur backend, migrasi, API, dan integritas frontend
-docs/          Panduan deployment tzserver dan laporan audit
+docs/          Panduan deployment dan laporan audit
 ```
 
 ## Database dan migrasi
 
 Model SQLAlchemy mendefinisikan tabel inti aplikasi serta tabel Latihan: `t_user`, `t_student`, `t_teacher`, `t_subject`, `t_question`, `t_question_option`, `t_tryout`, `t_tryout_question`, `t_attempt`, `t_answer`, `t_result`, `t_notification`, `t_app_setting`, `t_practice`, `t_practice_question`, `t_practice_attempt`, dan `t_practice_answer`.
 
-Lihat [SCHEMA_DOCS.md](docs/architecture/SCHEMA_DOCS.md) dan [ERD.mermaid](docs/architecture/ERD.mermaid). `Base.metadata.create_all()` membuat tabel yang belum ada, sedangkan penambahan kolom dan index terbaru dikelola secara berversi oleh `backend/db_migrations.py` (`v1–v3`) dan dapat dijalankan langsung dari **Pengaturan → Pembaruan Database** di aplikasi. Untuk skrip SQL historis, `migrations/` dan `scripts/run_migrations.py` mendukung versi sampai `v06`. Sebelum memakai versi aplikasi yang memerlukan skema baru pada database lain, periksa versi dan target database serta siapkan backup yang dapat dipulihkan. Ikuti [panduan migrasi Neon](docs/deployment/MIGRASI_NEON.md) untuk SQL Editor, atau [prosedur migrasi PostgreSQL](docs/deployment/DEPLOY_TZSERVER.md#migrasi-postgresql-production-neon-dan-tzserver) untuk Neon dan tzserver.
+Lihat [SCHEMA_DOCS.md](docs/architecture/SCHEMA_DOCS.md) dan [ERD.mermaid](docs/architecture/ERD.mermaid). `Base.metadata.create_all()` membuat tabel yang belum ada, sedangkan penambahan kolom dan index terbaru dikelola secara berversi oleh `backend/db_migrations.py` (`v1–v3`) dan dapat dijalankan langsung dari **Pengaturan → Pembaruan Database** di aplikasi. Untuk skrip SQL historis, `migrations/` dan `scripts/run_migrations.py` mendukung versi sampai `v06`. Sebelum memakai versi aplikasi yang memerlukan skema baru pada database lain, periksa versi dan target database serta siapkan backup yang dapat dipulihkan. Ikuti [panduan migrasi Neon](docs/deployment/MIGRASI_NEON.md) untuk SQL Editor atau gunakan **Pengaturan → Pembaruan Database** untuk menjalankan migrasi berversi.
 
 ## Pengujian
 
@@ -71,7 +71,7 @@ npm run build
 - [frontend/README.md](frontend/README.md) — setup, development, dan build frontend.
 - [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) — arsitektur dan alur sistem.
 - [docs/deployment/DEPLOY_LAN.md](docs/deployment/DEPLOY_LAN.md) — deployment Docker pada jaringan lokal.
-- [docs/deployment/DEPLOY_TZSERVER.md](docs/deployment/DEPLOY_TZSERVER.md) — otomatisasi deploy frontend/backend dan panduan backup tzserver.
+- [docs/deployment/DEPLOY_KANTOR.md](docs/deployment/DEPLOY_KANTOR.md) — deployment Docker ke server kantor via Docker context.
 - [docs/guides/USER_MANUAL.md](docs/guides/USER_MANUAL.md) — panduan penggunaan aplikasi.
 - [docs/architecture/SCHEMA_DOCS.md](docs/architecture/SCHEMA_DOCS.md) — ringkasan tabel database.
 - [CHANGELOG.md](CHANGELOG.md) — catatan perubahan historis.

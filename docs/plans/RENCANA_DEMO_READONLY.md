@@ -91,7 +91,7 @@ Hasil uji staging:
 - PostgreSQL staging menolak percobaan `INSERT` melalui koneksi demo.
 - User demo staging tidak dapat membaca `password_hash`, `t_app_setting`, atau `t_notification`.
 
-Password akun uji diberikan oleh pengguna saat pembuatan dan tidak disimpan ke repository atau dokumen. Environment hosting TZserver masih perlu menerima `DEMO_DATABASE_URL` dan `DEMO_SECRET_KEY` yang sesuai dengan database TZserver; staging lokal tidak membuktikan konfigurasi hosting sudah benar.
+Password akun uji diberikan oleh pengguna saat pembuatan dan tidak disimpan ke repository atau dokumen. Environment hosting masih perlu menerima `DEMO_DATABASE_URL` dan `DEMO_SECRET_KEY` yang sesuai dengan database demo; staging lokal tidak membuktikan konfigurasi hosting sudah benar.
 
 Uji lokal browser sudah berhasil:
 

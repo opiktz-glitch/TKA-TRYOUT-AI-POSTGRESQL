@@ -50,7 +50,7 @@ Jangan perlu menjalankan pembaruan versi lagi. Lanjut ke verifikasi untuk memast
 
 ### Jika versi saat ini `v04` atau lebih lama
 
-Jangan langsung menjalankan DDL `v06`. Terapkan setiap migrasi yang belum ada secara berurutan (`v04` → `v05` → `v06`) dan catat versi setelah DDL untuk tahap tersebut berhasil. Gunakan prosedur serta SQL lengkap pada bagian [Neon melalui SQL Editor](DEPLOY_TZSERVER.md#migrasi-postgresql-production-neon-dan-tzserver). Berhenti jika struktur database tidak cocok dengan versi yang dilaporkan.
+Jangan langsung menjalankan DDL `v06`. Terapkan setiap migrasi yang belum ada secara berurutan (`v04` → `v05` → `v06`) melalui SQL Editor Neon atau **Pengaturan → Pembaruan Database**, dan catat versi setelah DDL untuk tahap tersebut berhasil. Berhenti jika struktur database tidak cocok dengan versi yang dilaporkan.
 
 > Jangan mencatat versi `v06` sebelum DDL `v06` berhasil. Jika DDL gagal, jangan jalankan query pencatatan versi; periksa pesan error dan kondisi skema terlebih dahulu.
 
@@ -91,9 +91,9 @@ Jika hasil berbeda, jangan mengubah versi secara manual untuk menyamarkan kondis
 
 ## 4. Setelah migrasi
 
-- Terapkan migrasi pada setiap database Neon yang dipakai aplikasi secara terpisah. Versi Neon tidak menunjukkan versi database tzserver.
+- Terapkan migrasi pada setiap database Neon yang dipakai aplikasi secara terpisah. Versi Neon tidak menunjukkan versi database lokal/kantor yang terpisah.
 - Deploy atau aktifkan backend yang membutuhkan `v06` setelah verifikasi berhasil. Backend lama dapat tetap berjalan selama persiapan, tetapi backend baru yang menggunakan fitur simpan otomatis memerlukan kolom ini.
 - Setelah perubahan frontend diterapkan, lakukan hard refresh jika browser masih memuat aset lama.
 - Jangan memasukkan connection string, password, hasil backup, atau kredensial ke repository.
 
-Untuk prosedur migrasi runner di tzserver dan rincian migrasi versi sebelumnya, lihat [DEPLOY_TZSERVER.md](DEPLOY_TZSERVER.md#migrasi-postgresql-production-neon-dan-tzserver).
+Untuk migrasi skema versi terbaru aplikasi (`v1` ke atas), gunakan menu **Pengaturan → Pembaruan Database** (`backend/db_migrations.py`).

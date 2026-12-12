@@ -1,6 +1,6 @@
 # Panduan Deploy Docker Khusus Server Kantor
 
-Konfigurasi ini terpisah dari deployment Vercel maupun `tzserver`, dan dirancang untuk dijalankan langsung dari laptop via Docker context `kantor` (SSH Tailscale) tanpa CI/CD runner.
+Konfigurasi ini terpisah dari deployment Vercel, dan dirancang untuk dijalankan langsung dari laptop via Docker context `kantor` (SSH Tailscale) tanpa CI/CD runner.
 
 ## File Terkait
 
