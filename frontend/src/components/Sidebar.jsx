@@ -166,18 +166,18 @@ function Sidebar() {
 
       <div className="sidebar-logo">
 
-        <div className="logo-icon">
-          T
+        <div className="logo-icon" aria-hidden="true">
+          <IconGraduationCap size={18} />
         </div>
 
         <div className="logo-text">
 
           <div className="logo-title">
-            TKA TRYOUT
+            TKA Tryout
           </div>
 
           <div className="logo-subtitle">
-            Management System
+            Tryout &amp; Latihan
           </div>
 
         </div>

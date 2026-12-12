@@ -6,6 +6,15 @@ Semua perubahan penting pada proyek **TKA-AI (TKA Tryout)** didokumentasikan di 
 
 ---
 
+## [v04.4] - 2026-12-12 (Penyelarasan Sidebar, Kenyamanan Baca Ujian & Standarisasi UI Global)
+
+### Diubah
+- **Identitas Sidebar** ([Sidebar.jsx](frontend/src/components/Sidebar.jsx), [App.css](frontend/src/App.css)): mengganti ikon huruf `"T"` menjadi `<IconGraduationCap />`, menyelaraskan `.logo-icon` dan `.logo-title` (`--font-voice`) dengan halaman Login, serta mengubah subjudul menjadi *Tryout & Latihan*.
+- **Kenyamanan Baca Layar Ujian & Latihan** ([StudentTryoutAttempt.jsx](frontend/src/pages/StudentTryoutAttempt.jsx), [StudentPracticeAttempt.css](frontend/src/pages/StudentPracticeAttempt.css)): membatasi lebar kolom baca soal hingga `72ch` dan membuat sidebar navigasi soal pada Latihan Mandiri tetap menempel (*sticky*) di layar desktop.
+- **Standarisasi UI Global & Aksesibilitas** ([App.css](frontend/src/App.css)): menyeragamkan `.card-header h3`, `.primary-button`, `.secondary-button`, ring `:focus-visible`, serta dukungan `@media (prefers-reduced-motion: reduce)`.
+
+---
+
 ## [v04.3] - 2026-12-12 (Hardening Keamanan, Pembaruan Dependensi & Penataan Dokumentasi)
 
 ### Ditambahkan

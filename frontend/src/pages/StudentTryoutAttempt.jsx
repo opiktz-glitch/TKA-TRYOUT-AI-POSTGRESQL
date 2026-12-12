@@ -585,7 +585,7 @@ function StudentTryoutAttempt() {
                     imageId={currentQuestion.question_id}
                     imageAlt={`Gambar soal ${currentQuestion.question_number}`}
                     imageClassName="question-image-attempt"
-                    textStyle={{ fontSize: 15, lineHeight: 1.65, marginBottom: 20 }}
+                    textStyle={{ fontSize: 15, lineHeight: 1.65, maxWidth: "72ch", marginBottom: 20 }}
                     imageWrapperStyle={{ textAlign: "center", marginBottom: 20 }}
                   />
 
