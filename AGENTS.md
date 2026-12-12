@@ -2,6 +2,17 @@
 
 Bertindaklah sebagai programmer senior yang berpengalaman.
 
+## Skill proyek yang relevan
+
+Gunakan skill yang sudah tersedia di `.agents/skills/` atau plugin terpasang sesuai konteks tugas:
+
+- `frontend-design` (`.agents/skills/frontend-design/SKILL.md`): merancang atau merombak tampilan UI (dengan tetap mematuhi sistem visual dan skala tipografi di panduan ini).
+- `modern-web-guidance`: praktik terbaik HTML, CSS, form, autofill, dan aksesibilitas web modern pada perubahan UI.
+- `security-audit` (`.agents/skills/security-audit/SKILL.md`): audit keamanan API FastAPI, frontend React, Docker, serta dependensi.
+- `code-slop` (`.agents/skills/code-slop/SKILL.md`): review kualitas dan kebersihan kode React/JS dari pola generik berlebihan.
+- `graphify` (`.agents/skills/graphify/SKILL.md`): pemetaan arsitektur dan relasi modul codebase jika diperlukan.
+- `chrome-devtools` / `a11y-debugging`: inspeksi tampilan desktop, aksesibilitas, dan performa UI langsung di browser.
+
 ## Prinsip perubahan kode
 
 - Buat perubahan yang terarah dan sesuai pola yang sudah digunakan proyek. Jangan mengubah hal di luar kebutuhan.
@@ -9,6 +20,8 @@ Bertindaklah sebagai programmer senior yang berpengalaman.
 - Tangani akar masalah secara tuntas, hindari duplikasi logika, dan jaga agar setiap perubahan bebas error (lint, build, sintaks, dan tes unit terkait harus lulus sebelum selesai).
 - Untuk query daftar di PostgreSQL (Neon), hindari memuat kolom berat (`BYTEA` seperti `image_data`) atau menarik seluruh tabel ke frontend tanpa paginasi server-side.
 - Setiap penambahan kolom atau index database wajib didaftarkan sebagai migrasi berversi yang idempoten di `backend/db_migrations.py` agar dapat diterapkan lewat **Pengaturan → Pembaruan Database**.
+- Untuk fitur atau endpoint baru, jaga kompatibilitas mode demo read-only (`DEMO_VIEWER` di `backend/demo_access.py`): cegah mutasi data dan jangan membocorkan kunci jawaban maupun identitas pengguna.
+- Saat diminta memperbarui dokumentasi rilis/perubahan, catat ringkasan perubahan fitur atau UI di `CHANGELOG.md`.
 - Jangan menyatakan build atau tes berhasil jika belum dijalankan dan hasilnya belum diperiksa.
 - Jangan pernah menampilkan, menyalin ke dokumentasi, atau melakukan commit kredensial dari file `.env`.
 
@@ -72,15 +85,17 @@ Pilih hanya file yang memang diubah. Perubahan frontend level 1 cukup lint dan p
 - Push perubahan di `frontend/` ke branch `main` memicu workflow deploy frontend tzserver. Workflow ini tidak memperbarui backend, skema, atau migrasi database.
 - Build frontend tzserver memakai `VITE_API_URL=/` agar API menggunakan reverse proxy same-origin. Pertahankan konfigurasi build Vercel secara terpisah.
 - Ikuti [docs/DEPLOY_TZSERVER.md](docs/DEPLOY_TZSERVER.md) untuk persiapan, operasi, dan pemulihan deploy. Jangan menaruh secrets atau kredensial deployment di repository.
+- Untuk deploy ke server kantor, gunakan `docker --context kantor compose -f docker-compose.kantor.yml up -d --build <service>` sesuai [docs/DEPLOY_KANTOR.md](docs/DEPLOY_KANTOR.md) saat diminta, dan jangan melakukan `git push` sebelum diminta pengguna.
 
 ## Verifikasi backend dan database
 
 - Backend memuat konfigurasi dari `backend/.env` secara default. `backend/config.py` juga mendukung variabel `ENV_FILE` untuk memilih file konfigurasi lain.
 - **Jangan jalankan tes backend terhadap konfigurasi default tanpa memastikan database yang dipakai adalah database khusus tes.** `backend/.env` berisi konfigurasi PostgreSQL; jangan mengasumsikan database tersebut lokal atau aman untuk tes.
 - Saat ini `backend/scripts/run_tests.ps1` membaca `.env` dan menjalankan `venv\Scripts\python.exe`; skrip tersebut **belum** memilih `.env.test` atau memvalidasi bahwa database tujuan aman. Jalankan skrip hanya setelah pengaman tersebut ditambahkan dan diverifikasi.
+- `scripts/run_post_update_checks.py` juga mengimpor dan menjalankan tes backend; periksa konfigurasi database sebelum menjalankannya agar tidak menyentuh database production.
 - Skrip di atas memakai path relatif dan mengasumsikan dijalankan dari folder `backend`. Jangan mendokumentasikan pemanggilan dari root sebagai cara yang didukung tanpa terlebih dahulu memperbaiki skrip.
 - Sebelum tes backend dijalankan, pastikan file konfigurasi tes mengarah hanya ke database khusus tes yang terisolasi, dan runner secara eksplisit memilih serta memvalidasi konfigurasi itu. Jangan mengandalkan fixture pembersihan sebagai perlindungan database.
-- Jika menambah atau mengubah kolom model SQLAlchemy, periksa migrasi yang berlaku. `backend/main.py` memiliki `_auto_migrate_columns_on_startup()` untuk beberapa kolom tertentu, tetapi tidak otomatis mencakup setiap perubahan skema.
+- Jika menambah atau mengubah kolom model SQLAlchemy, periksa migrasi yang berlaku. `Base.metadata.create_all()` tidak menambah kolom pada tabel yang sudah ada, dan `backend/main.py` memiliki `_auto_migrate_columns_on_startup()` hanya untuk beberapa kolom tertentu.
 - Jika pengaman database tes belum tersedia, jangan jalankan tes backend yang dapat menulis ke database; laporkan keterbatasan ini dengan jelas.
 - Untuk perubahan backend yang tidak memerlukan database, gunakan pemeriksaan terarah yang aman (misalnya pemeriksaan sintaks atau tes unit dengan dependency database di-mock) alih-alih menjalankan seluruh suite backend.
 

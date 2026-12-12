@@ -39,3 +39,6 @@ Thumbs.db
 
 # Docker image export (besar, tidak perlu ikut repo)
 *.tar
+
+# Graphify generated knowledge graph
+graphify-out/
