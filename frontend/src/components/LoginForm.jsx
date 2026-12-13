@@ -223,6 +223,24 @@ function LoginForm({
             administrator sekolah.
           </p>
 
+          <div className="login-external-links">
+            <a
+              href="https://pojokberkah.online/tryout/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Tentang aplikasi
+            </a>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://pojokberkah.online/tryout/bantuan/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Bantuan
+            </a>
+          </div>
+
         </section>
 
       </div>

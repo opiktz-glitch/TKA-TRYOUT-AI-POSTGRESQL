@@ -1,9 +1,12 @@
-# Rencana Penerapan Mode Umum & Komunitas/Sekolah (Hybrid Multi-Tenant) — Revisi 3.2
+# Rencana Penerapan Mode Umum & Komunitas/Sekolah (Hybrid Multi-Tenant) — Revisi 3.3
 
 > Revisi 3 memasukkan keputusan produk: **satu akun = satu organisasi** (tanpa multi-membership), gabung organisasi **dengan persetujuan**, pengguna umum **wajib verifikasi email**, **guru boleh mengajukan konten ke PUBLIC**, **semuanya gratis** (tanpa plan/langganan), **tanpa kebijakan usia/persetujuan orang tua**, dan email dikirim lewat **Gmail**.
 > Dibanding Revisi 2: `t_membership` dan pemilih konteks dihapus (lebih sederhana), diganti `t_user.organization_id` + tabel permintaan gabung `t_join_request`.
 > Revisi 3.1 menambah **mekanisme pendaftaran organisasi, guru, dan admin** (bagian 6.7): pengajuan organisasi lewat form di aplikasi (`t_org_application`) yang ditinjau Super Admin, guru tidak boleh mendaftar sendiri, admin tambahan hanya ditunjuk, serta **guru dan admin wajib email terverifikasi**.
 > Revisi 3.2 menambah **Landing Page, Panduan Penggunaan, dan Alur Masuk** (bagian 8.1): landing statis terpisah untuk pengunjung baru, login tetap langsung di aplikasi (tidak wajib lewat landing).
+> Revisi 3.3 menyelaraskan rencana dengan kondisi aplikasi terbaru (skema **v8**): `t_audit_log` yang **sudah ada** diperluas (bukan dibuat ulang), migrasi Multi-Tenant dimulai dari **v9**, relasi jadwal/PIN tryout (v6) dengan penugasan kelas, cakupan isolasi untuk fitur Monitor Real-Time, Bookmark/Latihan Soal Salah, Analisis Butir, dan Log Aktivitas, **Tahap 0** (database tes terisolasi), domain seragam `tryout.pojokberkah.online`, serta target deployment Docker `kantor`.
+>
+> Dokumen terkait: [INTEGRASI_POJOKBERKAH.md](INTEGRASI_POJOKBERKAH.md), [ALUR_PENGGUNA_UMUM_POJOKBERKAH.md](../guides/ALUR_PENGGUNA_UMUM_POJOKBERKAH.md), dan [ALUR_PENGGUNA_ORGANISASI_POJOKBERKAH.md](../guides/ALUR_PENGGUNA_ORGANISASI_POJOKBERKAH.md).
 
 ---
 
@@ -26,6 +29,16 @@ Syarat tetap: kompatibel dengan data produksi, migrasi berversi (`backend/db_mig
 - Tidak ada registrasi mandiri; semua akun dibuat Admin/Guru.
 - Semua `ADMIN` memiliki akses penuh ke pengguna, pengaturan AI, `SECRET_KEY`, skema DB, dan backup.
 - Akun belum punya email, sehingga belum ada verifikasi maupun reset password mandiri.
+
+**Fitur yang sudah ada saat Revisi 3.3 (skema v8) dan wajib ikut diisolasi per organisasi:**
+
+- Monitor Ujian Real-Time (`GET /api/tryouts/{id}/live-monitor`), jadwal buka–tutup dan PIN tryout (`t_tryout.start_at`, `end_at`, `access_code`, migrasi v6).
+- Bookmark soal (`t_student_bookmark`, v7) dan Latihan Ulang Soal Salah/Bookmark (`/api/student/review-practice/*`).
+- Analisis Butir Soal (`/api/tryouts/{id}/item-analysis`) dan akses dari halaman Laporan Guru/Admin.
+- Audit Log aktivitas (`t_audit_log`, v8; `GET /api/admin/audit-logs`).
+- Konfigurasi AI tunggal OpenAI-compatible (`/api/settings/ai-config`), global untuk seluruh aplikasi.
+- Backup/restore PostgreSQL dengan validasi tabel inti (`t_app_setting`) dan versi skema, serta `backup-scheduler` pada Docker `kantor`.
+- Tautan *Tentang aplikasi/Bantuan* ke `pojokberkah.online/tryout/` dan sanitasi `?next=` pada `/login` (Tahap 1 integrasi, lihat [INTEGRASI_POJOKBERKAH.md](INTEGRASI_POJOKBERKAH.md)).
 
 ---
 
@@ -62,6 +75,8 @@ Keputusan arsitektur (tetap dari revisi sebelumnya):
 ## 4. Rancangan Model Data & Migrasi
 
 Semua perubahan didaftarkan sebagai migrasi berversi yang idempoten di `backend/db_migrations.py` (`IF NOT EXISTS`, backfill dalam transaksi).
+
+> **Penomoran migrasi:** skema aplikasi saat ini berada di **v8** (v6 jadwal/PIN tryout, v7 `t_student_bookmark`, v8 `t_audit_log`). Migrasi Multi-Tenant dimulai dari **v9**, satu versi per tahap pada Bagian 12 (mis. v9 fondasi organisasi, v10 undangan/permintaan gabung, dst.). Nama tabel dan kolom wajib diverifikasi langsung dari `backend/models.py` sebelum menulis DDL. Backup/restore menolak berkas dump yang versi skemanya lebih baru dari aplikasi, sehingga catat versi setiap rilis.
 
 ### 4.1 `t_organization`
 
@@ -162,7 +177,7 @@ Constraint: satu `PENDING` per pemohon (partial unique index); jeda 7 hari setel
 - `t_refresh_token(id, user_id, token_hash, device, expires_at, revoked_at)` — sesi yang dapat dicabut.
 - `t_ai_usage_log(id, organization_id, user_id, usage_date, kind, created_at)`, index `(organization_id, usage_date)`.
 - `t_rate_limit(key, attempt_count, window_start, locked_until)` — penyimpan hitungan gagal login/kode gabung/resend di PostgreSQL agar tetap konsisten pada environment serverless (lihat Bagian 15).
-- `t_audit_log(id, actor_user_id, organization_id, action, entity_type, entity_id, meta JSONB, ip, created_at)`.
+- **`t_audit_log` sudah ada (v8)** dengan kolom `id, actor_id, actor_username, actor_role, action, target_type, target_id, detail, created_at`. **Jangan membuat ulang.** Migrasi Multi-Tenant hanya **menambah kolom**: `organization_id INTEGER NULL REFERENCES t_organization(id)` (+ index `(organization_id, created_at)`), `ip VARCHAR(64) NULL`, dan `meta JSONB NULL`; nama kolom lama dipertahankan. Backfill `organization_id` aksi lama ke Sekolah Utama. `GET /api/admin/audit-logs` dan `record_audit_log()` (`backend/audit_log.py`) diubah agar menyimpan dan memfilter `organization_id` (Admin Organisasi hanya melihat log organisasinya; Super Admin melihat semua).
 
 ### 4.10 Migrasi Data Lama (Zero Data Loss)
 
@@ -197,6 +212,12 @@ Constraint: satu `PENDING` per pemohon (partial unique index); jeda 7 hari setel
 | Kerjakan paket `PUBLIC` | Ya | Ya | Ya | Jika `allow_public_content` | Ya (email terverifikasi) |
 | Rekap nilai & laporan butir soal | Semua | Org sendiri | Paket/kelas sendiri | Riwayat pribadi | Riwayat pribadi |
 | Generate soal AI | Ya | Ya (kuota org) | Ya (kuota org) | Tidak | Tidak |
+| Monitor Ujian Real-Time (`live-monitor`) | Semua | Org sendiri | Paket yang dibuat/diampu | Tidak | Tidak |
+| Jadwal buka–tutup & PIN tryout | Semua | Org sendiri | Paket miliknya | Memasukkan PIN saat memulai | Memasukkan PIN saat memulai |
+| Bookmark soal & Latihan Ulang Soal Salah | - | - | - | Ya (soal yang pernah dikerjakan/di-bookmark dan masih dalam cakupan organisasinya) | Ya (paket `PUBLIC`) |
+| Analisis Butir Soal | Semua | Org sendiri | Paket miliknya | Tidak | Tidak |
+| Log Aktivitas (`audit-logs`) | Semua organisasi | Org sendiri | Tidak | Tidak | Tidak |
+| Tab Pengaturan **AI, Keamanan, Database, Backup** | Ya | Tidak | Tidak | Tidak | Tidak |
 
 ### 5.2 `backend/tenant_scope.py`
 
@@ -206,7 +227,13 @@ Constraint: satu `PENDING` per pemohon (partial unique index); jeda 7 hari setel
 - `apply_student_content_filter(query, model, user, org)`: konten organisasi sendiri yang ditugaskan; ditambah `visibility == 'PUBLIC'` bila `org.allow_public_content` (pengguna umum: selalu `PUBLIC`); ditambah konten `SHARED` yang ditujukan ke organisasinya.
 - `can_manage_content(user, item)`: pemilik organisasi + peran memadai; nilai `PUBLIC` hanya lewat Super Admin atau alur moderasi.
 - Organisasi yang `is_active = FALSE` → seluruh anggotanya ditolak (`403`) kecuali Super Admin.
-- **`DEMO_VIEWER` (`backend/demo_access.py`)**: tetap read-only; dilarang mengakses endpoint baru yang berisi data sensitif/PII seperti `t_org_application` (berisi nomor WhatsApp pemohon), `t_join_request`, `t_email_outbox`, `t_org_invite`, maupun `t_audit_log`, dan data organisasi tidak boleh tampil tanpa penyamaran identitas.
+- **Daftar endpoint existing yang wajib melewati `tenant_scope.py` (jangan ada yang terlewat):**
+  - `routers/questions.py`, `tryouts.py`, `practices.py`: semua daftar/detail/ubah/hapus, termasuk `live-monitor`, `item-analysis`, `leaderboard`, dan bank soal untuk wizard tryout/latihan.
+  - `routers/student.py`: daftar tryout, `start`, `submit`, riwayat, `bookmarks`, `review-practice/summary|questions|check` (gunakan `apply_student_content_filter` agar `question_id` dari organisasi lain tidak dapat diakses), analisis kelemahan siswa.
+  - `routers/admin.py`: laporan, `audit-logs`; `routers/teacher.py`, `students.py`, `teachers.py`, `subjects.py`, `users.py`, `notifications.py`, `image_import.py`.
+  - `routers/settings.py` dan `system.py`: seluruhnya `require_super_admin` (AI, SECRET_KEY, database, backup, status sistem).
+  - Pengecekan PIN/jadwal tryout (`start_tryout`) tetap berlaku setelah filter organisasi.
+- **`DEMO_VIEWER` (`backend/demo_access.py`)**: tetap read-only; dilarang mengakses endpoint baru yang berisi data sensitif/PII seperti `t_org_application` (berisi nomor WhatsApp pemohon), `t_join_request`, `t_email_outbox`, `t_org_invite`, maupun `t_audit_log`, dan data organisasi tidak boleh tampil tanpa penyamaran identitas. Arah pengembangan demo (organisasi/database contoh terisolasi, tombol demo satu klik opsional, dan pratinjau layar ujian siswa) dicatat di [RENCANA_DEMO_READONLY.md](RENCANA_DEMO_READONLY.md).
 
 ### 5.3 Row Level Security (lapis kedua)
 
@@ -265,7 +292,7 @@ Aturan: satu `PENDING` per pengguna; pengguna sudah di organisasi lain harus **k
 - Kirim lewat **antrean** (`t_email_outbox` + worker/background task) dengan retry dan batas kirim harian, agar pendaftaran tidak gagal saat Gmail menolak/melambat. Pastikan worker **memeriksa dan memproses ulang item `PENDING`/`RETRY` saat aplikasi startup** agar email tidak tertinggal di antrean setelah server backend restart.
 - **Batasan Gmail**: akun Gmail biasa dibatasi kira-kira 500 penerima per hari (akun Workspace lebih besar). Karena verifikasi email wajib, lonjakan pendaftar (mis. satu kelas sekaligus) dapat menghabiskan kuota. Mitigasi: batasi kirim ulang verifikasi (mis. 1x/menit, maks 5x/hari per akun), pantau counter harian, dan tampilkan pesan yang jelas bila antrean tertunda.
 - Email dari alamat Gmail pribadi lebih mudah masuk Spam; gunakan subjek/isi sederhana dan sertakan tautan salinan di layar ("tidak menerima email? cek folder Spam").
-- Bila pendaftar berkembang, rencanakan pindah ke SMTP domain sendiri (mis. di bawah `rumahzafira`/`pojokberkah`) dengan SPF/DKIM.
+- Bila pendaftar berkembang, rencanakan pindah ke SMTP domain sendiri (mis. di bawah `pojokberkah.online`) dengan SPF/DKIM.
 
 ### 6.7 Pendaftaran Organisasi, Guru, dan Admin
 
@@ -331,6 +358,13 @@ Impor CSV guru: kolom email wajib; sistem mengirim undangan, bukan sandi.
 
 CRUD kelas, `POST /api/classes/{id}/members`, `POST /api/tryouts/{id}/assign` (kelas, jadwal, batas percobaan).
 
+**Relasi dengan jadwal & PIN tryout yang sudah ada (v6):**
+
+- `t_tryout.start_at`/`end_at` adalah **jendela global** paket; penugasan ke kelas boleh menetapkan jendela **yang sama atau lebih sempit** (validasi: jadwal kelas harus berada di dalam jendela global).
+- Siswa hanya dapat **memulai** attempt baru bila waktu sekarang berada di dalam irisan kedua jendela; attempt `IN_PROGRESS` tetap dapat dilanjutkan sesuai perilaku saat ini.
+- `t_tryout.access_code` (PIN) tetap di level paket dan berlaku untuk semua kelas; PIN tidak dikirim ke siswa/pengguna umum maupun `DEMO_VIEWER` (hanya Admin/Guru pemilik).
+- Batas percobaan dan jadwal per kelas disimpan pada tabel penugasan (`t_tryout_assignment`), bukan menambah kolom baru di `t_tryout`.
+
 ### 7.5 Konten & Berbagi
 
 - `questions.py`, `tryouts.py`, `practices.py`: filter `apply_org_filter`; `visibility='PUBLIC'` hanya lewat Super Admin/moderasi.
@@ -340,7 +374,9 @@ CRUD kelas, `POST /api/classes/{id}/members`, `POST /api/tryouts/{id}/assign` (k
 
 ### 7.6 Siswa & Attempt
 
-`student.py` dan `attempts.py`: validasi `start`/`submit` via `apply_student_content_filter` + `require_verified_email` (pengguna umum), validasi jadwal/batas percobaan, auto-save jawaban, leaderboard terisolasi.
+`student.py` dan `attempts.py`: validasi `start`/`submit` via `apply_student_content_filter` + `require_verified_email` (pengguna umum), validasi jadwal/PIN/batas percobaan, auto-save jawaban, leaderboard terisolasi.
+
+Endpoint **bookmark** dan **review-practice** (`/api/student/bookmarks*`, `/api/student/review-practice/*`) juga memakai `apply_student_content_filter` serta `require_verified_email` untuk pengguna umum; `t_student_bookmark` diberi `organization_id` (atau divalidasi lewat soal) sehingga bookmark ke soal yang tidak lagi dapat diakses (pindah organisasi, paket dicabut) disaring dari daftar tanpa menghapus datanya.
 
 ### 7.7 Sistem
 
@@ -366,7 +402,9 @@ Tetap mengikuti `App.css`, `settings.css`, skala tipografi `AGENTS.md`, dan prak
 
 ### 8.1 Landing Page, Panduan Penggunaan, dan Alur Masuk
 
-**Prinsip**: landing page adalah *etalase dan pusat informasi*, bukan tempat login. Login, register, dan seluruh fungsi akun tetap di aplikasi (`tryout.rumahzafira.online`). Landing hanya memuat tombol yang menautkan ke sana.
+**Prinsip**: landing page adalah *etalase dan pusat informasi*, bukan tempat login. Login, register, dan seluruh fungsi akun tetap di aplikasi (`tryout.pojokberkah.online`). Landing hanya memuat tombol yang menautkan ke sana.
+
+> **Status (Revisi 3.3):** tautan *Tentang aplikasi* dan *Bantuan* di `/login` serta sanitasi `?next=` (`frontend/src/utils/safeNext.js`, `ProtectedRoute` mengirim `/login?next=<path>`) **sudah selesai** (Tahap 1 pada [INTEGRASI_POJOKBERKAH.md](INTEGRASI_POJOKBERKAH.md)). Rute `/register`, `/lupa-password`, `/reset-password`, `/daftar-organisasi`, dan `/verifikasi-email` menunggu Tahap 3–4 di Bagian 12.
 
 **Arsitektur**
 
@@ -375,7 +413,7 @@ Tetap mengikuti `App.css`, `settings.css`, skala tipografi `AGENTS.md`, dan prak
 | Komponen | Letak | Alasan |
 |---|---|---|
 | Landing page + `/bantuan` + Syarat + Privasi | Situs statis di **`pojokberkah.online`** (keputusan K13), dengan halaman TKA di `pojokberkah.online/tryout` | Ringan, ramah SEO dan pratinjau tautan, tetap online saat backend sedang restart/pemeliharaan |
-| Aplikasi (login, register, dashboard, ujian) | `tryout.rumahzafira.online` (SPA React) | Sesi, token, dan data hanya ada di sini |
+| Aplikasi (login, register, dashboard, ujian) | `tryout.pojokberkah.online` (SPA React) | Sesi, token, dan data hanya ada di sini |
 
 **Alur masuk (tidak wajib lewat landing)**
 
@@ -424,7 +462,7 @@ Dari aplikasi, sediakan **tautan bantuan kontekstual** (mis. pada banner "Email 
 **Perilaku rute aplikasi (frontend)**
 
 - `/` : belum login → `/login`; sudah login → dashboard sesuai peran.
-- `/login`, `/register`, `/lupa-password`, `/daftar-organisasi`, `/verifikasi-email`: publik.
+- `/login`, `/register`, `/lupa-password`, `/reset-password`, `/daftar-organisasi`, `/verifikasi-email`: publik (`/daftar-organisasi` meminta login; bila belum, arahkan ke `/login?next=/daftar-organisasi`).
 - Rute lain: wajib login; bila belum, arahkan ke `/login?next=<path>`.
 
 ---
@@ -471,7 +509,8 @@ Dari aplikasi, sediakan **tautan bantuan kontekstual** (mis. pada banner "Email 
 
 | Tahap | Isi | Catatan |
 |---|---|---|
-| **1. Fondasi skema** | `t_organization` (+ Platform & Sekolah Utama), `organization_id`/`visibility`/`publish_status` pada konten & attempt, kolom baru `t_user` (termasuk `token_version`), `t_join_request`, `t_org_application`, migrasi data lama, skrip verifikasi | **Paling berisiko**; uji di salinan dulu |
+| **0. Persiapan pengujian** | Database PostgreSQL **khusus tes** terisolasi (mis. branch Neon/instance lokal), `backend/.env.test`, runner `backend/scripts/run_tests.ps1` yang memilih `.env.test` dan **menolak** berjalan bila `DATABASE_URL` bukan database tes, fixture lintas organisasi | **Wajib sebelum Tahap 1** (lihat `AGENTS.md`: runner saat ini belum mengisolasi database). Tanpa ini tes isolasi Bagian 11 tidak aman dijalankan |
+| **1. Fondasi skema** | `t_organization` (+ Platform & Sekolah Utama), `organization_id`/`visibility`/`publish_status` pada konten & attempt, kolom baru `t_user` (termasuk `token_version`), `t_join_request`, `t_org_application`, migrasi data lama, skrip verifikasi | **Paling berisiko**; uji di salinan dulu. Migrasi mulai **v9**; perluas `t_audit_log` yang sudah ada (v8) |
 | **2. Isolasi backend** | `tenant_scope.py`, `apply_org_filter` di semua router, Super Admin vs Admin Organisasi, kunci endpoint sistem, guard `DEMO_VIEWER`, tes isolasi CI | Jangan lewati satu router pun |
 | **3. Email & auth publik** | `email_service.py` + antrean (Gmail + retry startup), verifikasi email, lupa/ubah password, refresh token, rate-limit, Turnstile, register umum, login username/email, guard `require_verified_email` | Uji batas kirim Gmail |
 | **4A. Gabung & undangan** | Kode gabung + `join_policy` (default APPROVAL), antrean persetujuan, tautan undangan (`SISWA`/`GURU`), keluar organisasi, impor CSV siswa/guru | Pastikan sinkron `t_student` / `t_teacher` |
@@ -481,7 +520,7 @@ Dari aplikasi, sediakan **tautan bantuan kontekstual** (mis. pada banner "Email 
 | **7. Kuota, audit, privasi** | `t_ai_usage_log`, `t_audit_log`, halaman Syarat/Privasi, hapus akun, opt-out leaderboard | |
 | **8. Opsional** | RLS PostgreSQL penuh, login Google, pindah email ke domain sendiri | RLS bisa dimajukan bila rilis publik dipercepat |
 
-Setiap tahap harus lolos tes isolasi dan dapat dirilis sendiri.
+Setiap tahap harus lolos tes isolasi dan dapat dirilis sendiri. Setelah tiap tahap: catat di `CHANGELOG.md`, jalankan **Pengaturan → Pembaruan Database**, ambil backup sebelum migrasi, dan perbarui panduan alur pengguna di `docs/guides/`.
 
 **Penempatan landing & panduan**: versi minimal (hero, cara kerja, FAQ, Syarat, Privasi, `/bantuan` awal) dikerjakan **bersama Tahap 3** dan harus siap sebelum pendaftaran publik dibuka; panduan per peran dilengkapi seiring Tahap 4-6; katalog publik yang dapat diindeks masuk Tahap 8.
 
@@ -489,7 +528,8 @@ Setiap tahap harus lolos tes isolasi dan dapat dirilis sendiri.
 
 ## 13. Checklist Go-Live Pendaftaran Publik
 
-- [ ] Tes isolasi lintas tenant lolos di CI
+- [ ] Database tes terisolasi + runner tes aman tersedia (Tahap 0)
+- [ ] Tes isolasi lintas tenant lolos di CI (termasuk `live-monitor`, `item-analysis`, `review-practice`, `bookmarks`, dan `audit-logs`)
 - [ ] Backup dan uji pemulihan database sudah dicoba
 - [ ] Turnstile aktif di register dan lupa password
 - [ ] Verifikasi email dan reset password berfungsi (termasuk skenario email masuk Spam)
@@ -518,6 +558,8 @@ Setiap tahap harus lolos tes isolasi dan dapat dirilis sendiri.
 ---
 
 ## 15. Penyesuaian Khusus Deployment Vercel + Neon (Tanpa Server Backend Persisten)
+
+> **Target deployment (Revisi 3.3):** (a) **Vercel + Neon** (serverless) untuk produksi publik, dan (b) **Docker `kantor`** (`docker-compose.kantor.yml`, backend + frontend + `backup-scheduler`) untuk server persisten kantor/uji. Penyesuaian di bawah ini hanya berlaku untuk target (a). Pada Docker `kantor`, worker email (`t_email_outbox`), rate-limit, backup `pg_dump`, dan tugas terjadwal dapat berjalan sebagai proses/service biasa tanpa batas serverless; setiap perubahan skema di Neon dan `kantor` harus dijalankan terpisah lewat **Pengaturan → Pembaruan Database**.
 
 Bila seluruh aplikasi (frontend + API backend) dijalankan hanya menggunakan **Vercel** dan **Neon** tanpa server container/VPS yang hidup 24 jam, terapkan 4 penyesuaian berikut:
 

@@ -149,3 +149,16 @@ Pada penerapan ini nama role diambil dari `DEMO_DATABASE_URL`; script audit di a
 Transaksi request demo juga ditandai `READ ONLY` oleh backend. Ini lapisan tambahan, bukan pengganti hak `SELECT` saja dan pembatasan row-level security di PostgreSQL.
 
 Hak `SELECT` tidak menyamarkan data di dalam database: backend membaca data yang diizinkan dan redaksi hanya berlaku pada respons API. Query profil user di endpoint demo hanya mengambil kolom yang dibutuhkan. Pertahankan grant per kolom dan uji menggunakan role PostgreSQL demo sebelum mengaktifkan akun.
+
+## Rekomendasi Pengembangan Demo Selanjutnya
+
+Untuk mendukung fase **Multi-Tenant** dan etalase dari **`pojokberkah.online/tryout/`**, arah pengembangan `DEMO_VIEWER` yang direkomendasikan adalah:
+
+1. **Pisahkan data demo ke organisasi/database khusus demo (data contoh terisolasi):**
+   - Jangan mengandalkan penyamaran data produksi sekolah asli. Sediakan organisasi khusus `Demo` atau database terpisah (`DEMO_DATABASE_URL`) yang hanya berisi data contoh (*seed*: ~15–20 soal contoh, 1–2 paket Tryout & Latihan, dan beberapa hasil simulasi dummy) agar tidak ada risiko kebocoran data sekolah asli dan nama/kelas contoh terlihat realistis.
+2. **Tombol "Coba Mode Demo" satu klik di `/login` (opsional untuk publik):**
+   - Jika demo dibuka untuk calon sekolah/pengunjung `pojokberkah.online`, sediakan endpoint `POST /api/auth/demo-login` (dengan rate-limit + JWT berumur pendek, mis. 30 menit) dan tombol satu klik di `/login` tanpa perlu mengetik username/password manual.
+3. **Tambahkan pratinjau layar ujian siswa (simulasi read-only):**
+   - Selain 8 menu sisi Admin/Guru di `DemoViewerPage`, tambahkan 1 halaman simulasi tampilan pengerjaan soal siswa (memakai soal contoh tanpa menulis ke database) agar calon sekolah bisa langsung melihat pengalaman ujian siswanya.
+4. **Pertahankan pembatasan ketat untuk fitur sensitif & berbiaya:**
+   - Tetap blokir AI generate, ekspor/unduh massal, dan seluruh tab Pengaturan (`AI`, `Keamanan`, `Database`, `Backup`, `Log Aktivitas`) serta tabel PII/organisasi (`t_org_application`, `t_join_request`, `t_email_outbox`, `t_org_invite`, `t_audit_log`).

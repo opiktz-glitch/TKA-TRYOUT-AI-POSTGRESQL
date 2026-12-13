@@ -1,7 +1,8 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { UIProvider } from "./context/UIContext";
 import { ROLES } from "./constants/roles";
+import { getSafeNextPath } from "./utils/safeNext";
 
 // App.css HARUS diimpor sebelum halaman/komponen: file CSS milik komponen
 // (mis. components/TryoutWizard.css, ScoreTable.css, settings/settings.css)
@@ -49,6 +50,7 @@ import Layout from "./components/Layout";
 // =====================================================
 function ProtectedRoute({ children, allowedRoles = [] }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
   // Masih mengecek token / user
   if (loading) {
@@ -61,7 +63,12 @@ function ProtectedRoute({ children, allowedRoles = [] }) {
 
   // Belum login
   if (!user) {
-    return <Navigate to="/login" replace />;
+    const nextTarget = `${location.pathname}${location.search}${location.hash}`;
+    const loginUrl =
+      nextTarget && nextTarget !== "/" && nextTarget !== "/login"
+        ? `/login?next=${encodeURIComponent(nextTarget)}`
+        : "/login";
+    return <Navigate to={loginUrl} replace />;
   }
 
   // Jika role dibatasi dan user tidak termasuk
@@ -86,8 +93,13 @@ function ProtectedRoute({ children, allowedRoles = [] }) {
 // =====================================================
 function AppRoutes() {
   const { user } = useAuth();
+  const location = useLocation();
   const homePath =
     user?.role === ROLES.DEMO_VIEWER ? "/demo/dashboard" : "/dashboard";
+  const postLoginPath = getSafeNextPath(
+    new URLSearchParams(location.search).get("next"),
+    homePath
+  );
 
   return (
     <Routes>
@@ -100,7 +112,7 @@ function AppRoutes() {
         path="/login"
         element={
           user
-            ? <Navigate to={homePath} replace />
+            ? <Navigate to={postLoginPath} replace />
             : <Login />
         }
       />
@@ -463,7 +475,7 @@ function AppRoutes() {
       />
 
     </Routes>
-  );
+  );
 }
 
 
@@ -502,7 +514,7 @@ function App() {
       </AuthProvider>
 
     </BrowserRouter>
-  );
+  );
 }
 
 
