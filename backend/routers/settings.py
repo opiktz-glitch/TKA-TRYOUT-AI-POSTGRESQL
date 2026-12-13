@@ -15,9 +15,9 @@ from database import engine, get_db
 from dependencies import require_role
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from models import AppSetting, User
+from models import AppSetting, Organization, User
 from roles import Role
-from tenant_scope import require_super_admin
+from tenant_scope import get_user_org_id, is_super_admin, require_super_admin
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from schemas import (
@@ -772,6 +772,44 @@ async def get_ai_status(
     modal & mengisi form dulu baru gagal di akhir.
     """
 
+    user_ai = ai_providers.get_user_ai_config(db, current_user.id)
+    if user_ai and user_ai.get("configured"):
+        online, detail = await ai_providers.check_openai_compatible_status(
+            user_ai["base_url"],
+            user_ai["api_key"],
+            user_ai["model"],
+            requires_api_key=user_ai["requires_api_key"],
+            label=user_ai["label"],
+            preset=user_ai["preset"],
+        )
+        if online:
+            return AIStatusResponse(
+                active_provider=user_ai["preset"],
+                online=True,
+            )
+        return AIStatusResponse(
+            active_provider=user_ai["preset"],
+            online=False,
+            reason=(
+                f"AI pribadi Anda ({user_ai['label']}) belum dapat dihubungi: "
+                f"{detail or 'cek API Key / Base URL di halaman Profil -> Konfigurasi AI Saya'}."
+            ),
+        )
+
+    if not is_super_admin(current_user):
+        org_id = get_user_org_id(current_user)
+        org = db.query(Organization).filter(Organization.id == org_id).first() if org_id else None
+        org_limit = org.ai_daily_limit if (org and org.ai_daily_limit is not None) else 0
+        if org_limit <= 0:
+            return AIStatusResponse(
+                active_provider="USER_BYOK",
+                online=False,
+                reason=(
+                    "Anda belum mengatur API Key AI pribadi dan organisasi belum memiliki kuota AI platform. "
+                    "Buka halaman Profil -> Konfigurasi AI Saya untuk menambahkan API Key Anda sendiri."
+                ),
+            )
+
     status = await ai_providers.get_unified_ai_status(db)
     active_provider = status.provider
 
@@ -796,6 +834,44 @@ async def get_ai_status(
 
 async def _build_unified_ai_response(db: Session) -> UnifiedAIConfigResponse:
     cfg = ai_providers.get_unified_ai_config(db)
+    user_ai = ai_providers.get_user_ai_config(db, current_user.id)
+    if user_ai and user_ai.get("configured"):
+        online, detail = await ai_providers.check_openai_compatible_status(
+            user_ai["base_url"],
+            user_ai["api_key"],
+            user_ai["model"],
+            requires_api_key=user_ai["requires_api_key"],
+            label=user_ai["label"],
+            preset=user_ai["preset"],
+        )
+        if online:
+            return AIStatusResponse(
+                active_provider=user_ai["preset"],
+                online=True,
+            )
+        return AIStatusResponse(
+            active_provider=user_ai["preset"],
+            online=False,
+            reason=(
+                f"AI pribadi Anda ({user_ai['label']}) belum dapat dihubungi: "
+                f"{detail or 'cek API Key / Base URL di halaman Profil -> Konfigurasi AI Saya'}."
+            ),
+        )
+
+    if not is_super_admin(current_user):
+        org_id = get_user_org_id(current_user)
+        org = db.query(Organization).filter(Organization.id == org_id).first() if org_id else None
+        org_limit = org.ai_daily_limit if (org and org.ai_daily_limit is not None) else 0
+        if org_limit <= 0:
+            return AIStatusResponse(
+                active_provider="USER_BYOK",
+                online=False,
+                reason=(
+                    "Anda belum mengatur API Key AI pribadi dan organisasi belum memiliki kuota AI platform. "
+                    "Buka halaman Profil -> Konfigurasi AI Saya untuk menambahkan API Key Anda sendiri."
+                ),
+            )
+
     status = await ai_providers.get_unified_ai_status(db)
     presets = [
         AIPresetItem(
@@ -857,6 +933,118 @@ async def update_unified_ai_config_endpoint(
     )
     db.commit()
     return await _build_unified_ai_response(db)
+
+
+async def _build_user_ai_response(db: Session, user_id: int) -> UnifiedAIConfigResponse:
+    presets = [
+        AIPresetItem(
+            key=key,
+            label=meta["label"],
+            base_url=meta["base_url"],
+            requires_api_key=meta["requires_api_key"],
+            default_model=meta["default_model"],
+            default_vision_model=meta.get("default_vision_model", ""),
+        )
+        for key, meta in ai_providers.AI_PRESETS.items()
+    ]
+    cfg = ai_providers.get_user_ai_config(db, user_id)
+    if not cfg:
+        default_meta = ai_providers.AI_PRESETS["GEMINI"]
+        return UnifiedAIConfigResponse(
+            configured=False,
+            preset="GEMINI",
+            label=default_meta["label"],
+            base_url=default_meta["base_url"],
+            requires_api_key=default_meta["requires_api_key"],
+            api_key_configured=False,
+            masked_key=None,
+            model=default_meta["default_model"],
+            vision_model=default_meta.get("default_vision_model", ""),
+            online=False,
+            detail="Belum dikonfigurasi — isi API Key pribadi Anda untuk menggunakan fitur AI mandiri.",
+            presets=presets,
+        )
+
+    online = False
+    detail = "API Key belum diisi."
+    if cfg["configured"]:
+        online, detail = await ai_providers.check_openai_compatible_status(
+            cfg["base_url"],
+            cfg["api_key"],
+            cfg["model"],
+            requires_api_key=cfg["requires_api_key"],
+            label=cfg["label"],
+            preset=cfg["preset"],
+        )
+    return UnifiedAIConfigResponse(
+        configured=cfg["configured"],
+        preset=cfg["preset"],
+        label=cfg["label"],
+        base_url=cfg["base_url"],
+        requires_api_key=cfg["requires_api_key"],
+        api_key_configured=cfg["api_key_configured"],
+        masked_key=cfg["api_key_masked"],
+        model=cfg["model"],
+        vision_model=cfg["vision_model"],
+        online=online,
+        detail=detail,
+        presets=presets,
+    )
+
+
+@router.get("/my-ai-config", response_model=UnifiedAIConfigResponse)
+async def get_my_ai_config_endpoint(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
+    return await _build_user_ai_response(db, current_user.id)
+
+
+@router.put("/my-ai-config", response_model=UnifiedAIConfigResponse)
+async def update_my_ai_config_endpoint(
+    data: UnifiedAIConfigUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
+    ai_providers.save_user_ai_config(
+        db,
+        current_user.id,
+        preset=data.preset,
+        base_url=data.base_url,
+        model=data.model,
+        vision_model=data.vision_model,
+        api_key=data.api_key,
+        clear_api_key=data.clear_api_key,
+        allow_local=is_super_admin(current_user),
+    )
+    record_audit_log(
+        db,
+        current_user,
+        "MY_AI_CONFIG_UPDATE",
+        "user_ai_config",
+        current_user.id,
+        f"Memperbarui konfigurasi AI pribadi ({data.preset}, model: {data.model})",
+    )
+    db.commit()
+    return await _build_user_ai_response(db, current_user.id)
+
+
+@router.delete("/my-ai-config")
+def delete_my_ai_config_endpoint(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
+    ai_providers.delete_user_ai_config(db, current_user.id)
+    record_audit_log(
+        db,
+        current_user,
+        "MY_AI_CONFIG_DELETE",
+        "user_ai_config",
+        current_user.id,
+        "Menghapus konfigurasi AI pribadi",
+    )
+    db.commit()
+    return {"success": True, "message": "Konfigurasi AI pribadi dihapus."}
 
 
 # =========================================================

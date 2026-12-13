@@ -1,7 +1,8 @@
-"""Pelacakan & penegakan kuota generate AI harian per organisasi (t_ai_usage_log)."""
+"""Pelacakan & penegakan kuota generate AI harian (Mode Hibrida BYOK + default kuota 0)."""
 
 from datetime import date
 
+import ai_providers
 from database import utc_now
 from fastapi import HTTPException, status
 from models import AiUsageLog, Organization, User
@@ -9,7 +10,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from tenant_scope import get_user_org_id, is_super_admin
 
-DEFAULT_ORG_AI_DAILY_LIMIT = 50
+# Mode Hibrida default kuota 0: organisasi baru wajib memakai API Key AI pribadi
+# per user (BYOK), kecuali Super Admin memberi jatah `ai_daily_limit > 0`.
+DEFAULT_ORG_AI_DAILY_LIMIT = 0
 
 
 def get_org_ai_usage_today(db: Session, org_id: int, today: date | None = None) -> int:
@@ -30,10 +33,24 @@ def enforce_ai_daily_quota(
     user: User,
     action: str = "GENERATE",
     units: int = 1,
-) -> None:
-    """Pastikan organisasi belum melampaui `ai_daily_limit`, lalu catat pemakaian."""
+) -> str:
+    """Resolusi AI Mode Hibrida:
+    1. Jika user punya konfigurasi AI pribadi (BYOK) yang siap -> pakai AI pribadi
+       (disimpan di `db.info["ai_config_override"]`), TANPA memotong kuota platform.
+    2. Jika tidak punya BYOK dan Super Admin -> pakai AI global platform (bebas kuota).
+    3. Jika tidak punya BYOK dan non-Super Admin -> cek `org.ai_daily_limit`
+       (default 0). Jika 0 -> 403 arahkan ke Profil; jika habis -> 429; jika masih
+       tersedia -> catat `t_ai_usage_log` dan pakai AI global platform.
+    """
+    user_ai = ai_providers.get_user_ai_config(db, user.id)
+    if user_ai and user_ai.get("configured"):
+        db.info["ai_config_override"] = user_ai
+        return "USER_BYOK"
+
+    db.info.pop("ai_config_override", None)
+
     if is_super_admin(user):
-        return
+        return "PLATFORM_GLOBAL"
 
     org_id = get_user_org_id(user)
     if not org_id:
@@ -51,6 +68,15 @@ def enforce_ai_daily_quota(
         if org.ai_daily_limit is not None
         else DEFAULT_ORG_AI_DAILY_LIMIT
     )
+    if limit <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Anda belum mengatur API Key AI pribadi dan organisasi belum memiliki kuota AI platform. "
+                "Buka halaman Profil -> Konfigurasi AI Saya untuk menambahkan API Key Anda sendiri."
+            ),
+        )
+
     today = utc_now().date()
     used = get_org_ai_usage_today(db, org_id, today)
 
@@ -59,7 +85,7 @@ def enforce_ai_daily_quota(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=(
                 f"Kuota AI harian organisasi ({limit}/hari) telah tercapai. "
-                "Hubungi pengelola platform untuk penyesuaian kuota."
+                "Tambahkan API Key AI pribadi di halaman Profil agar dapat terus memakai fitur AI."
             ),
         )
 
@@ -73,3 +99,4 @@ def enforce_ai_daily_quota(
         )
     )
     db.commit()
+    return "PLATFORM_QUOTA"

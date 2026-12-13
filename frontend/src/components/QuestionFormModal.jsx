@@ -116,6 +116,23 @@ showModal,
                 </div>
               )}
 
+              <div className="form-group">
+                <label htmlFor="question-code">Kode / Nomor Soal (Opsional)</label>
+                <input
+                  id="question-code"
+                  type="text"
+                  name="question_code"
+                  maxLength={40}
+                  placeholder="Kosongkan untuk otomatis (mis. MTK-0001)"
+                  value={form.question_code || ""}
+                  onChange={handleChange}
+                  disabled={saving}
+                />
+                <small style={{ color: "#6b7280", fontSize: "12px" }}>
+                  Kode harus unik di organisasi Anda; tidak dapat menyimpan kode yang sama dengan soal lain.
+                </small>
+              </div>
+
               <div className="form-row">
                 <div className="form-group">
                   <label htmlFor="question-subject">Mata Pelajaran *</label>

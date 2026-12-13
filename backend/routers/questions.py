@@ -14,14 +14,21 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 from models import (
     Answer,
     Practice,
+    PracticeAnswer,
     PracticeAttempt,
     PracticeQuestion,
     Question,
     QuestionOption,
+    StudentQuestionBookmark,
     Subject,
     Tryout,
     TryoutQuestion,
     User,
+)
+from question_codes import (
+    ensure_unique_question_code,
+    generate_next_question_code,
+    normalize_question_code,
 )
 from roles import Role
 from tenant_scope import (
@@ -391,7 +398,11 @@ def find_duplicates(
     """
     Mencari soal-soal duplikat di database berdasarkan kemiripan teks.
     """
-    questions = apply_org_filter(db.query(Question), Question, current_user).all()
+    questions = (
+        apply_org_filter(db.query(Question), Question, current_user)
+        .filter(Question.is_active.is_(True))
+        .all()
+    )
     question_ids = [q.id for q in questions]
     all_options = (
         db.query(QuestionOption)
@@ -455,7 +466,7 @@ def find_duplicates(
 
 from pydantic import BaseModel
 class BulkDeleteRequest(BaseModel):
-    question_ids: list[str]
+    question_ids: list[int | str]
 
 @router.post("/bulk-delete")
 def bulk_delete_questions(
@@ -465,8 +476,10 @@ def bulk_delete_questions(
 ):
     """
     Menghapus banyak soal sekaligus dengan proteksi riwayat jawaban siswa.
-    Soal yang belum pernah dipakai akan dihapus permanen.
-    Soal yang sudah memiliki riwayat jawaban/tryout akan diarsipkan (is_active=False).
+    - Soal tanpa riwayat jawaban & tidak dipakai tryout aktif / latihan terbit
+      (termasuk soal duplikat pada paket draf/nonaktif) akan dihapus permanen.
+    - Soal yang sudah memiliki riwayat jawaban atau dipakai tryout aktif akan
+      diarsipkan (is_active=False).
     """
     deleted_count = 0
     archived_count = 0
@@ -491,12 +504,23 @@ def bulk_delete_questions(
         if current_user.role == Role.GURU and q.created_by != current_user.id:
             continue
 
-        # Cek apakah soal pernah dijawab siswa atau terkait paket tryout
-        has_answers = db.query(Answer).filter(Answer.question_id == q.id).count() > 0
-        is_in_tryout = db.query(TryoutQuestion).filter(TryoutQuestion.question_id == q.id).count() > 0
-        is_in_practice = db.query(PracticeQuestion).filter(
-            PracticeQuestion.question_id == q.id
-        ).first() is not None
+        has_answers = db.query(Answer.id).filter(Answer.question_id == q.id).first() is not None
+        has_practice_answers = (
+            db.query(PracticeAnswer.id)
+            .filter(PracticeAnswer.question_id == q.id)
+            .first()
+            is not None
+        )
+        is_in_active_tryout = (
+            db.query(TryoutQuestion.id)
+            .join(Tryout, Tryout.id == TryoutQuestion.tryout_id)
+            .filter(
+                TryoutQuestion.question_id == q.id,
+                Tryout.is_active.is_(True),
+            )
+            .first()
+            is not None
+        )
         is_in_published_practice = (
             db.query(PracticeQuestion.id)
             .join(Practice, Practice.id == PracticeQuestion.practice_id)
@@ -512,14 +536,40 @@ def bulk_delete_questions(
             skipped_practice_count += 1
             continue
 
-        if has_answers or is_in_tryout or is_in_practice:
-            # Proteksi Riwayat: Jangan hapus permanen agar tidak merusak foreign key t_answer & t_tryout_question
+        if has_answers or has_practice_answers or is_in_active_tryout:
+            # Proteksi Riwayat: Jangan hapus permanen agar tidak merusak data ujian aktif / nilai
             q.is_active = False
             archived_count += 1
         else:
-            # Soal orphan / belum pernah terpakai: aman dihapus permanen
-            db.query(QuestionOption).filter(QuestionOption.question_id == q.id).delete(synchronize_session=False)
+            # Aman dihapus permanen: lepaskan dulu dari paket draf/nonaktif bila ada
+            affected_tryout_ids = [
+                row[0]
+                for row in db.query(TryoutQuestion.tryout_id)
+                .filter(TryoutQuestion.question_id == q.id)
+                .all()
+            ]
+            db.query(TryoutQuestion).filter(TryoutQuestion.question_id == q.id).delete(
+                synchronize_session=False
+            )
+            db.query(PracticeQuestion).filter(PracticeQuestion.question_id == q.id).delete(
+                synchronize_session=False
+            )
+            db.query(StudentQuestionBookmark).filter(StudentQuestionBookmark.question_id == q.id).delete(
+                synchronize_session=False
+            )
+            db.query(QuestionOption).filter(QuestionOption.question_id == q.id).delete(
+                synchronize_session=False
+            )
             db.delete(q)
+            db.flush()
+            for tid in set(affected_tryout_ids):
+                tryout_obj = db.query(Tryout).filter(Tryout.id == tid).first()
+                if tryout_obj:
+                    tryout_obj.total_questions = (
+                        db.query(TryoutQuestion)
+                        .filter(TryoutQuestion.tryout_id == tid)
+                        .count()
+                    )
             deleted_count += 1
 
     db.commit()
@@ -534,6 +584,7 @@ def bulk_delete_questions(
             f"{skipped_practice_count} soal tidak diproses karena masih dipakai latihan terbit"
         )
 
+    if msg_parts:
         record_audit_log(
             db,
             current_user,
@@ -582,6 +633,7 @@ def get_questions(
         search_kw = f"%{search}%"
         query = query.outerjoin(Subject, Question.subject_id == Subject.id).filter(
             (Question.question_text.ilike(search_kw))
+            | (Question.question_code.ilike(search_kw))
             | (Subject.name.ilike(search_kw))
             | (Question.materi.ilike(search_kw))
             | (Question.sub_materi.ilike(search_kw))
@@ -3169,8 +3221,16 @@ def create_question(
     if source_val not in ALLOWED_SOURCES:
         source_val = "MANUAL"
 
+    org_id = resolve_write_org_id(current_user)
+    q_code = normalize_question_code(getattr(question_data, "question_code", None))
+    if q_code:
+        ensure_unique_question_code(db, org_id, q_code)
+    else:
+        q_code = generate_next_question_code(db, question_data.subject_id, org_id)
+
     question = Question(
         subject_id=question_data.subject_id,
+        question_code=q_code,
         stimulus_text=(
             question_data.stimulus_text.strip()
             if question_data.stimulus_text and question_data.stimulus_text.strip()
@@ -3195,7 +3255,7 @@ def create_question(
         is_active=question_data.is_active,
         source=source_val,
         created_by=current_user.id,
-        organization_id=resolve_write_org_id(current_user),
+        organization_id=org_id,
         visibility="ORG",
     )
 
@@ -3317,6 +3377,21 @@ def update_question(
                     + ", ".join(f'"{title}"' for title in tryout_titles)
                     + ". Hapus soal ini dari tryout tersebut terlebih dahulu."
                 )
+            )
+
+    if getattr(question_data, "question_code", None) is not None:
+        q_code = normalize_question_code(question_data.question_code)
+        if q_code:
+            ensure_unique_question_code(
+                db,
+                question.organization_id,
+                q_code,
+                exclude_question_id=question.id,
+            )
+            question.question_code = q_code
+        elif not question.question_code:
+            question.question_code = generate_next_question_code(
+                db, question_data.subject_id, question.organization_id
             )
 
     question.subject_id = (
@@ -3483,73 +3558,109 @@ def delete_question(
             detail="Anda hanya dapat menghapus soal yang Anda buat sendiri."
         )
 
-    if db.query(PracticeQuestion.id).filter(
-        PracticeQuestion.question_id == question.id
-    ).first():
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "Soal ini masih menjadi bagian dari latihan. Lepaskan soal dari "
-                "latihan yang belum memiliki riwayat pengerjaan terlebih dahulu; "
-                "soal ber-riwayat harus dipertahankan."
-            ),
-        )
-
-    # -----------------------------------------------------
-    # Cegah menghapus soal yang masih dipakai di tryout
-    # -----------------------------------------------------
-
-    tryout_titles = get_tryout_titles_using_question(
-        db, question.id
-    )
-
-    if tryout_titles:
-
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Soal ini tidak dapat dihapus karena masih "
-                "digunakan pada tryout: "
-                + ", ".join(f'"{title}"' for title in tryout_titles)
-                + ". Hapus soal ini dari tryout tersebut terlebih dahulu."
-            )
-        )
-
     # -----------------------------------------------------
     # Cegah menghapus soal yang sudah pernah dijawab siswa
-    #
-    # Soal bisa saja sudah dilepas dari semua tryout (lolos
-    # pengecekan di atas) tapi t_answer masih menyimpan
-    # jawaban siswa yang menunjuk ke soal ini. Kalau soal
-    # tetap dihapus, baris t_answer tersebut jadi yatim dan
-    # riwayat/nilai siswa yang bersangkutan jadi tidak valid.
+    # (Tryout maupun Latihan)
     # -----------------------------------------------------
-
     answer_count = (
         db.query(Answer)
         .filter(Answer.question_id == question.id)
         .count()
     )
-
-    if answer_count > 0:
-
+    practice_answer_count = (
+        db.query(PracticeAnswer)
+        .filter(PracticeAnswer.question_id == question.id)
+        .count()
+    )
+    if answer_count > 0 or practice_answer_count > 0:
         raise HTTPException(
             status_code=400,
             detail=(
                 "Soal ini tidak dapat dihapus karena sudah pernah "
-                f"dijawab siswa ({answer_count} jawaban tercatat). "
+                f"dijawab siswa ({answer_count + practice_answer_count} jawaban tercatat). "
                 "Nonaktifkan soal ini saja alih-alih menghapusnya."
-            )
+            ),
         )
 
-    db.query(QuestionOption).filter(
-        QuestionOption.question_id ==
-        question.id
-    ).delete(
-        synchronize_session=False
+    # -----------------------------------------------------
+    # Cegah menghapus soal yang masih dipakai di latihan terbit
+    # (soal yang hanya menempel di latihan DRAFT boleh dilepas otomatis)
+    # -----------------------------------------------------
+    published_practice = (
+        db.query(Practice.title)
+        .join(PracticeQuestion, PracticeQuestion.practice_id == Practice.id)
+        .filter(
+            PracticeQuestion.question_id == question.id,
+            Practice.status == "PUBLISHED",
+        )
+        .first()
     )
+    if published_practice:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f'Soal ini masih menjadi bagian dari latihan terbit "{published_practice[0]}". '
+                "Lepaskan atau nonaktifkan latihan tersebut terlebih dahulu."
+            ),
+        )
+
+    # -----------------------------------------------------
+    # Cegah menghapus soal yang masih dipakai di tryout AKTIF
+    # (soal yang hanya menempel di tryout draf/nonaktif boleh dilepas otomatis)
+    # -----------------------------------------------------
+    active_tryout_titles = [
+        row[0]
+        for row in db.query(Tryout.title)
+        .join(TryoutQuestion, TryoutQuestion.tryout_id == Tryout.id)
+        .filter(
+            TryoutQuestion.question_id == question.id,
+            Tryout.is_active.is_(True),
+        )
+        .distinct()
+        .all()
+    ]
+    if active_tryout_titles:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Soal ini tidak dapat dihapus karena masih "
+                "digunakan pada tryout aktif: "
+                + ", ".join(f'"{title}"' for title in active_tryout_titles)
+                + ". Hapus soal ini dari tryout tersebut terlebih dahulu."
+            ),
+        )
+
+    # Lepaskan relasi paket draf/nonaktif & bersihkan bookmark/opsi
+    affected_tryout_ids = [
+        row[0]
+        for row in db.query(TryoutQuestion.tryout_id)
+        .filter(TryoutQuestion.question_id == question.id)
+        .all()
+    ]
+    db.query(TryoutQuestion).filter(
+        TryoutQuestion.question_id == question.id
+    ).delete(synchronize_session=False)
+    db.query(PracticeQuestion).filter(
+        PracticeQuestion.question_id == question.id
+    ).delete(synchronize_session=False)
+    db.query(StudentQuestionBookmark).filter(
+        StudentQuestionBookmark.question_id == question.id
+    ).delete(synchronize_session=False)
+    db.query(QuestionOption).filter(
+        QuestionOption.question_id == question.id
+    ).delete(synchronize_session=False)
 
     db.delete(question)
+    db.flush()
+
+    for tid in set(affected_tryout_ids):
+        tryout_obj = db.query(Tryout).filter(Tryout.id == tid).first()
+        if tryout_obj:
+            tryout_obj.total_questions = (
+                db.query(TryoutQuestion)
+                .filter(TryoutQuestion.tryout_id == tid)
+                .count()
+            )
 
     db.commit()
 

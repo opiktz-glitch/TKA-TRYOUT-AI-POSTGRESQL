@@ -152,7 +152,7 @@ export function OrgAllOrgsPanel({
                   </td>
                   <td>{org.join_code || "-"}</td>
                   <td>{org.member_count ?? 0}</td>
-                  <td>{org.ai_daily_limit ?? 50}</td>
+                  <td>{org.ai_daily_limit ?? 0}</td>
                   <td>
                     <span
                       className={`org-status-badge ${

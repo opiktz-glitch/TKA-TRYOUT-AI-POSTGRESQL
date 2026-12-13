@@ -298,6 +298,7 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
   const createEmptyForm = (qType = "MULTIPLE_CHOICE") => ({
     subject_id: "",
+    question_code: "",
     stimulus_text: "",
     question_text: "",
     image_position: "AFTER_STIMULUS",
@@ -471,6 +472,8 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
     setForm({
       subject_id: String(question.subject_id),
+
+      question_code: question.question_code || "",
 
       stimulus_text: question.stimulus_text || "",
 
@@ -1028,6 +1031,8 @@ export function useQuestionManagement(OPTION_CODES, OPTION_CODES_MCMA, DIFFICULT
 
       const payload = {
         subject_id: Number(form.subject_id),
+
+        question_code: (form.question_code || "").trim() || null,
 
         stimulus_text: (form.stimulus_text || "").trim() || null,
 

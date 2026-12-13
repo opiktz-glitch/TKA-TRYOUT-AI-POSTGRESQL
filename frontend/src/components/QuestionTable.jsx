@@ -52,7 +52,7 @@ export default function QuestionTable({
                               >
                                 <span className="score-ellipsis" style={{ minWidth: 0 }}>
                                   {[
-                                    `#${question.id}`,
+                                    question.question_code || `#${question.id}`,
                                     getSubjectName(question.subject_id),
                                     question.question_type === "TRUE_FALSE"
                                       ? "PGK-Kategori"
@@ -65,6 +65,14 @@ export default function QuestionTable({
                                     .filter(Boolean)
                                     .join(" · ")}
                                 </span>
+                                {question.source_question_id && (
+                                  <span
+                                    className="score-badge"
+                                    style={{ background: "#eef2ff", color: "#3730a3" }}
+                                  >
+                                    Salinan
+                                  </span>
+                                )}
                                 {question.has_image && (
                                   <span className="score-badge is-image">
                                     Bergambar

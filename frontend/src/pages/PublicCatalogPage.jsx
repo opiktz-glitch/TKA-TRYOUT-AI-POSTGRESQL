@@ -5,7 +5,12 @@ import { useAuth } from "../auth/AuthContext";
 import { IconBook, IconSearch } from "../components/Icons";
 import { ROLES } from "../constants/roles";
 import { POJOKBERKAH_LINKS } from "../constants/pojokberkahLinks";
-import { clonePublicContent, getPublicCatalog } from "../services/api";
+import {
+  clonePublicContent,
+  getClonedCatalogSources,
+  getPublicCatalog,
+  previewPublicCatalogItem,
+} from "../services/api";
 import { formatDateTime } from "../utils/date";
 import "./OrganizationManagement.css";
 import "./PublicCatalogPage.css";
@@ -16,6 +21,18 @@ const FILTER_OPTIONS = [
   { value: "practices", label: "Latihan Mandiri" },
 ];
 
+const QUESTION_TYPE_LABELS = {
+  MULTIPLE_CHOICE: "Pilihan Ganda",
+  MCMA: "PG Kompleks",
+  TRUE_FALSE: "Benar/Salah",
+};
+
+const DIFFICULTY_LABELS = {
+  EASY: "Mudah",
+  MEDIUM: "Sedang",
+  HARD: "Sulit",
+};
+
 function PublicCatalogPage() {
   const { user } = useAuth();
   const isStaff = user?.role === ROLES.ADMIN || user?.role === ROLES.GURU;
@@ -25,7 +42,21 @@ function PublicCatalogPage() {
   const [contentType, setContentType] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [cloningKey, setCloningKey] = useState("");
+  const [clonedSources, setClonedSources] = useState({
+    tryout_ids: [],
+    practice_ids: [],
+  });
+
+  // State modal pratinjau & salin selektif
+  const [previewTarget, setPreviewTarget] = useState(null);
+  const [previewData, setPreviewData] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState([]);
+  const [saveQuestionsAsDraft, setSaveQuestionsAsDraft] = useState(true);
+  const [targetMode, setTargetMode] = useState("PACKAGE");
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
+  const [cloning, setCloning] = useState(false);
 
   const fetchCatalog = useCallback(async (typeVal, searchVal) => {
     const res = await getPublicCatalog({
@@ -52,6 +83,24 @@ function PublicCatalogPage() {
     };
   }, [contentType, appliedSearch, fetchCatalog]);
 
+  useEffect(() => {
+    if (!isStaff) return;
+    let active = true;
+    getClonedCatalogSources()
+      .then((res) => {
+        if (active && res) {
+          setClonedSources({
+            tryout_ids: Array.isArray(res.tryout_ids) ? res.tryout_ids : [],
+            practice_ids: Array.isArray(res.practice_ids) ? res.practice_ids : [],
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isStaff]);
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setLoading(true);
@@ -65,23 +114,106 @@ function PublicCatalogPage() {
     setAppliedSearch("");
   };
 
-  const handleClone = async (item) => {
+  const handleOpenPreview = async (item) => {
     const endpointType = item.content_type === "TRYOUT" ? "tryouts" : "practices";
-    const key = `${endpointType}-${item.id}`;
-    setCloningKey(key);
+    setPreviewTarget({ ...item, endpointType });
+    setPreviewData(null);
+    setPreviewError("");
+    setSelectedQuestionIds([]);
+    setSaveQuestionsAsDraft(true);
+    setTargetMode("PACKAGE");
+    setAllowDuplicate(false);
+    setPreviewLoading(true);
+
     try {
-      await clonePublicContent(endpointType, item.id);
-      toast.success(
-        `"${item.title}" berhasil disalin ke bank organisasi Anda sebagai draft.`
+      const data = await previewPublicCatalogItem(endpointType, item.id);
+      setPreviewData(data);
+      const allQuestions = Array.isArray(data?.questions) ? data.questions : [];
+      const unclonedIds = allQuestions
+        .filter((q) => !q.already_cloned)
+        .map((q) => q.id);
+      setSelectedQuestionIds(
+        unclonedIds.length > 0 ? unclonedIds : allQuestions.map((q) => q.id)
       );
+    } catch (err) {
+      setPreviewError(err.message || "Gagal memuat pratinjau soal.");
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleClosePreview = () => {
+    if (cloning) return;
+    setPreviewTarget(null);
+    setPreviewData(null);
+    setPreviewError("");
+    setSelectedQuestionIds([]);
+  };
+
+  const toggleQuestionSelection = (qid) => {
+    setSelectedQuestionIds((prev) =>
+      prev.includes(qid) ? prev.filter((id) => id !== qid) : [...prev, qid]
+    );
+  };
+
+  const handleSelectAllQuestions = () => {
+    const allIds = Array.isArray(previewData?.questions)
+      ? previewData.questions.map((q) => q.id)
+      : [];
+    setSelectedQuestionIds(allIds);
+  };
+
+  const handleClearSelection = () => {
+    setSelectedQuestionIds([]);
+  };
+
+  const handleConfirmClone = async () => {
+    if (!previewTarget || selectedQuestionIds.length === 0) return;
+    setCloning(true);
+    try {
+      const res = await clonePublicContent(
+        previewTarget.endpointType,
+        previewTarget.id,
+        {
+          question_ids: selectedQuestionIds,
+          save_questions_as_draft: saveQuestionsAsDraft,
+          target_mode: targetMode,
+          allow_duplicate: allowDuplicate,
+        }
+      );
+      const count = res?.cloned_questions ?? selectedQuestionIds.length;
+      const statusHint = saveQuestionsAsDraft
+        ? "Soal disimpan sebagai draf (Nonaktif) dengan kode soal baru di Bank Soal."
+        : "Soal langsung aktif dengan kode soal baru di Bank Soal organisasi Anda.";
+      const modeHint =
+        targetMode === "BANK_ONLY"
+          ? `${count} soal dari "${previewTarget.title}" berhasil disalin langsung ke Bank Soal.`
+          : `"${previewTarget.title}" (${count} soal) berhasil disalin sebagai draf paket.`;
+      toast.success(`${modeHint} ${statusHint}`);
+      if (targetMode === "PACKAGE") {
+        setClonedSources((prev) => {
+          const field =
+            previewTarget.content_type === "TRYOUT" ? "tryout_ids" : "practice_ids";
+          if (prev[field].includes(previewTarget.id)) return prev;
+          return { ...prev, [field]: [...prev[field], previewTarget.id] };
+        });
+      }
+      setPreviewTarget(null);
+      setPreviewData(null);
     } catch (err) {
       toast.error(err.message || "Gagal menyalin paket.");
     } finally {
-      setCloningKey("");
+      setCloning(false);
     }
   };
 
   const hasActiveFilter = contentType !== "all" || Boolean(appliedSearch);
+  const previewQuestions = Array.isArray(previewData?.questions)
+    ? previewData.questions
+    : [];
+  const allSelected =
+    previewQuestions.length > 0 &&
+    selectedQuestionIds.length === previewQuestions.length;
 
   const innerContent = (
     <div className="org-page">
@@ -90,7 +222,7 @@ function PublicCatalogPage() {
           <h1>Katalog Tryout &amp; Latihan Publik</h1>
           <p className="page-subtitle">
             Paket latihan dan tryout terbuka yang telah ditinjau untuk belajar
-            mandiri atau disalin ke bank organisasi.{" "}
+            mandiri atau dipilih dan disalin ke bank organisasi.{" "}
             <a
               className="org-inline-link"
               href={POJOKBERKAH_LINKS.helpPublicUser}
@@ -187,6 +319,19 @@ function PublicCatalogPage() {
             const isTryout = item.content_type === "TRYOUT";
             const endpointType = isTryout ? "tryouts" : "practices";
             const key = `${endpointType}-${item.id}`;
+            const isOwnOrg = Boolean(
+              isStaff &&
+                user?.organization_id &&
+                item.organization_id &&
+                Number(item.organization_id) === Number(user.organization_id)
+            );
+            const isAlreadyCloned = Boolean(
+              isStaff &&
+                !isOwnOrg &&
+                (isTryout
+                  ? clonedSources.tryout_ids.includes(item.id)
+                  : clonedSources.practice_ids.includes(item.id))
+            );
             return (
               <article key={key} className="catalog-card">
                 <div className="catalog-card-top">
@@ -216,19 +361,31 @@ function PublicCatalogPage() {
                 <div className="catalog-card-foot">
                   <span className="catalog-author">
                     Oleh {item.organization_name}
+                    {isOwnOrg && (
+                      <span className="catalog-own-badge">Milik Anda</span>
+                    )}
+                    {isAlreadyCloned && (
+                      <span className="catalog-cloned-badge">Sudah Disalin</span>
+                    )}
                   </span>
 
                   {isStaff ? (
-                    <button
-                      type="button"
-                      className="primary-button org-btn-sm"
-                      disabled={cloningKey === key}
-                      onClick={() => handleClone(item)}
-                    >
-                      {cloningKey === key
-                        ? "Menyalin..."
-                        : "Salin ke Bank Organisasi"}
-                    </button>
+                    isOwnOrg ? (
+                      <Link
+                        to={isTryout ? "/tryouts" : "/practices"}
+                        className="secondary-button org-btn-sm"
+                      >
+                        Kelola Paket
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        className="primary-button org-btn-sm"
+                        onClick={() => handleOpenPreview(item)}
+                      >
+                        Pratinjau &amp; Salin
+                      </button>
+                    )
                   ) : user?.role === ROLES.SISWA ? (
                     <Link
                       to={isTryout ? "/student/tryouts" : "/student/practices"}
@@ -245,6 +402,232 @@ function PublicCatalogPage() {
               </article>
             );
           })}
+        </div>
+      )}
+
+      {previewTarget && (
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="catalog-preview-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleClosePreview();
+          }}
+        >
+          <div className="modal catalog-preview-modal">
+            <div className="modal-header">
+              <h2 id="catalog-preview-title">
+                Pratinjau &amp; Pilih Soal: {previewTarget.title}
+              </h2>
+              <p>
+                {previewTarget.subject_name} • Oleh {previewTarget.organization_name}
+              </p>
+            </div>
+
+            <div className="modal-content catalog-preview-content">
+              {previewLoading ? (
+                <p className="org-muted">Memuat daftar soal paket...</p>
+              ) : previewError ? (
+                <p className="catalog-preview-error">{previewError}</p>
+              ) : previewQuestions.length === 0 ? (
+                <p className="org-muted">Paket ini belum memiliki soal.</p>
+              ) : (
+                <>
+                  <div className="catalog-preview-bar">
+                    <span className="catalog-preview-count">
+                      <strong>{selectedQuestionIds.length}</strong> dari{" "}
+                      <strong>{previewQuestions.length}</strong> soal dipilih
+                    </span>
+                    <div className="org-actions-inline">
+                      <button
+                        type="button"
+                        className="secondary-button org-btn-sm"
+                        disabled={allSelected || cloning}
+                        onClick={handleSelectAllQuestions}
+                      >
+                        Pilih Semua
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-button org-btn-sm"
+                        disabled={selectedQuestionIds.length === 0 || cloning}
+                        onClick={handleClearSelection}
+                      >
+                        Hapus Pilihan
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="catalog-preview-list">
+                    {previewQuestions.map((q) => {
+                      const checked = selectedQuestionIds.includes(q.id);
+                      const typeLabel =
+                        QUESTION_TYPE_LABELS[q.question_type] || q.question_type;
+                      const diffLabel =
+                        DIFFICULTY_LABELS[q.difficulty] || q.difficulty;
+                      return (
+                        <label
+                          key={q.id}
+                          className={`catalog-preview-item ${
+                            checked ? "is-selected" : ""
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            className="catalog-preview-checkbox"
+                            checked={checked}
+                            disabled={cloning}
+                            onChange={() => toggleQuestionSelection(q.id)}
+                          />
+                          <div className="catalog-preview-body">
+                            <div className="catalog-preview-meta">
+                              <span className="catalog-preview-num">
+                                Soal #{q.question_number}
+                              </span>
+                              <span>{typeLabel}</span>
+                              {diffLabel && <span>{diffLabel}</span>}
+                              {q.materi && <span>{q.materi}</span>}
+                              {q.has_image && (
+                                <span className="catalog-preview-img-tag">
+                                  Bergambar
+                                </span>
+                              )}
+                              {q.already_cloned && (
+                                <span className="catalog-cloned-badge">
+                                  Sudah di Bank Soal
+                                </span>
+                              )}
+                            </div>
+
+                            {q.stimulus_text && (
+                              <p className="catalog-preview-stimulus">
+                                {q.stimulus_text}
+                              </p>
+                            )}
+                            <p className="catalog-preview-qtext">
+                              {q.question_text}
+                            </p>
+
+                            {Array.isArray(q.options) && q.options.length > 0 && (
+                              <ul className="catalog-preview-options">
+                                {q.options.map((opt) => (
+                                  <li key={opt.option_code}>
+                                    <strong>{opt.option_code}.</strong>{" "}
+                                    {opt.option_text}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <div className="catalog-mode-box" role="radiogroup" aria-label="Tujuan salinan">
+                    <span className="catalog-mode-title">Tujuan Salin</span>
+                    <label className="catalog-mode-choice">
+                      <input
+                        type="radio"
+                        name="catalog-target-mode"
+                        value="PACKAGE"
+                        checked={targetMode === "PACKAGE"}
+                        disabled={cloning}
+                        onChange={() => setTargetMode("PACKAGE")}
+                      />
+                      <span>
+                        <strong>Paket Draf + Soal di Bank Soal</strong>
+                        <small>
+                          Membuat salinan paket berstatus Draf beserta soal-soal terpilih (semua soal mendapat kode unik baru).
+                        </small>
+                      </span>
+                    </label>
+                    <label className="catalog-mode-choice">
+                      <input
+                        type="radio"
+                        name="catalog-target-mode"
+                        value="BANK_ONLY"
+                        checked={targetMode === "BANK_ONLY"}
+                        disabled={cloning}
+                        onChange={() => setTargetMode("BANK_ONLY")}
+                      />
+                      <span>
+                        <strong>Hanya ke Bank Soal (tanpa membuat paket draf)</strong>
+                        <small>
+                          Soal langsung masuk Bank Soal dengan kode baru tanpa terikat paket mana pun, bebas diedit atau dihapus kapan saja.
+                        </small>
+                      </span>
+                    </label>
+                  </div>
+
+                  {previewData?.already_cloned && targetMode === "PACKAGE" && (
+                    <label className="catalog-dup-warning">
+                      <input
+                        type="checkbox"
+                        checked={allowDuplicate}
+                        disabled={cloning}
+                        onChange={(e) => setAllowDuplicate(e.target.checked)}
+                      />
+                      <span>
+                        <strong>Paket ini sudah pernah disalin ke organisasi Anda.</strong>
+                        <small>
+                          Centang jika tetap ingin membuat salinan paket baru (semua soal akan diberi kode unik baru agar tidak bentrok), atau pilih tujuan "Hanya ke Bank Soal".
+                        </small>
+                      </span>
+                    </label>
+                  )}
+
+                  <label className="catalog-draft-option">
+                    <input
+                      type="checkbox"
+                      checked={saveQuestionsAsDraft}
+                      disabled={cloning}
+                      onChange={(e) => setSaveQuestionsAsDraft(e.target.checked)}
+                    />
+                    <span>
+                      <strong>
+                        Simpan soal sebagai Draf (Nonaktif) untuk direview dulu
+                      </strong>
+                      <small>
+                        Jika dicentang, soal yang disalin masuk Bank Soal dengan status
+                        Nonaktif agar bisa dicek dan diaktifkan satu per satu.
+                      </small>
+                    </span>
+                  </label>
+                </>
+              )}
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={cloning}
+                onClick={handleClosePreview}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={
+                  previewLoading ||
+                  Boolean(previewError) ||
+                  selectedQuestionIds.length === 0 ||
+                  (Boolean(previewData?.already_cloned) &&
+                    targetMode === "PACKAGE" &&
+                    !allowDuplicate) ||
+                  cloning
+                }
+                onClick={handleConfirmClone}
+              >
+                {cloning
+                  ? "Menyalin..."
+                  : `Salin ${selectedQuestionIds.length} Soal Terpilih`}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

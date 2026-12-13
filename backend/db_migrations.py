@@ -823,6 +823,81 @@ def _migrate_v15_postgresql_rls(conn, inspector, tables: set[str]) -> None:
         )
 
 
+def _migrate_v16_user_ai_config(conn, inspector, tables: set[str]) -> None:
+    """Tambah tabel t_user_ai_config untuk konfigurasi AI pribadi (BYOK) per Admin/Guru."""
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_user_ai_config (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL UNIQUE REFERENCES t_user(id) ON DELETE CASCADE,
+                preset VARCHAR(30) NOT NULL DEFAULT 'GEMINI',
+                base_url VARCHAR(500) NULL,
+                model VARCHAR(200) NULL,
+                vision_model VARCHAR(200) NULL,
+                api_key_encrypted TEXT NULL,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_t_user_ai_config_user_id ON t_user_ai_config (user_id)"
+        )
+    )
+
+
+def _migrate_v17_question_code(conn, inspector, tables: set[str]) -> None:
+    """Tambah kolom question_code unik per organisasi di t_question + backfill data lama."""
+    if "t_question" not in tables:
+        return
+
+    q_cols = {c["name"] for c in inspector.get_columns("t_question")}
+    if "question_code" not in q_cols:
+        conn.execute(
+            text("ALTER TABLE t_question ADD COLUMN IF NOT EXISTS question_code VARCHAR(40)")
+        )
+
+    # Backfill soal lama yang belum punya question_code dengan format <KODE_MAPEL>-<ID 4 digit>
+    conn.execute(
+        text(
+            """
+            UPDATE t_question AS q
+            SET question_code = UPPER(
+                REGEXP_REPLACE(COALESCE(s.code, 'SOAL'), '[^A-Za-z0-9]+', '', 'g')
+            ) || '-' || LPAD(q.id::text, 4, '0')
+            FROM t_subject AS s
+            WHERE q.subject_id = s.id
+              AND (q.question_code IS NULL OR BTRIM(q.question_code) = '')
+            """
+        )
+    )
+    conn.execute(
+        text(
+            """
+            UPDATE t_question
+            SET question_code = 'SOAL-' || LPAD(id::text, 4, '0')
+            WHERE question_code IS NULL OR BTRIM(question_code) = ''
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_question_question_code ON t_question (question_code)"
+        )
+    )
+    conn.execute(
+        text(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_question_org_code_lower
+            ON t_question (organization_id, LOWER(question_code))
+            WHERE question_code IS NOT NULL AND organization_id IS NOT NULL
+            """
+        )
+    )
+
+
 MIGRATIONS: list[dict[str, object]] = [
     {
         "version": 1,
@@ -898,6 +973,16 @@ MIGRATIONS: list[dict[str, object]] = [
         "version": 15,
         "description": "PostgreSQL Row-Level Security (RLS) pada tabel ber-organization_id",
         "apply": _migrate_v15_postgresql_rls,
+    },
+    {
+        "version": 16,
+        "description": "Konfigurasi AI pribadi (BYOK) per Admin/Guru (t_user_ai_config)",
+        "apply": _migrate_v16_user_ai_config,
+    },
+    {
+        "version": 17,
+        "description": "Kode/nomor soal unik per organisasi (question_code + unique index multi-tenant)",
+        "apply": _migrate_v17_question_code,
     },
 ]
 

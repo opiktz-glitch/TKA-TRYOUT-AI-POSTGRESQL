@@ -1510,10 +1510,13 @@ def normalize_openai_base_url(base_url: str, preset: str = "CUSTOM") -> str:
 
 def get_unified_ai_config(db: Session) -> dict:
     """
-    Membaca konfigurasi AI aktif tunggal. Bila admin belum pernah
-    menyimpan konfigurasi tunggal (`ai_unified:configured`), otomatis
-    melakukan fallback dari setting Ollama/Gemini lama.
+    Membaca konfigurasi AI aktif tunggal. Jika sesi saat ini membawa override
+    BYOK pribadi (`db.info["ai_config_override"]`), pakai konfigurasi pribadi tsb.
     """
+    override = db.info.get("ai_config_override")
+    if isinstance(override, dict):
+        return override
+
     if is_unified_configured(db):
         preset = (_get_unified_raw(db, "preset") or "CUSTOM").upper()
         if preset not in AI_PRESETS:
@@ -1606,6 +1609,137 @@ def save_unified_ai_config(
     _set_unified_raw(db, "configured", "1")
     db.commit()
     return get_unified_ai_config(db)
+
+
+def validate_user_ai_base_url(url: str, *, allow_local: bool = False) -> str:
+    """Validasi URL endpoint AI pribadi dengan perlindungan anti-SSRF di produksi."""
+    import ipaddress
+    from urllib.parse import urlparse
+    import config as app_config
+
+    validated = validate_base_url(url)
+    if allow_local or app_config.APP_MODE != "production":
+        return validated
+
+    parsed = urlparse(validated)
+    if parsed.scheme != "https":
+        raise HTTPException(
+            status_code=400,
+            detail="Di mode produksi, Base URL AI pribadi wajib menggunakan HTTPS.",
+        )
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in {"localhost", "127.0.0.1", "::1"} or host.endswith(".local") or host.endswith(".internal"):
+        raise HTTPException(
+            status_code=400,
+            detail="Base URL AI pribadi tidak boleh mengarah ke alamat lokal/internal.",
+        )
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_reserved
+            or ip_obj.is_multicast
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Base URL AI pribadi tidak boleh mengarah ke alamat IP privat/internal.",
+            )
+    except ValueError:
+        pass
+    return validated
+
+
+def get_user_ai_config(db: Session, user_id: int) -> dict | None:
+    """Ambil konfigurasi AI pribadi (BYOK) milik user dari `t_user_ai_config`."""
+    from models import UserAiConfig
+
+    row = db.query(UserAiConfig).filter(UserAiConfig.user_id == user_id).first()
+    if not row:
+        return None
+    preset = (row.preset or "GEMINI").strip().upper()
+    if preset not in AI_PRESETS:
+        preset = "CUSTOM"
+    preset_meta = AI_PRESETS[preset]
+    api_key = ""
+    if row.api_key_encrypted:
+        try:
+            api_key = _decrypt(row.api_key_encrypted, db)
+        except Exception:
+            api_key = ""
+    base_url = (row.base_url or "").strip() or preset_meta["base_url"]
+    model = (row.model or "").strip() or preset_meta["default_model"]
+    vision_model = (row.vision_model or "").strip()
+    is_ready = bool(model) and bool(base_url) and (
+        not preset_meta["requires_api_key"] or bool(api_key)
+    )
+    return {
+        "configured": is_ready,
+        "source": "USER_BYOK",
+        "preset": preset,
+        "label": preset_meta["label"],
+        "base_url": base_url,
+        "api_key": api_key,
+        "api_key_configured": bool(api_key),
+        "api_key_masked": mask_api_key(api_key) if api_key else None,
+        "model": model,
+        "vision_model": vision_model,
+        "requires_api_key": preset_meta["requires_api_key"],
+        "extract_chunk_chars": preset_meta["extract_chunk_chars"],
+    }
+
+
+def save_user_ai_config(
+    db: Session,
+    user_id: int,
+    *,
+    preset: str,
+    base_url: str,
+    model: str,
+    vision_model: str = "",
+    api_key: str | None = None,
+    clear_api_key: bool = False,
+    allow_local: bool = False,
+) -> dict:
+    from models import UserAiConfig
+
+    preset_key = (preset or "GEMINI").strip().upper()
+    if preset_key not in AI_PRESETS:
+        preset_key = "CUSTOM"
+    preset_meta = AI_PRESETS[preset_key]
+
+    effective_url = (base_url or "").strip() or preset_meta["base_url"]
+    validated_url = validate_user_ai_base_url(effective_url, allow_local=allow_local)
+
+    cleaned_model = (model or "").strip()
+    if not cleaned_model:
+        raise HTTPException(status_code=400, detail="Nama model AI wajib diisi.")
+
+    row = db.query(UserAiConfig).filter(UserAiConfig.user_id == user_id).first()
+    if not row:
+        row = UserAiConfig(user_id=user_id)
+        db.add(row)
+
+    row.preset = preset_key
+    row.base_url = validated_url
+    row.model = cleaned_model
+    row.vision_model = (vision_model or "").strip() or None
+
+    if clear_api_key:
+        row.api_key_encrypted = None
+    elif api_key is not None and api_key.strip():
+        row.api_key_encrypted = _encrypt(api_key.strip(), db)
+
+    db.commit()
+    return get_user_ai_config(db, user_id) or {}
+
+
+def delete_user_ai_config(db: Session, user_id: int) -> None:
+    from models import UserAiConfig
+
+    db.query(UserAiConfig).filter(UserAiConfig.user_id == user_id).delete()
+    db.commit()
 
 
 async def check_openai_compatible_status(

@@ -441,6 +441,25 @@ class AiUsageLog(Base):
     )
 
 
+class UserAiConfig(Base):
+    __tablename__ = "t_user_ai_config"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("t_user.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    preset = Column(String(30), nullable=False, default="GEMINI")
+    base_url = Column(String(500), nullable=True)
+    model = Column(String(200), nullable=True)
+    vision_model = Column(String(200), nullable=True)
+    api_key_encrypted = Column(Text, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=utc_now, onupdate=utc_now)
+
+
 # =========================================================
 # STUDENT
 # =========================================================
@@ -732,6 +751,22 @@ class Question(Base):
         Integer,
         ForeignKey("t_question.id", ondelete="SET NULL"),
         nullable=True,
+    )
+
+    question_code = Column(
+        String(40),
+        nullable=True,
+        index=True,
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_question_org_code_lower",
+            "organization_id",
+            text("LOWER(question_code)"),
+            unique=True,
+            postgresql_where=text("question_code IS NOT NULL AND organization_id IS NOT NULL"),
+        ),
     )
 
     @property

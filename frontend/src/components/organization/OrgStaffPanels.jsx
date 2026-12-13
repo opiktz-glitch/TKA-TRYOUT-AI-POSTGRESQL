@@ -15,7 +15,7 @@ export function OrgOverviewPanel({
   onRejectJoinRequest,
 }) {
   const aiUsed = myOrg.ai_used_today ?? 0;
-  const aiLimit = myOrg.ai_daily_limit ?? 50;
+  const aiLimit = myOrg.ai_daily_limit ?? 0;
   const aiPct = Math.min(100, Math.round((aiUsed / Math.max(1, aiLimit)) * 100));
   const aiStatus =
     aiLimit > 0 && aiUsed >= aiLimit

@@ -103,6 +103,8 @@ def _auto_migrate_columns_on_startup() -> None:
                     conn.execute(text("ALTER TABLE t_question ADD COLUMN image_data BYTEA"))
                 if "image_mime_type" not in q_cols:
                     conn.execute(text("ALTER TABLE t_question ADD COLUMN image_mime_type VARCHAR(50)"))
+                if "question_code" not in q_cols:
+                    conn.execute(text("ALTER TABLE t_question ADD COLUMN question_code VARCHAR(40)"))
                 if "question_type" not in q_cols:
                     conn.execute(text("ALTER TABLE t_question ADD COLUMN question_type VARCHAR(50) DEFAULT 'MULTIPLE_CHOICE'"))
                 if "true_label" not in q_cols:

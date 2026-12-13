@@ -198,6 +198,7 @@ class QuestionOptionResponse(BaseModel):
 
 class QuestionCreate(BaseModel):
     subject_id: int
+    question_code: str | None = Field(default=None, max_length=40)
     stimulus_text: str | None = None
     question_text: str
     image_position: str = "AFTER_STIMULUS"
@@ -218,6 +219,7 @@ class QuestionCreate(BaseModel):
 
 class QuestionUpdate(BaseModel):
     subject_id: int
+    question_code: str | None = Field(default=None, max_length=40)
     stimulus_text: str | None = None
     question_text: str
     image_position: str = "AFTER_STIMULUS"
@@ -788,6 +790,8 @@ class PracticeAttemptFinishResponse(BaseModel):
 class QuestionResponse(BaseModel):
     id: int
     subject_id: int
+    question_code: str | None = None
+    source_question_id: int | None = None
     stimulus_text: str | None = None
     question_text: str
     image_position: str = "AFTER_STIMULUS"

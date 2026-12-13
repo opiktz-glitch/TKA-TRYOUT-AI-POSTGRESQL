@@ -8,6 +8,7 @@ import { IconUser, IconKey, IconCheck } from "../components/Icons";
 
 import { getMyTeacherProfile, updateMyTeacherProfile } from "../services/api";
 import AccountPrivacyCard from "../components/settings/AccountPrivacyCard";
+import MyAiConfigCard from "../components/settings/MyAiConfigCard";
 
 
 // ======================================================
@@ -230,6 +231,8 @@ function TeacherProfile() {
 
             </form>
           </div>
+
+          <MyAiConfigCard />
 
           <AccountPrivacyCard />
         </div>

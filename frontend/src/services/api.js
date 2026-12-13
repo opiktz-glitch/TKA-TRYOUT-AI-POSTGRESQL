@@ -589,6 +589,23 @@ export async function deleteMyAccount(password) {
   });
 }
 
+export async function getMyAiConfig() {
+  return apiFetch("/api/settings/my-ai-config");
+}
+
+export async function updateMyAiConfig(payload) {
+  return apiFetch("/api/settings/my-ai-config", {
+    method: "PUT",
+    body: payload,
+  });
+}
+
+export async function deleteMyAiConfig() {
+  return apiFetch("/api/settings/my-ai-config", {
+    method: "DELETE",
+  });
+}
+
 
 
 
@@ -2901,10 +2918,20 @@ export async function submitContentPublic(contentType, contentId, note = null) {
   });
 }
 
-export async function clonePublicContent(contentType, contentId) {
-  return apiFetch(`/api/content/${contentType}/${contentId}/clone`, {
-    method: "POST",
-  });
+export async function getClonedCatalogSources() {
+  return apiFetch("/api/catalog/cloned-sources");
+}
+
+export async function previewPublicCatalogItem(contentType, contentId) {
+  return apiFetch(`/api/catalog/${contentType}/${contentId}/preview`);
+}
+
+export async function clonePublicContent(contentType, contentId, payload = null) {
+  const options = { method: "POST" };
+  if (payload) {
+    options.body = payload;
+  }
+  return apiFetch(`/api/content/${contentType}/${contentId}/clone`, options);
 }
 
 export async function getPublicModerationRequests(status = "PENDING") {

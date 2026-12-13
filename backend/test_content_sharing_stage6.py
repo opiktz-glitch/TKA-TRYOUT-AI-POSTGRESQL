@@ -19,6 +19,7 @@ from database import SessionLocal, engine  # noqa: E402
 from db_migrations import (  # noqa: E402
     TARGET_DB_SCHEMA_VERSION,
     _migrate_v13_content_sharing_and_moderation,
+    _migrate_v17_question_code,
     run_pending_migrations,
 )
 from models import (  # noqa: E402
@@ -35,12 +36,23 @@ from models import (  # noqa: E402
 )
 from roles import Role  # noqa: E402
 from routers.content_sharing import (  # noqa: E402
+    CloneContentRequest,
     SubmitPublicRequest,
     approve_public_request,
     clone_public_content,
+    get_cloned_catalog_sources,
     get_public_catalog,
+    preview_public_catalog_item,
     submit_content_public,
 )
+from routers.questions import (  # noqa: E402
+    BulkDeleteRequest,
+    bulk_delete_questions,
+    create_question,
+    delete_question,
+    find_duplicates,
+)
+from schemas import QuestionCreate, QuestionOptionCreate  # noqa: E402
 
 
 class ContentSharingStage6Test(unittest.TestCase):
@@ -249,15 +261,40 @@ class ContentSharingStage6Test(unittest.TestCase):
         )
         self.assertEqual(cat_after["total"], 1)
         self.assertEqual(cat_after["items"][0]["id"], self.tryout_a.id)
+        self.assertEqual(cat_after["items"][0]["organization_id"], self.org_a.id)
 
-        # 4. Guru B dari organisasi lain clone tryout PUBLIC ke bank org B
+        # 3b. Pratinjau soal paket PUBLIC oleh Guru B
+        preview_res = preview_public_catalog_item(
+            "tryouts", self.tryout_a.id, db=self.db, current_user=self.guru_b
+        )
+        self.assertEqual(preview_res["total_questions"], 1)
+        self.assertEqual(preview_res["questions"][0]["id"], self.q_a.id)
+        self.assertEqual(len(preview_res["questions"][0]["options"]), 1)
+
+        # 4. Guru B dari organisasi lain clone tryout PUBLIC (selektif + draf)
+        with self.assertRaises(HTTPException) as ctx_empty:
+            clone_public_content(
+                "tryouts",
+                self.tryout_a.id,
+                payload=CloneContentRequest(question_ids=[999999999]),
+                db=self.db,
+                current_user=self.guru_b,
+            )
+        self.assertEqual(ctx_empty.exception.status_code, 400)
+
         clone_res = clone_public_content(
             "tryouts",
             self.tryout_a.id,
+            payload=CloneContentRequest(
+                question_ids=[self.q_a.id],
+                save_questions_as_draft=True,
+            ),
             db=self.db,
             current_user=self.guru_b,
         )
         self.assertTrue(clone_res["success"])
+        self.assertEqual(clone_res["cloned_questions"], 1)
+        self.assertTrue(clone_res["questions_as_draft"])
         cloned_tryout = (
             self.db.query(Tryout).filter(Tryout.id == clone_res["cloned_id"]).first()
         )
@@ -278,6 +315,204 @@ class ContentSharingStage6Test(unittest.TestCase):
         )
         self.assertEqual(cloned_q.organization_id, self.org_b.id)
         self.assertEqual(cloned_q.source_question_id, self.q_a.id)
+        self.assertFalse(cloned_q.is_active)
+        self.assertTrue(bool(cloned_q.question_code))
+
+        # 5. Self-clone oleh Guru A ditolak 400
+        with self.assertRaises(HTTPException) as ctx_self:
+            clone_public_content(
+                "tryouts",
+                self.tryout_a.id,
+                payload=CloneContentRequest(question_ids=[self.q_a.id]),
+                db=self.db,
+                current_user=self.guru_a,
+            )
+        self.assertEqual(ctx_self.exception.status_code, 400)
+
+        # 6. Salin ulang paket yang sama oleh Guru B ditolak 409 jika allow_duplicate=False
+        with self.assertRaises(HTTPException) as ctx_dup:
+            clone_public_content(
+                "tryouts",
+                self.tryout_a.id,
+                payload=CloneContentRequest(
+                    question_ids=[self.q_a.id], allow_duplicate=False
+                ),
+                db=self.db,
+                current_user=self.guru_b,
+            )
+        self.assertEqual(ctx_dup.exception.status_code, 409)
+
+        # 7. get_cloned_catalog_sources & target_mode=BANK_ONLY (tanpa buat paket draf)
+        sources = get_cloned_catalog_sources(db=self.db, current_user=self.guru_b)
+        self.assertIn(self.tryout_a.id, sources["tryout_ids"])
+
+        bank_res = clone_public_content(
+            "tryouts",
+            self.tryout_a.id,
+            payload=CloneContentRequest(
+                question_ids=[self.q_a.id],
+                save_questions_as_draft=True,
+                target_mode="BANK_ONLY",
+            ),
+            db=self.db,
+            current_user=self.guru_b,
+        )
+        self.assertIsNone(bank_res["cloned_id"])
+        self.assertEqual(bank_res["target_mode"], "BANK_ONLY")
+        self.assertEqual(bank_res["cloned_questions"], 1)
+        bank_q = (
+            self.db.query(Question)
+            .filter(Question.id == bank_res["cloned_question_ids"][0])
+            .first()
+        )
+        self.assertIsNotNone(bank_q)
+        self.assertNotEqual(bank_q.question_code, cloned_q.question_code)
+
+    def test_v17_question_code_uniqueness_and_single_delete_draft(self) -> None:
+        """Kode soal unik per organisasi (multi-tenant) & hapus satuan soal di tryout draf."""
+        self.assertGreaterEqual(TARGET_DB_SCHEMA_VERSION, 17)
+        self.db.commit()
+        with engine.begin() as conn:
+            inspector = inspect(conn)
+            tables = set(inspector.get_table_names())
+            _migrate_v17_question_code(conn, inspector, tables)
+
+        code_val = f"TST-{self.suffix.upper()}"
+        opts = [
+            QuestionOptionCreate(option_code="A", option_text="Satu", is_correct=True),
+            QuestionOptionCreate(option_code="B", option_text="Dua", is_correct=False),
+            QuestionOptionCreate(option_code="C", option_text="Tiga", is_correct=False),
+            QuestionOptionCreate(option_code="D", option_text="Empat", is_correct=False),
+        ]
+        q1 = create_question(
+            QuestionCreate(
+                subject_id=self.subject.id,
+                question_code=code_val,
+                question_text=f"Soal Unik 1 {self.suffix}",
+                options=opts,
+            ),
+            db=self.db,
+            current_user=self.guru_a,
+        )
+        self.assertEqual(q1.question_code, code_val)
+
+        # Kode sama di organisasi yang sama -> 409 Conflict
+        with self.assertRaises(HTTPException) as ctx_dup_code:
+            create_question(
+                QuestionCreate(
+                    subject_id=self.subject.id,
+                    question_code=code_val.lower(),
+                    question_text=f"Soal Unik 2 {self.suffix}",
+                    options=opts,
+                ),
+                db=self.db,
+                current_user=self.guru_a,
+            )
+        self.assertEqual(ctx_dup_code.exception.status_code, 409)
+
+        # Kode sama di organisasi berbeda (multi-tenant) -> diizinkan
+        q_org_b = create_question(
+            QuestionCreate(
+                subject_id=self.subject.id,
+                question_code=code_val,
+                question_text=f"Soal Org B {self.suffix}",
+                options=opts,
+            ),
+            db=self.db,
+            current_user=self.guru_b,
+        )
+        self.assertEqual(q_org_b.question_code, code_val)
+
+        # Tautkan q1 ke tryout draf lalu hapus satuan -> harus berhasil permanen
+        draft_t = Tryout(
+            title=f"Draft Single Del {self.suffix}",
+            subject_id=self.subject.id,
+            duration_minutes=30,
+            total_questions=1,
+            created_by=self.guru_a.id,
+            organization_id=self.org_a.id,
+            visibility="ORG",
+            is_active=False,
+        )
+        self.db.add(draft_t)
+        self.db.flush()
+        self.db.add(
+            TryoutQuestion(tryout_id=draft_t.id, question_id=q1.id, question_number=1)
+        )
+        self.db.commit()
+
+        res_del = delete_question(q1.id, db=self.db, current_user=self.guru_a)
+        self.assertTrue(res_del["success"])
+        self.assertIsNone(self.db.query(Question).filter(Question.id == q1.id).first())
+        self.db.refresh(draft_t)
+        self.assertEqual(draft_t.total_questions, 0)
+
+    def test_duplicate_deletion_on_draft_tryout(self) -> None:
+        """Soal kembar yang hanya terhubung ke tryout draf harus bisa dihapus permanen."""
+        dup_q = Question(
+            subject_id=self.subject.id,
+            question_text=self.q_a.question_text,
+            question_type="MULTIPLE_CHOICE",
+            difficulty="MEDIUM",
+            organization_id=self.org_a.id,
+            visibility="ORG",
+            created_by=self.guru_a.id,
+            is_active=True,
+        )
+        self.db.add(dup_q)
+        self.db.flush()
+        self.db.add(
+            QuestionOption(
+                question_id=dup_q.id,
+                option_code="A",
+                option_text="Opsi A",
+                is_correct=True,
+            )
+        )
+
+        draft_tryout = Tryout(
+            title=f"Draft Dup {self.suffix}",
+            subject_id=self.subject.id,
+            duration_minutes=30,
+            total_questions=1,
+            created_by=self.guru_a.id,
+            organization_id=self.org_a.id,
+            visibility="ORG",
+            is_active=False,
+        )
+        self.db.add(draft_tryout)
+        self.db.flush()
+        self.db.add(
+            TryoutQuestion(
+                tryout_id=draft_tryout.id,
+                question_id=dup_q.id,
+                question_number=1,
+            )
+        )
+        self.db.commit()
+
+        dup_res = find_duplicates(db=self.db, current_user=self.guru_a)
+        all_dup_ids = [q["id"] for grp in dup_res for q in grp]
+        self.assertIn(dup_q.id, all_dup_ids)
+
+        # Hapus duplikat dengan ID bertipe int (seperti yang dikirim frontend)
+        del_res = bulk_delete_questions(
+            BulkDeleteRequest(question_ids=[dup_q.id]),
+            db=self.db,
+            current_user=self.guru_a,
+        )
+        self.assertIn("1 soal berhasil dihapus", del_res["message"])
+
+        # Pastikan benar-benar terhapus dan tidak lagi muncul di find_duplicates
+        self.assertIsNone(
+            self.db.query(Question).filter(Question.id == dup_q.id).first()
+        )
+        self.db.refresh(draft_tryout)
+        self.assertEqual(draft_tryout.total_questions, 0)
+
+        dup_after = find_duplicates(db=self.db, current_user=self.guru_a)
+        after_ids = [q["id"] for grp in dup_after for q in grp]
+        self.assertNotIn(dup_q.id, after_ids)
 
 
 if __name__ == "__main__":
