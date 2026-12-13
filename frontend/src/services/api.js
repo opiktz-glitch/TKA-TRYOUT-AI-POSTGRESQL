@@ -564,16 +564,15 @@ export async function changeMyPassword(currentPassword, newPassword) {
 
 
 
-export async function updateMyAccountProfile(fullName) {
-
+export async function updateMyAccountProfile(fullName, email) {
+  const body = { full_name: fullName };
+  if (email !== undefined) {
+    body.email = email;
+  }
   return apiFetch("/api/auth/profile", {
-
     method: "PUT",
-
-    body: { full_name: fullName },
-
+    body,
   });
-
 }
 
 export async function updateMyPrivacy(leaderboardOptOut) {

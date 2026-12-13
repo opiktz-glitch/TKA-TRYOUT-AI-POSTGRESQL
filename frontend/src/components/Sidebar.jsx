@@ -260,6 +260,23 @@ function Sidebar() {
             </NavLink>
 
 
+            {/* Kelas & Penugasan */}
+
+            <NavLink
+              to="/kelas"
+              onClick={closeMobileMenu}
+              className={menuClass}
+              data-tooltip="Kelas & Penugasan"
+              onMouseEnter={handleTooltipEnter}
+              onMouseLeave={handleTooltipLeave}
+            >
+              <span className="menu-icon">
+                <IconGraduationCap />
+              </span>
+              <span>Kelas &amp; Penugasan</span>
+            </NavLink>
+
+
             {/* Bank Soal */}
 
             <NavLink
@@ -318,6 +335,23 @@ function Sidebar() {
             </NavLink>
 
 
+            {/* Katalog Publik */}
+
+            <NavLink
+              to="/app/katalog"
+              onClick={closeMobileMenu}
+              className={menuClass}
+              data-tooltip="Katalog Publik"
+              onMouseEnter={handleTooltipEnter}
+              onMouseLeave={handleTooltipLeave}
+            >
+              <span className="menu-icon">
+                <IconBook />
+              </span>
+              <span>Katalog Publik</span>
+            </NavLink>
+
+
             {/* Nilai */}
 
             <NavLink
@@ -369,6 +403,23 @@ function Sidebar() {
             <div className="menu-section">
               SISTEM
             </div>
+
+
+            {/* Organisasi */}
+
+            <NavLink
+              to="/organisasi"
+              onClick={closeMobileMenu}
+              className={menuClass}
+              data-tooltip="Organisasi"
+              onMouseEnter={handleTooltipEnter}
+              onMouseLeave={handleTooltipLeave}
+            >
+              <span className="menu-icon">
+                <IconUsers />
+              </span>
+              <span>Organisasi</span>
+            </NavLink>
 
 
             {/* Pengaturan */}
@@ -521,6 +572,40 @@ function Sidebar() {
             </NavLink>
 
 
+            {/* Katalog Publik */}
+
+            <NavLink
+              to="/app/katalog"
+              onClick={closeMobileMenu}
+              className={menuClass}
+              data-tooltip="Katalog Publik"
+              onMouseEnter={handleTooltipEnter}
+              onMouseLeave={handleTooltipLeave}
+            >
+              <span className="menu-icon">
+                <IconBook />
+              </span>
+              <span>Katalog Publik</span>
+            </NavLink>
+
+
+            {/* Kelas & Penugasan */}
+
+            <NavLink
+              to="/kelas"
+              onClick={closeMobileMenu}
+              className={menuClass}
+              data-tooltip="Kelas & Penugasan"
+              onMouseEnter={handleTooltipEnter}
+              onMouseLeave={handleTooltipLeave}
+            >
+              <span className="menu-icon">
+                <IconGraduationCap />
+              </span>
+              <span>Kelas &amp; Penugasan</span>
+            </NavLink>
+
+
             {/* Peserta */}
 
             <NavLink
@@ -596,6 +681,23 @@ function Sidebar() {
             </div>
 
 
+            {/* Organisasi */}
+
+            <NavLink
+              to="/organisasi"
+              onClick={closeMobileMenu}
+              className={menuClass}
+              data-tooltip="Organisasi"
+              onMouseEnter={handleTooltipEnter}
+              onMouseLeave={handleTooltipLeave}
+            >
+              <span className="menu-icon">
+                <IconUsers />
+              </span>
+              <span>Organisasi</span>
+            </NavLink>
+
+
             {/* Profil */}
 
             <NavLink
@@ -668,6 +770,23 @@ function Sidebar() {
               </span>
               <span>Latihan</span>
             </NavLink>
+
+
+            {/* Katalog Publik */}
+
+            <NavLink
+              to="/app/katalog"
+              onClick={closeMobileMenu}
+              className={menuClass}
+              data-tooltip="Katalog Publik"
+              onMouseEnter={handleTooltipEnter}
+              onMouseLeave={handleTooltipLeave}
+            >
+              <span className="menu-icon">
+                <IconBook />
+              </span>
+              <span>Katalog Publik</span>
+            </NavLink>
             
             
             {/* Riwayat & Hasil Tryout */}
@@ -701,6 +820,23 @@ function Sidebar() {
             </div>
 
 
+            {/* Organisasi */}
+
+            <NavLink
+              to="/organisasi"
+              onClick={closeMobileMenu}
+              className={menuClass}
+              data-tooltip="Organisasi"
+              onMouseEnter={handleTooltipEnter}
+              onMouseLeave={handleTooltipLeave}
+            >
+              <span className="menu-icon">
+                <IconUsers />
+              </span>
+              <span>Organisasi</span>
+            </NavLink>
+
+
             {/* Profil */}
 
             <NavLink
@@ -725,54 +861,6 @@ function Sidebar() {
 
           </>
 
-        )}
-
-        {(role === ROLES.ADMIN || role === ROLES.GURU) && (
-          <NavLink
-            to="/kelas"
-            onClick={closeMobileMenu}
-            className={menuClass}
-            data-tooltip="Kelas & Penugasan"
-            onMouseEnter={handleTooltipEnter}
-            onMouseLeave={handleTooltipLeave}
-          >
-            <span className="menu-icon">
-              <IconGraduationCap />
-            </span>
-            <span>Kelas &amp; Penugasan</span>
-          </NavLink>
-        )}
-
-        {role && role !== ROLES.DEMO_VIEWER && (
-          <NavLink
-            to="/katalog"
-            onClick={closeMobileMenu}
-            className={menuClass}
-            data-tooltip="Katalog Publik"
-            onMouseEnter={handleTooltipEnter}
-            onMouseLeave={handleTooltipLeave}
-          >
-            <span className="menu-icon">
-              <IconBook />
-            </span>
-            <span>Katalog Publik</span>
-          </NavLink>
-        )}
-
-        {role && role !== ROLES.DEMO_VIEWER && (
-          <NavLink
-            to="/organisasi"
-            onClick={closeMobileMenu}
-            className={menuClass}
-            data-tooltip="Organisasi"
-            onMouseEnter={handleTooltipEnter}
-            onMouseLeave={handleTooltipLeave}
-          >
-            <span className="menu-icon">
-              <IconUsers />
-            </span>
-            <span>Organisasi</span>
-          </NavLink>
         )}
 
       </nav>

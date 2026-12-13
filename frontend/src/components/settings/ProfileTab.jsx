@@ -20,6 +20,7 @@ function ProfileTab() {
   const { user, refreshUser } = useAuth();
 
   const [fullName, setFullName] = useState(user?.full_name || "");
+  const [email, setEmail] = useState(user?.email || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -42,7 +43,10 @@ function ProfileTab() {
     try {
       setSaving(true);
 
-      const result = await updateMyAccountProfile(fullName.trim());
+      const result = await updateMyAccountProfile(
+        fullName.trim(),
+        email.trim()
+      );
 
       await refreshUser();
 
@@ -116,6 +120,18 @@ function ProfileTab() {
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Masukkan nama lengkap"
                 required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="profile-email">Email</label>
+              <input
+                id="profile-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="contoh@sekolah.sch.id"
               />
             </div>
 

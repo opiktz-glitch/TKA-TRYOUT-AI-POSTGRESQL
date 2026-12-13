@@ -1034,6 +1034,7 @@ class TeacherProfileUpdate(BaseModel):
 class MyProfileUpdate(BaseModel):
 
     full_name: str = Field(min_length=1, max_length=150)
+    email: Optional[str] = Field(default=None, max_length=255)
 
 
 # ==========================================

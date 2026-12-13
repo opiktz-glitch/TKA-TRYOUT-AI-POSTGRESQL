@@ -334,7 +334,44 @@ def update_my_account_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    if current_user.role == Role.DEMO_VIEWER:
+        raise HTTPException(
+            status_code=403,
+            detail="Mode demo tidak dapat mengubah profil akun.",
+        )
+
     current_user.full_name = profile_data.full_name.strip()
+
+    if profile_data.email is not None:
+        clean_email = profile_data.email.strip().lower()
+        if clean_email:
+            if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Format alamat email tidak valid.",
+                )
+            dup = (
+                db.query(User.id)
+                .filter(
+                    func.lower(User.email) == clean_email,
+                    User.id != current_user.id,
+                )
+                .first()
+            )
+            if dup:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Email sudah digunakan oleh akun lain.",
+                )
+            if (current_user.email or "").lower() != clean_email:
+                current_user.email = clean_email
+                if getattr(current_user, "is_super_admin", False):
+                    current_user.email_verified_at = utc_now()
+                else:
+                    current_user.email_verified_at = None
+        else:
+            current_user.email = None
+            current_user.email_verified_at = None
 
     db.commit()
     db.refresh(current_user)
