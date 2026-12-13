@@ -514,6 +514,38 @@ async def submit_org_application(
         target_id=app_row.id,
         detail=f"Mengajukan organisasi {app_row.org_name}",
     )
+
+    super_admin_emails = [
+        row[0].strip().lower()
+        for row in (
+            db.query(User.email)
+            .filter(
+                User.is_super_admin.is_(True),
+                User.is_active.is_(True),
+                User.email.isnot(None),
+            )
+            .all()
+        )
+        if row[0] and row[0].strip()
+    ]
+    if not super_admin_emails and config.SMTP_USER:
+        super_admin_emails = [config.SMTP_USER.strip().lower()]
+
+    for admin_email in dict.fromkeys(super_admin_emails):
+        send_email(
+            db,
+            admin_email,
+            "ORG_APP_SUBMITTED",
+            {
+                "org_name": app_row.org_name,
+                "applicant_name": current_user.full_name or current_user.username,
+                "applicant_email": current_user.email or "-",
+                "city": app_row.city or "-",
+                "whatsapp": app_row.whatsapp or "-",
+                "action_url": f"{config.APP_BASE_URL}/organizations",
+            },
+        )
+
     db.commit()
     db.refresh(app_row)
 

@@ -82,6 +82,25 @@ def _render_email(template: str, context: dict) -> tuple[str, str]:
         )
         return subject, body
 
+    if template == "ORG_APP_SUBMITTED":
+        org_name = context.get("org_name") or "Organisasi"
+        applicant_name = context.get("applicant_name") or "-"
+        applicant_email = context.get("applicant_email") or "-"
+        city = context.get("city") or "-"
+        whatsapp = context.get("whatsapp") or "-"
+        action_url = context.get("action_url") or f"{config.APP_BASE_URL}/organizations"
+        subject = f"[TKA Tryout] Pengajuan Organisasi Baru: {org_name}"
+        body = (
+            "Halo Super Admin,\n\n"
+            f"Ada pengajuan organisasi baru yang menunggu tinjauan:\n"
+            f"- Nama Organisasi: {org_name}\n"
+            f"- Pemohon: {applicant_name} ({applicant_email})\n"
+            f"- Kota: {city}\n"
+            f"- WhatsApp: {whatsapp}\n\n"
+            f"Buka halaman moderasi untuk menyetujui atau menolak:\n{action_url}\n"
+        )
+        return subject, body
+
     raise ValueError(f"Template email tidak dikenal: {template}")
 
 
