@@ -1,35 +1,50 @@
-﻿# ==========================================================
-# run_tests.ps1 - Jalankan unit test backend
 # ==========================================================
-# Skrip ini menjalankan unit test menggunakan database yang
-# dikonfigurasi di .env (termasuk Neon production jika diset).
-# Test data akan dibersihkan otomatis oleh fixture tearDown.
+# run_tests.ps1 - Jalankan unit test backend secara aman
+# ==========================================================
+# Skrip ini memaksa ENV_FILE=.env.test dan memvalidasi lewat
+# test_guard.py agar tes tidak pernah menyentuh database .env.
 #
-# Cara pakai (dari folder backend/):
-#   powershell -ExecutionPolicy Bypass -File scripts/run_tests.ps1
+# Cara pakai (dari root repo atau folder backend/):
+#   powershell -ExecutionPolicy Bypass -File backend\scripts\run_tests.ps1
 # ==========================================================
+
+$backendDir = Split-Path -Parent $PSScriptRoot
+$pythonExe = Join-Path $backendDir "venv\Scripts\python.exe"
 
 Write-Host "=====================================" -ForegroundColor Cyan
 Write-Host " TKA TRYOUT - TEST RUNNER            " -ForegroundColor Cyan
 Write-Host "=====================================" -ForegroundColor Cyan
 Write-Host ""
 
-# Tampilkan DATABASE_URL yang akan dipakai (sensor password)
-$dbLine = (Get-Content ".env" | Where-Object { $_ -match "^DATABASE_URL=" }) -replace ":([^@]+)@", ":***@"
-Write-Host "[INFO] Menggunakan: $dbLine" -ForegroundColor Yellow
-Write-Host "[INFO] Pastikan setiap test membersihkan data-nya sendiri (tearDown)" -ForegroundColor Yellow
-Write-Host ""
+if (-not (Test-Path $pythonExe)) {
+    Write-Host "[GAGAL] Python venv tidak ditemukan di $pythonExe" -ForegroundColor Red
+    exit 1
+}
 
-# Jalankan test
-Write-Host "Menjalankan unit test..." -ForegroundColor Cyan
-& venv\Scripts\python.exe -m unittest discover -s . -p "test_*.py" -v
-$exitCode = $LASTEXITCODE
+$env:ENV_FILE = ".env.test"
+
+Push-Location $backendDir
+try {
+    & $pythonExe "test_guard.py"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ""
+        Write-Host "[DIBATALKAN] Pengaman database tes menolak eksekusi." -ForegroundColor Red
+        exit $LASTEXITCODE
+    }
+
+    Write-Host ""
+    Write-Host "Menjalankan unit test..." -ForegroundColor Cyan
+    & $pythonExe -m unittest discover -s . -p "test_*.py" -v
+    $exitCode = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
 
 Write-Host ""
 if ($exitCode -eq 0) {
-    Write-Host "[SUKSES] Semua test LULUS. Aman untuk push/deploy." -ForegroundColor Green
+    Write-Host "[SUKSES] Semua test LULUS." -ForegroundColor Green
 } else {
-    Write-Host "[GAGAL] Ada test yang TIDAK LULUS. Perbaiki dulu sebelum push." -ForegroundColor Red
+    Write-Host "[GAGAL] Ada test yang TIDAK LULUS." -ForegroundColor Red
 }
 
 exit $exitCode

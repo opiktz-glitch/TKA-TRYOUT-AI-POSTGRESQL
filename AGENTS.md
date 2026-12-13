@@ -90,10 +90,8 @@ Pilih hanya file yang memang diubah. Perubahan frontend level 1 cukup lint dan p
 
 - Backend memuat konfigurasi dari `backend/.env` secara default. `backend/config.py` juga mendukung variabel `ENV_FILE` untuk memilih file konfigurasi lain.
 - **Jangan jalankan tes backend terhadap konfigurasi default tanpa memastikan database yang dipakai adalah database khusus tes.** `backend/.env` berisi konfigurasi PostgreSQL; jangan mengasumsikan database tersebut lokal atau aman untuk tes.
-- Saat ini `backend/scripts/run_tests.ps1` membaca `.env` dan menjalankan `venv\Scripts\python.exe`; skrip tersebut **belum** memilih `.env.test` atau memvalidasi bahwa database tujuan aman. Jalankan skrip hanya setelah pengaman tersebut ditambahkan dan diverifikasi.
-- `scripts/run_post_update_checks.py` juga mengimpor dan menjalankan tes backend; periksa konfigurasi database sebelum menjalankannya agar tidak menyentuh database production.
-- Skrip di atas memakai path relatif dan mengasumsikan dijalankan dari folder `backend`. Jangan mendokumentasikan pemanggilan dari root sebagai cara yang didukung tanpa terlebih dahulu memperbaiki skrip.
-- Sebelum tes backend dijalankan, pastikan file konfigurasi tes mengarah hanya ke database khusus tes yang terisolasi, dan runner secara eksplisit memilih serta memvalidasi konfigurasi itu. Jangan mengandalkan fixture pembersihan sebagai perlindungan database.
+- `backend/scripts/run_tests.ps1` dan `scripts/run_post_update_checks.py` memaksa `ENV_FILE=.env.test` dan memvalidasinya lewat `backend/test_guard.py` (`validate_test_environment`) sebelum menjalankan tes; keduanya akan menolak berjalan bila `backend/.env.test` belum ada atau mengarah ke database `.env`.
+- Sebelum tes backend dijalankan, salin `backend/.env.test.example` menjadi `backend/.env.test` yang mengarah hanya ke database khusus tes yang terisolasi. Jangan mengandalkan fixture pembersihan sebagai perlindungan database.
 - Jika menambah atau mengubah kolom model SQLAlchemy, periksa migrasi yang berlaku. `Base.metadata.create_all()` tidak menambah kolom pada tabel yang sudah ada, dan `backend/main.py` memiliki `_auto_migrate_columns_on_startup()` hanya untuk beberapa kolom tertentu.
 - Jika pengaman database tes belum tersedia, jangan jalankan tes backend yang dapat menulis ke database; laporkan keterbatasan ini dengan jelas.
 - Untuk perubahan backend yang tidak memerlukan database, gunakan pemeriksaan terarah yang aman (misalnya pemeriksaan sintaks atau tes unit dengan dependency database di-mock) alih-alih menjalankan seluruh suite backend.

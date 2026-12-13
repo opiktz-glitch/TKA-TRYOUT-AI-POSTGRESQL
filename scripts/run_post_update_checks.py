@@ -13,6 +13,7 @@ Usage:
 """
 
 import argparse
+import os
 import sys
 import time
 import unittest
@@ -24,8 +25,17 @@ BACKEND_DIR = ROOT_DIR / "backend"
 sys.path.insert(0, str(ROOT_DIR))
 sys.path.insert(0, str(BACKEND_DIR))
 
+from test_guard import validate_test_environment
+
 
 def run_test_suite(full_mode=False):
+    os.environ["ENV_FILE"] = ".env.test"
+    try:
+        env_name, db_summary = validate_test_environment(BACKEND_DIR, ".env.test")
+    except (RuntimeError, ValueError) as exc:
+        print(f"[PENGAMAN TES] {exc}", file=sys.stderr)
+        return 1
+    print(f"Database Tes   : {env_name} ({db_summary})")
     mode_label = "PENGUJIAN PENUH (SELURUH HALAMAN)" if full_mode else "PENGUJIAN TERFOKUS (ALUR & LOGIKA TERDAMPAK)"
     print("=" * 72)
     print(f"  TKA TRYOUT AI - {mode_label}")
