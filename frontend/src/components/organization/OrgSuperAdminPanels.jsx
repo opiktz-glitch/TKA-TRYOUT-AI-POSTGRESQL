@@ -1,3 +1,4 @@
+import { IconClipboard, IconUsers } from "../Icons";
 import { formatDateTime } from "../../utils/date";
 import { formatContentType, formatOrgType } from "../../utils/orgLabels";
 
@@ -11,7 +12,15 @@ export function OrgModerationPanel({
     <section className="dashboard-card org-card">
       <h2>Antrean Pengajuan Organisasi</h2>
       {orgApps.length === 0 ? (
-        <p className="org-muted">Tidak ada pengajuan yang menunggu tinjauan.</p>
+        <div className="org-empty-state">
+          <span className="org-empty-icon" aria-hidden="true">
+            <IconUsers size={18} />
+          </span>
+          <p className="org-empty-title">Belum ada pengajuan masuk</p>
+          <p className="org-muted">
+            Pengajuan pendaftaran sekolah atau lembaga baru akan tampil di sini untuk ditinjau.
+          </p>
+        </div>
       ) : (
         <div className="org-list">
           {orgApps.map((appRow) => {
@@ -33,7 +42,7 @@ export function OrgModerationPanel({
                   <div className="org-actions-inline">
                     <button
                       type="button"
-                      className="btn-primary btn-sm"
+                      className="primary-button org-btn-sm"
                       disabled={Boolean(busyKey)}
                       onClick={() => onApproveApp(appRow)}
                     >
@@ -41,7 +50,7 @@ export function OrgModerationPanel({
                     </button>
                     <button
                       type="button"
-                      className="btn-secondary btn-sm"
+                      className="secondary-button org-btn-sm"
                       disabled={Boolean(busyKey)}
                       onClick={() => onOpenRejectApp(appRow)}
                     >
@@ -81,7 +90,7 @@ export function OrgAllOrgsPanel({
   onRotateOrgCode,
 }) {
   return (
-    <div className="org-two-col">
+    <div className="org-split-layout">
       <section className="dashboard-card org-card">
         <h2>Buat Organisasi Langsung</h2>
         <form onSubmit={onCreateOrg} className="org-form">
@@ -108,13 +117,15 @@ export function OrgAllOrgsPanel({
               <option value="INDIVIDUAL">Mandiri / Bimbel</option>
             </select>
           </div>
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={busyKey === "create-org"}
-          >
-            {busyKey === "create-org" ? "Membuat..." : "Buat Organisasi"}
-          </button>
+          <div className="org-form-actions">
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={busyKey === "create-org"}
+            >
+              {busyKey === "create-org" ? "Membuat..." : "Buat Organisasi"}
+            </button>
+          </div>
         </form>
       </section>
 
@@ -142,11 +153,19 @@ export function OrgAllOrgsPanel({
                   <td>{org.join_code || "-"}</td>
                   <td>{org.member_count ?? 0}</td>
                   <td>{org.ai_daily_limit ?? 50}</td>
-                  <td>{org.is_active ? "Aktif" : "Nonaktif"}</td>
+                  <td>
+                    <span
+                      className={`org-status-badge ${
+                        org.is_active ? "is-active" : "is-inactive"
+                      }`}
+                    >
+                      {org.is_active ? "Aktif" : "Nonaktif"}
+                    </span>
+                  </td>
                   <td className="org-actions-inline">
                     <button
                       type="button"
-                      className="btn-secondary btn-sm"
+                      className="secondary-button org-btn-sm"
                       disabled={Boolean(busyKey)}
                       onClick={() => onOpenQuotaModal(org)}
                     >
@@ -155,7 +174,7 @@ export function OrgAllOrgsPanel({
                     {org.org_type !== "PLATFORM" && (
                       <button
                         type="button"
-                        className="btn-secondary btn-sm"
+                        className="secondary-button org-btn-sm"
                         disabled={Boolean(busyKey)}
                         onClick={() => onToggleOrgActive(org)}
                       >
@@ -164,7 +183,7 @@ export function OrgAllOrgsPanel({
                     )}
                     <button
                       type="button"
-                      className="btn-secondary btn-sm"
+                      className="secondary-button org-btn-sm"
                       disabled={Boolean(busyKey)}
                       onClick={() => onRotateOrgCode(org)}
                     >
@@ -191,9 +210,15 @@ export function OrgPublicModPanel({
     <section className="dashboard-card org-card">
       <h2>Antrean Moderasi Konten Publik</h2>
       {publicReqs.length === 0 ? (
-        <p className="org-muted">
-          Tidak ada pengajuan konten publik yang menunggu tinjauan.
-        </p>
+        <div className="org-empty-state">
+          <span className="org-empty-icon" aria-hidden="true">
+            <IconClipboard size={18} />
+          </span>
+          <p className="org-empty-title">Belum ada konten menunggu moderasi</p>
+          <p className="org-muted">
+            Paket tryout atau latihan yang diajukan ke katalog publik akan tampil di sini.
+          </p>
+        </div>
       ) : (
         <div className="org-list">
           {publicReqs.map((pr) => (
@@ -208,7 +233,7 @@ export function OrgPublicModPanel({
                 <div className="org-actions-inline">
                   <button
                     type="button"
-                    className="btn-primary btn-sm"
+                    className="primary-button org-btn-sm"
                     disabled={Boolean(busyKey)}
                     onClick={() => onApprovePublicReq(pr)}
                   >
@@ -218,7 +243,7 @@ export function OrgPublicModPanel({
                   </button>
                   <button
                     type="button"
-                    className="btn-secondary btn-sm"
+                    className="secondary-button org-btn-sm"
                     disabled={Boolean(busyKey)}
                     onClick={() => onOpenRejectPublicReq(pr)}
                   >

@@ -291,7 +291,7 @@ function OrganizationManagement() {
           </p>
         </div>
         {myOrg?.org_type === "PLATFORM" && !isSuper && (
-          <Link to="/daftar-organisasi" className="btn-primary">
+          <Link to="/daftar-organisasi" className="primary-button">
             Daftarkan Sekolah / Lembaga
           </Link>
         )}

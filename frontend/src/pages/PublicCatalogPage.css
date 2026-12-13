@@ -11,37 +11,38 @@
   flex-wrap: wrap;
 }
 
+/* Selaras dengan .settings-tabs di settings.css */
 .catalog-pills {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px;
+  padding: 6px;
   border-radius: 999px;
-  background: var(--paper);
-  border: 1px solid var(--line);
+  background: #f3f4f6;
 }
 
 .catalog-pill {
-  padding: 7px 14px;
+  padding: 8px 16px;
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--ink);
+  color: #6b7280;
   font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .catalog-pill:hover {
-  background: rgba(27, 42, 61, 0.06);
+  color: #374151;
+  background: #e5e7eb;
 }
 
 .catalog-pill.is-active {
   background: #ffffff;
-  color: var(--accent-hover);
+  color: var(--accent);
   font-weight: 600;
-  box-shadow: 0 1px 4px rgba(27, 42, 61, 0.08);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
 }
 
 .catalog-pill:focus-visible {
@@ -55,13 +56,28 @@
   gap: 8px;
   flex: 1;
   min-width: 240px;
-  max-width: 400px;
+  max-width: 420px;
+}
+
+.catalog-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.catalog-search-icon {
+  position: absolute;
+  left: 11px;
+  color: #9ca3af;
+  pointer-events: none;
+  display: inline-flex;
 }
 
 .catalog-search-input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 12px;
+  width: 100%;
+  padding: 8px 12px 8px 34px;
   border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 13.5px;
@@ -86,9 +102,10 @@
   justify-content: space-between;
   gap: 12px;
   padding: 18px 20px;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid var(--line);
   background: #ffffff;
+  box-shadow: 0 1px 3px rgba(27, 42, 61, 0.04);
 }
 
 .catalog-card-top {
@@ -137,7 +154,7 @@
   flex-wrap: wrap;
   gap: 6px 14px;
   font-size: 12.5px;
-  color: #5b6778;
+  color: #6b7280;
 }
 
 .catalog-desc {
@@ -159,12 +176,5 @@
 
 .catalog-author {
   font-size: 12.5px;
-  color: #5b6778;
-}
-
-.catalog-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  color: #6b7280;
 }

@@ -112,6 +112,7 @@ function OrgApplyPage() {
             Ajukan ruang organisasi terisolasi untuk mengelola siswa, guru, bank
             soal, dan tryout resmi Anda sendiri.{" "}
             <a
+              className="org-inline-link"
               href={POJOKBERKAH_LINKS.helpRegisterOrg}
               target="_blank"
               rel="noopener noreferrer"
@@ -244,9 +245,11 @@ function OrgApplyPage() {
 
               <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileKey} />
 
-              <button type="submit" className="btn-primary" disabled={submitting}>
-                {submitting ? "Mengirim..." : "Kirim Pengajuan Organisasi"}
-              </button>
+              <div className="org-form-actions">
+                <button type="submit" className="primary-button" disabled={submitting}>
+                  {submitting ? "Mengirim..." : "Kirim Pengajuan Organisasi"}
+                </button>
+              </div>
             </form>
           )}
         </section>
@@ -277,7 +280,7 @@ function OrgApplyPage() {
                   {item.status === "PENDING" && (
                     <button
                       type="button"
-                      className="btn-secondary btn-sm"
+                      className="secondary-button org-btn-sm"
                       onClick={() => handleCancel(item.id)}
                     >
                       Batalkan Pengajuan

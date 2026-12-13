@@ -1,42 +1,71 @@
 .org-page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .org-two-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 20px;
+  align-items: start;
+}
+
+.org-split-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
 .org-card {
   padding: 20px 22px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px rgba(27, 42, 61, 0.04);
 }
 
 .org-card h2 {
   margin: 0 0 12px;
-  font-size: 1.1rem;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .org-muted {
-  color: #5b6778;
+  color: #6b7280;
   font-size: 13.5px;
   margin: 0;
+  line-height: 1.5;
+}
+
+.org-inline-link {
+  color: var(--accent-hover);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.org-inline-link:hover {
+  text-decoration: underline;
 }
 
 .org-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .org-form-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.org-form-actions {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  margin-top: 2px;
 }
 
 .org-alert-warn {
@@ -48,40 +77,42 @@
   font-size: 13.5px;
 }
 
+/* ---------- Tabs (selaras dengan settings.css) ---------- */
+
 .org-tabs {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 5px;
-  border-radius: 12px;
-  background: var(--paper);
-  border: 1px solid var(--line);
+  padding: 6px;
+  border-radius: 999px;
+  background: #f3f4f6;
   width: fit-content;
   max-width: 100%;
 }
 
 .org-tab-btn {
-  padding: 7px 14px;
-  border-radius: 8px;
-  border: 1px solid transparent;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: none;
   background: transparent;
-  color: var(--ink);
+  color: #6b7280;
   font-size: 13.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .org-tab-btn:hover {
-  background: rgba(27, 42, 61, 0.06);
+  color: #374151;
+  background: #e5e7eb;
 }
 
 .org-tab-btn.active {
   background: #ffffff;
-  border-color: var(--line);
-  color: var(--accent-hover);
+  color: var(--accent);
   font-weight: 600;
-  box-shadow: 0 1px 4px rgba(27, 42, 61, 0.08);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
 }
 
 .org-tab-btn:focus-visible {
@@ -93,57 +124,53 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 7px 12px;
   border-radius: 8px;
   background: var(--paper);
   border: 1px solid var(--line);
   font-family: monospace;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.08em;
+  color: var(--ink);
 }
 
 .org-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .org-app-item {
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .org-app-item-head {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .org-app-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 6px 16px;
   font-size: 12.5px;
-  color: #5b6778;
-}
-
-.org-reject-reason {
-  margin: 0;
-  font-size: 13px;
-  color: #991b1b;
+  color: #6b7280;
 }
 
 .org-badge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
@@ -154,20 +181,88 @@
   color: #92400e;
 }
 
-.org-badge-approved {
-  background: #d1fae5;
-  color: #065f46;
+.org-badge-approved,
+.org-status-badge.is-active {
+  background: #dcfce7;
+  color: #166534;
 }
 
 .org-badge-rejected,
-.org-badge-cancelled {
+.org-status-badge.is-inactive {
   background: #fee2e2;
   color: #991b1b;
 }
 
+.org-badge-cancelled {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.org-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Tabel & Kontrol Inline ---------- */
+
 .org-table-wrap {
   width: 100%;
   overflow-x: auto;
+}
+
+.org-table-wrap .score-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.org-table-wrap .score-table th {
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #6b7280;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.org-table-wrap .score-table td {
+  text-align: left;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  color: var(--ink);
+  border-bottom: 1px solid #f3f4f6;
+  vertical-align: middle;
+}
+
+.org-table-wrap .score-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.org-table-wrap .score-table tbody tr:hover {
+  background: #fafaf8;
+}
+
+.org-inline-select {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 96px;
+}
+
+.org-inline-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .org-actions-inline {
@@ -177,10 +272,46 @@
   align-items: center;
 }
 
-.btn-sm {
-  padding: 5px 10px;
+.org-btn-sm {
+  padding: 6px 12px;
   font-size: 12.5px;
+  min-height: 32px;
 }
+
+/* ---------- Empty State ---------- */
+
+.org-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 32px 20px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: #fafaf8;
+}
+
+.org-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.org-empty-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ---------- Kuota AI ---------- */
 
 .org-ai-quota-box {
   margin-top: 16px;
@@ -297,9 +428,15 @@
   font-weight: 600;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .org-two-col,
+  .org-split-layout,
   .org-form-row {
     grid-template-columns: 1fr;
+  }
+
+  .org-tabs {
+    border-radius: 12px;
+    width: 100%;
   }
 }

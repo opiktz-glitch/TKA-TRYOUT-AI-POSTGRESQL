@@ -15,6 +15,7 @@ export function OrgMembershipPanel({
       <p className="org-muted org-desc-gap">
         Saat ini Anda tergabung di <strong>{myOrg.name}</strong> ({formatOrgType(myOrg.org_type)}).{" "}
         <a
+          className="org-inline-link"
           href={POJOKBERKAH_LINKS.helpStudentOrg}
           target="_blank"
           rel="noopener noreferrer"
@@ -37,18 +38,20 @@ export function OrgMembershipPanel({
               required
             />
           </div>
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={busyKey === "join-code"}
-          >
-            {busyKey === "join-code" ? "Mengirim..." : "Gabung Organisasi"}
-          </button>
+          <div className="org-form-actions">
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={busyKey === "join-code"}
+            >
+              {busyKey === "join-code" ? "Mengirim..." : "Gabung Organisasi"}
+            </button>
+          </div>
         </form>
       ) : (
         <button
           type="button"
-          className="btn-secondary"
+          className="secondary-button"
           disabled={Boolean(busyKey)}
           onClick={onRequestLeaveOrg}
         >

@@ -92,7 +92,7 @@ export function OrgActionModals({
               <div className="modal-footer">
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="secondary-button"
                   disabled={Boolean(busyKey)}
                   onClick={() => {
                     setRejectReason("");
@@ -103,7 +103,7 @@ export function OrgActionModals({
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary"
+                  className="primary-button"
                   disabled={Boolean(busyKey)}
                 >
                   {busyKey ? "Mengirim..." : "Kirim Penolakan"}
@@ -161,7 +161,7 @@ export function OrgActionModals({
               <div className="modal-footer">
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="secondary-button"
                   disabled={Boolean(busyKey)}
                   onClick={onCloseQuota}
                 >
@@ -169,7 +169,7 @@ export function OrgActionModals({
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary"
+                  className="primary-button"
                   disabled={Boolean(busyKey)}
                 >
                   {busyKey ? "Menyimpan..." : "Simpan Kuota"}
@@ -229,7 +229,7 @@ export function OrgActionModals({
               <div className="modal-footer">
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="secondary-button"
                   disabled={Boolean(busyKey)}
                   onClick={() => {
                     setNewPassword("");
@@ -240,7 +240,7 @@ export function OrgActionModals({
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary"
+                  className="primary-button"
                   disabled={Boolean(busyKey)}
                 >
                   {busyKey ? "Menyimpan..." : "Simpan Sandi Baru"}
@@ -272,7 +272,7 @@ export function OrgActionModals({
             <div className="modal-footer">
               <button
                 type="button"
-                className="btn-secondary"
+                className="secondary-button"
                 autoFocus
                 disabled={Boolean(busyKey)}
                 onClick={onCloseConfirm}
@@ -281,7 +281,7 @@ export function OrgActionModals({
               </button>
               <button
                 type="button"
-                className="btn-primary"
+                className="primary-button"
                 disabled={Boolean(busyKey)}
                 onClick={onSubmitConfirm}
               >

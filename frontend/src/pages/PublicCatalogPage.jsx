@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../auth/AuthContext";
+import { IconBook, IconSearch } from "../components/Icons";
 import { ROLES } from "../constants/roles";
 import { POJOKBERKAH_LINKS } from "../constants/pojokberkahLinks";
 import { clonePublicContent, getPublicCatalog } from "../services/api";
@@ -91,6 +92,7 @@ function PublicCatalogPage() {
             Paket latihan dan tryout terbuka yang telah ditinjau untuk belajar
             mandiri atau disalin ke bank organisasi.{" "}
             <a
+              className="org-inline-link"
               href={POJOKBERKAH_LINKS.helpPublicUser}
               target="_blank"
               rel="noopener noreferrer"
@@ -101,10 +103,10 @@ function PublicCatalogPage() {
         </div>
         {!user && (
           <div className="org-actions-inline">
-            <Link to="/login" className="btn-secondary">
+            <Link to="/login" className="secondary-button">
               Masuk
             </Link>
-            <Link to="/register" className="btn-primary">
+            <Link to="/register" className="primary-button">
               Daftar Akun
             </Link>
           </div>
@@ -130,15 +132,20 @@ function PublicCatalogPage() {
           </div>
 
           <form onSubmit={handleSearchSubmit} className="catalog-search-form">
-            <input
-              type="search"
-              className="catalog-search-input"
-              aria-label="Cari judul paket"
-              placeholder="Cari judul tryout atau latihan..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-            <button type="submit" className="btn-secondary btn-sm">
+            <div className="catalog-search-box">
+              <span className="catalog-search-icon" aria-hidden="true">
+                <IconSearch size={15} />
+              </span>
+              <input
+                type="search"
+                className="catalog-search-input"
+                aria-label="Cari judul paket"
+                placeholder="Cari judul tryout atau latihan..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="secondary-button org-btn-sm">
               Cari
             </button>
           </form>
@@ -148,21 +155,31 @@ function PublicCatalogPage() {
       {loading ? (
         <div className="dashboard-card org-card">Memuat katalog publik...</div>
       ) : items.length === 0 ? (
-        <div className="dashboard-card org-card catalog-empty">
-          <p className="org-muted">
-            {hasActiveFilter
-              ? "Tidak ada paket publik yang cocok dengan filter saat ini."
-              : "Belum ada paket publik yang diterbitkan saat ini."}
-          </p>
-          {hasActiveFilter && (
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
-              onClick={handleResetFilters}
-            >
-              Reset Filter
-            </button>
-          )}
+        <div className="dashboard-card org-card">
+          <div className="org-empty-state">
+            <span className="org-empty-icon" aria-hidden="true">
+              <IconBook size={18} />
+            </span>
+            <p className="org-empty-title">
+              {hasActiveFilter
+                ? "Paket tidak ditemukan"
+                : "Belum ada paket publik"}
+            </p>
+            <p className="org-muted">
+              {hasActiveFilter
+                ? "Coba ubah kata kunci pencarian atau tampilkan semua tipe paket."
+                : "Paket tryout dan latihan yang diterbitkan ke katalog publik akan tampil di sini."}
+            </p>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                className="secondary-button org-btn-sm"
+                onClick={handleResetFilters}
+              >
+                Reset Filter
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="catalog-grid">
@@ -204,7 +221,7 @@ function PublicCatalogPage() {
                   {isStaff ? (
                     <button
                       type="button"
-                      className="btn-primary btn-sm"
+                      className="primary-button org-btn-sm"
                       disabled={cloningKey === key}
                       onClick={() => handleClone(item)}
                     >
@@ -215,12 +232,12 @@ function PublicCatalogPage() {
                   ) : user?.role === ROLES.SISWA ? (
                     <Link
                       to={isTryout ? "/student/tryouts" : "/student/practices"}
-                      className="btn-primary btn-sm"
+                      className="primary-button org-btn-sm"
                     >
                       Kerjakan Paket
                     </Link>
                   ) : !user ? (
-                    <Link to="/register" className="btn-secondary btn-sm">
+                    <Link to="/register" className="secondary-button org-btn-sm">
                       Daftar untuk Mengerjakan
                     </Link>
                   ) : null}

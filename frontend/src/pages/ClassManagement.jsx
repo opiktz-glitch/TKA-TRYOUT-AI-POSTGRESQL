@@ -19,6 +19,7 @@ import {
   removeClassMember,
   removeClassTeacher,
 } from "../services/api";
+import { IconGraduationCap } from "../components/Icons";
 import { ClassDetailPanels } from "../components/classes/ClassDetailPanels";
 import "./OrganizationManagement.css";
 
@@ -301,7 +302,7 @@ function ClassManagement() {
       {loading ? (
         <div className="dashboard-card org-card">Memuat data kelas...</div>
       ) : (
-        <div className="org-two-col">
+        <div className="org-split-layout">
           <div className="org-list">
             {isAdmin && (
               <section className="dashboard-card org-card">
@@ -332,13 +333,15 @@ function ClassManagement() {
                       />
                     </div>
                   </div>
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    disabled={busyKey === "create-class"}
-                  >
-                    {busyKey === "create-class" ? "Menambahkan..." : "Tambah Kelas"}
-                  </button>
+                  <div className="org-form-actions">
+                    <button
+                      type="submit"
+                      className="primary-button"
+                      disabled={busyKey === "create-class"}
+                    >
+                      {busyKey === "create-class" ? "Menambahkan..." : "Tambah Kelas"}
+                    </button>
+                  </div>
                 </form>
               </section>
             )}
@@ -346,7 +349,15 @@ function ClassManagement() {
             <section className="dashboard-card org-card">
               <h2>Daftar Kelas ({classes.length})</h2>
               {classes.length === 0 ? (
-                <p className="org-muted">Belum ada kelas tersedia.</p>
+                <div className="org-empty-state">
+                  <span className="org-empty-icon" aria-hidden="true">
+                    <IconGraduationCap size={18} />
+                  </span>
+                  <p className="org-empty-title">Belum ada kelas</p>
+                  <p className="org-muted">
+                    Tambahkan kelas baru di atas untuk mulai mengatur siswa dan penugasan tryout.
+                  </p>
+                </div>
               ) : (
                 <div className="org-list">
                   {classes.map((cls) => (
@@ -363,7 +374,7 @@ function ClassManagement() {
                         {isAdmin && (
                           <button
                             type="button"
-                            className="btn-secondary btn-sm"
+                            className="secondary-button org-btn-sm"
                             disabled={Boolean(busyKey)}
                             onClick={() => setDeleteTargetClass(cls)}
                           >
@@ -451,10 +462,15 @@ function ClassManagement() {
               />
             ) : (
               <section className="dashboard-card org-card">
-                <p className="org-muted">
-                  Pilih kelas di sebelah kiri untuk mengelola anggota dan
-                  penugasan.
-                </p>
+                <div className="org-empty-state">
+                  <span className="org-empty-icon" aria-hidden="true">
+                    <IconGraduationCap size={18} />
+                  </span>
+                  <p className="org-empty-title">Pilih kelas untuk dikelola</p>
+                  <p className="org-muted">
+                    Pilih salah satu kelas di panel kiri untuk melihat anggota, guru pengampu, penugasan tryout, dan rekap nilai.
+                  </p>
+                </div>
               </section>
             )}
           </div>
@@ -485,7 +501,7 @@ function ClassManagement() {
             <div className="modal-footer">
               <button
                 type="button"
-                className="btn-secondary"
+                className="secondary-button"
                 autoFocus
                 disabled={Boolean(busyKey)}
                 onClick={() => setDeleteTargetClass(null)}
@@ -494,7 +510,7 @@ function ClassManagement() {
               </button>
               <button
                 type="button"
-                className="btn-primary"
+                className="primary-button"
                 disabled={Boolean(busyKey)}
                 onClick={handleConfirmDeleteClass}
               >

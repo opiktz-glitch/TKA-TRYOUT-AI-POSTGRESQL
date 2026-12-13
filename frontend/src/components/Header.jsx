@@ -51,6 +51,11 @@ const PAGE_TITLES = {
   "/student/practices": "Latihan Mandiri",
   "/student/history": "Riwayat & Hasil",
   "/student/profile": "Profil",
+
+  "/kelas": "Kelas & Penugasan",
+  "/app/katalog": "Katalog Publik",
+  "/organisasi": "Organisasi",
+  "/daftar-organisasi": "Daftarkan Organisasi",
 };
 
 

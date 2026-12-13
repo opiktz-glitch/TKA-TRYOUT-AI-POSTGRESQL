@@ -50,7 +50,7 @@ export function ClassDetailPanels({
           </select>
           <button
             type="submit"
-            className="btn-primary btn-sm"
+            className="primary-button org-btn-sm"
             disabled={Boolean(busyKey)}
           >
             {busyKey === "add-student" ? "Menambahkan..." : "Tambah Siswa"}
@@ -77,7 +77,7 @@ export function ClassDetailPanels({
                     <td>
                       <button
                         type="button"
-                        className="btn-secondary btn-sm"
+                        className="secondary-button org-btn-sm"
                         disabled={Boolean(busyKey)}
                         onClick={() => onRemoveStudent(m.id)}
                       >
@@ -109,7 +109,7 @@ export function ClassDetailPanels({
               </select>
               <button
                 type="submit"
-                className="btn-secondary btn-sm"
+                className="secondary-button org-btn-sm"
                 disabled={Boolean(busyKey)}
               >
                 Tambah Guru
@@ -121,7 +121,7 @@ export function ClassDetailPanels({
                   {t.full_name || t.username}{" "}
                   <button
                     type="button"
-                    className="btn-secondary btn-sm"
+                    className="secondary-button org-btn-sm"
                     aria-label={`Hapus pengampu ${t.full_name || t.username}`}
                     disabled={Boolean(busyKey)}
                     onClick={() => onRemoveTeacher(t.id)}
@@ -189,15 +189,17 @@ export function ClassDetailPanels({
               placeholder="Kosongkan jika tidak dibatasi"
             />
           </div>
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={Boolean(busyKey)}
-          >
-            {busyKey === "assign-tryout"
-              ? "Menyimpan..."
-              : "Simpan Penugasan Kelas"}
-          </button>
+          <div className="org-form-actions">
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={Boolean(busyKey)}
+            >
+              {busyKey === "assign-tryout"
+                ? "Menyimpan..."
+                : "Simpan Penugasan Kelas"}
+            </button>
+          </div>
         </form>
 
         {tryoutAssignments.length > 0 && (
@@ -223,7 +225,7 @@ export function ClassDetailPanels({
                     <td>
                       <button
                         type="button"
-                        className="btn-secondary btn-sm"
+                        className="secondary-button org-btn-sm"
                         disabled={Boolean(busyKey)}
                         onClick={() => onDeleteAssignment(a.tryout_id, a.id)}
                       >

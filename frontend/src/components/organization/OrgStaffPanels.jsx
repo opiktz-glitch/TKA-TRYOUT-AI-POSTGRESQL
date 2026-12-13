@@ -1,4 +1,5 @@
 import toast from "react-hot-toast";
+import { IconUsers } from "../Icons";
 import { ROLES } from "../../constants/roles";
 import { formatDateTime } from "../../utils/date";
 import { formatRoleLabel } from "../../utils/orgLabels";
@@ -42,7 +43,7 @@ export function OrgOverviewPanel({
           {myOrg.join_code && (
             <button
               type="button"
-              className="btn-secondary btn-sm"
+              className="secondary-button org-btn-sm"
               onClick={() => {
                 navigator.clipboard?.writeText(myOrg.join_code);
                 toast.success("Kode gabung disalin.");
@@ -54,7 +55,7 @@ export function OrgOverviewPanel({
           {isAdmin && (
             <button
               type="button"
-              className="btn-secondary btn-sm"
+              className="secondary-button org-btn-sm"
               disabled={Boolean(busyKey)}
               onClick={onRequestRotateCode}
             >
@@ -116,7 +117,15 @@ export function OrgOverviewPanel({
       <section className="dashboard-card org-card">
         <h2>Permintaan Gabung Masuk</h2>
         {joinRequests.length === 0 ? (
-          <p className="org-muted">Belum ada permintaan gabung baru.</p>
+          <div className="org-empty-state">
+            <span className="org-empty-icon" aria-hidden="true">
+              <IconUsers size={18} />
+            </span>
+            <p className="org-empty-title">Belum ada permintaan gabung baru</p>
+            <p className="org-muted">
+              Siswa yang memasukkan kode gabung sekolah akan muncul di sini saat kebijakan membutuhkan persetujuan.
+            </p>
+          </div>
         ) : (
           <div className="org-list">
             {joinRequests.map((jr) => (
@@ -126,7 +135,7 @@ export function OrgOverviewPanel({
                   <div className="org-actions-inline">
                     <button
                       type="button"
-                      className="btn-primary btn-sm"
+                      className="primary-button org-btn-sm"
                       disabled={Boolean(busyKey)}
                       onClick={() => onApproveJoinRequest(jr.id)}
                     >
@@ -134,7 +143,7 @@ export function OrgOverviewPanel({
                     </button>
                     <button
                       type="button"
-                      className="btn-secondary btn-sm"
+                      className="secondary-button org-btn-sm"
                       disabled={Boolean(busyKey)}
                       onClick={() => onRejectJoinRequest(jr.id)}
                     >
@@ -169,7 +178,7 @@ export function OrgInvitesPanel({
   onRevokeInvite,
 }) {
   return (
-    <div className="org-two-col">
+    <div className="org-split-layout">
       <section className="dashboard-card org-card">
         <h2>Buat Undangan Anggota / Guru</h2>
         <form onSubmit={onCreateInvite} className="org-form">
@@ -213,13 +222,15 @@ export function OrgInvitesPanel({
               />
             </div>
           )}
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={busyKey === "create-invite"}
-          >
-            {busyKey === "create-invite" ? "Membuat..." : "Buat Tautan Undangan"}
-          </button>
+          <div className="org-form-actions">
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={busyKey === "create-invite"}
+            >
+              {busyKey === "create-invite" ? "Membuat..." : "Buat Tautan Undangan"}
+            </button>
+          </div>
         </form>
 
         {latestInviteUrl && (
@@ -230,7 +241,7 @@ export function OrgInvitesPanel({
             <div className="org-invite-url">{latestInviteUrl}</div>
             <button
               type="button"
-              className="btn-secondary btn-sm"
+              className="secondary-button org-btn-sm"
               onClick={() => {
                 navigator.clipboard?.writeText(latestInviteUrl);
                 toast.success("Tautan undangan disalin.");
@@ -245,7 +256,15 @@ export function OrgInvitesPanel({
       <section className="dashboard-card org-card">
         <h2>Riwayat Undangan</h2>
         {invites.length === 0 ? (
-          <p className="org-muted">Belum ada undangan.</p>
+          <div className="org-empty-state">
+            <span className="org-empty-icon" aria-hidden="true">
+              <IconUsers size={18} />
+            </span>
+            <p className="org-empty-title">Belum ada undangan dibuat</p>
+            <p className="org-muted">
+              Buat tautan undangan di panel kiri untuk mengundang guru atau siswa baru.
+            </p>
+          </div>
         ) : (
           <div className="org-table-wrap">
             <table className="score-table">
@@ -273,7 +292,7 @@ export function OrgInvitesPanel({
                       ) : (
                         <button
                           type="button"
-                          className="btn-secondary btn-sm"
+                          className="secondary-button org-btn-sm"
                           disabled={Boolean(busyKey)}
                           onClick={() => onRevokeInvite(inv.id)}
                         >
@@ -330,6 +349,7 @@ export function OrgMembersPanel({
                 </td>
                 <td>
                   <select
+                    className="org-inline-select"
                     aria-label={`Peran ${member.username}`}
                     value={member.role}
                     disabled={Boolean(busyKey)}
@@ -340,11 +360,19 @@ export function OrgMembersPanel({
                     <option value={ROLES.ADMIN}>Admin</option>
                   </select>
                 </td>
-                <td>{member.is_active ? "Aktif" : "Nonaktif"}</td>
+                <td>
+                  <span
+                    className={`org-status-badge ${
+                      member.is_active ? "is-active" : "is-inactive"
+                    }`}
+                  >
+                    {member.is_active ? "Aktif" : "Nonaktif"}
+                  </span>
+                </td>
                 <td className="org-actions-inline">
                   <button
                     type="button"
-                    className="btn-secondary btn-sm"
+                    className="secondary-button org-btn-sm"
                     disabled={Boolean(busyKey)}
                     onClick={() => onToggleMemberActive(member)}
                   >
@@ -352,7 +380,7 @@ export function OrgMembersPanel({
                   </button>
                   <button
                     type="button"
-                    className="btn-secondary btn-sm"
+                    className="secondary-button org-btn-sm"
                     disabled={Boolean(busyKey)}
                     onClick={() => onOpenResetPwdModal(member)}
                   >
