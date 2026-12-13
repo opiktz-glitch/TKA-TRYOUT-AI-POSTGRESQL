@@ -4,6 +4,12 @@ from dependencies import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from models import Attempt, Question, Student, Teacher, Tryout, User
 from roles import Role, USER_ROLES
+from tenant_scope import (
+    apply_org_filter,
+    ensure_same_org_or_super_admin,
+    is_super_admin,
+    resolve_write_org_id,
+)
 from schemas import PasswordReset, UserCreate, UserResponse, UserUpdate
 from sqlalchemy.orm import Session
 
@@ -44,7 +50,9 @@ def create_user(
         password_hash=hash_password(user_data.password),
         full_name=user_data.full_name,
         role=user_data.role,
-        is_active=user_data.is_active
+        is_active=user_data.is_active,
+        organization_id=resolve_write_org_id(current_user),
+        is_super_admin=False,
     )
 
     db.add(new_user)
@@ -63,7 +71,7 @@ def get_users(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN))
 ):
-    return db.query(User).all()
+    return apply_org_filter(db.query(User), User, current_user).all()
 
 
 # =========================================================
@@ -84,6 +92,13 @@ def get_user(
         raise HTTPException(
             status_code=404,
             detail="User tidak ditemukan"
+        )
+
+    ensure_same_org_or_super_admin(current_user, user, detail="User tidak ditemukan")
+    if not is_super_admin(current_user) and getattr(user, "is_super_admin", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Tidak dapat mengakses atau mengubah akun Super Admin",
         )
 
     return user
@@ -112,6 +127,13 @@ def reset_user_password(
         raise HTTPException(
             status_code=404,
             detail="User tidak ditemukan"
+        )
+
+    ensure_same_org_or_super_admin(current_user, user, detail="User tidak ditemukan")
+    if not is_super_admin(current_user) and getattr(user, "is_super_admin", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Tidak dapat mengakses atau mengubah akun Super Admin",
         )
 
     # -----------------------------------------------------
@@ -168,6 +190,13 @@ def force_logout_user(
             detail="User tidak ditemukan"
         )
 
+    ensure_same_org_or_super_admin(current_user, user, detail="User tidak ditemukan")
+    if not is_super_admin(current_user) and getattr(user, "is_super_admin", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Tidak dapat mengakses atau mengubah akun Super Admin",
+        )
+
     end_session(user)
 
     db.commit()
@@ -203,6 +232,13 @@ def update_user(
         raise HTTPException(
             status_code=404,
             detail="User tidak ditemukan"
+        )
+
+    ensure_same_org_or_super_admin(current_user, user, detail="User tidak ditemukan")
+    if not is_super_admin(current_user) and getattr(user, "is_super_admin", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Tidak dapat mengakses atau mengubah akun Super Admin",
         )
 
     # -----------------------------------------------------
@@ -302,6 +338,13 @@ def delete_user(
         raise HTTPException(
             status_code=404,
             detail="User tidak ditemukan"
+        )
+
+    ensure_same_org_or_super_admin(current_user, user, detail="User tidak ditemukan")
+    if not is_super_admin(current_user) and getattr(user, "is_super_admin", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Tidak dapat mengakses atau mengubah akun Super Admin",
         )
 
     # -----------------------------------------------------

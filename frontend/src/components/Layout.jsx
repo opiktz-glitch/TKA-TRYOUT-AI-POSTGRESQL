@@ -4,6 +4,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import OngoingAttemptBanner from "./OngoingAttemptBanner";
+import EmailVerificationBanner from "./EmailVerificationBanner";
 
 
 // =====================================================
@@ -58,6 +59,7 @@ function Layout() {
 
       <main className="main-content">
         <Header />
+        <EmailVerificationBanner />
         <OngoingAttemptBanner />
 
         <div className="content" id="main-content" ref={contentRef} tabIndex="-1">

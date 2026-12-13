@@ -17,6 +17,7 @@ from models import (
     User,
 )
 from roles import Role
+from tenant_scope import apply_org_filter, ensure_same_org_or_super_admin
 from schemas import TeacherProfileUpdate
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
@@ -357,7 +358,7 @@ def get_teacher_scores(
     # dimaksud di JOIN ganda).
     Creator = aliased(User)
 
-    query = (
+    query = apply_org_filter(
         db.query(Attempt, Tryout, Student, Subject, Creator, Result)
         .options(demo_safe_user_columns(Creator))
         .join(Tryout, Tryout.id == Attempt.tryout_id)
@@ -371,7 +372,9 @@ def get_teacher_scores(
         .outerjoin(Subject, Subject.id == Tryout.subject_id)
         .outerjoin(Creator, Creator.id == Tryout.created_by)
         .outerjoin(Result, Result.attempt_id == Attempt.id)
-        .filter(Attempt.status != "IN_PROGRESS")
+        .filter(Attempt.status != "IN_PROGRESS"),
+        Tryout,
+        current_user,
     )
 
     if current_user.role == Role.GURU:
@@ -472,8 +475,12 @@ def get_score_creators(
     current_user: User = Depends(require_role(Role.ADMIN)),
 ):
     creators = (
-        db.query(User.id, User.full_name)
-        .join(Tryout, Tryout.created_by == User.id)
+        apply_org_filter(
+            db.query(User.id, User.full_name)
+            .join(Tryout, Tryout.created_by == User.id),
+            Tryout,
+            current_user,
+        )
         .distinct()
         .order_by(User.full_name)
         .all()
@@ -523,6 +530,8 @@ def get_teacher_report(
             status_code=404,
             detail="Tryout tidak ditemukan"
         )
+
+    ensure_same_org_or_super_admin(current_user, tryout, detail="Tryout tidak ditemukan")
 
     if (
         current_user.role == Role.GURU

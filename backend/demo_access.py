@@ -31,10 +31,16 @@ _DEMO_HIDDEN_FIELDS = {
     "active_session_expires_at",
     "active_session_id",
     "attempt_id",
+    "auth_provider",
     "created_by",
     "created_by_id",
+    "email",
     "explanation",
+    "external_subject",
     "is_correct",
+    "is_super_admin",
+    "org_role",
+    "organization_id",
     "password_hash",
     "student_id",
     "teacher_id",
@@ -106,6 +112,11 @@ def demo_safe_user_columns(user_model, include_session_fields: bool = False):
         user_model.full_name,
         user_model.role,
         user_model.is_active,
+        user_model.organization_id,
+        user_model.is_super_admin,
+        user_model.org_role,
+        user_model.token_version,
+        user_model.email_verified_at,
     ]
     if include_session_fields:
         user_fields.extend(

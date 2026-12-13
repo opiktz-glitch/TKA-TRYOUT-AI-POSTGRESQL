@@ -3,6 +3,7 @@ from dependencies import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from models import Answer, Attempt, Result, User
 from roles import Role
+from tenant_scope import ensure_same_org_or_super_admin
 from sqlalchemy.orm import Session
 
 router = APIRouter(
@@ -55,6 +56,12 @@ def delete_attempt(
             status_code=404,
             detail="Data nilai (attempt) tidak ditemukan"
         )
+
+    ensure_same_org_or_super_admin(
+        current_user,
+        attempt,
+        detail="Data nilai (attempt) tidak ditemukan",
+    )
 
     # -----------------------------------------------------
     # Hapus jawaban siswa untuk attempt ini

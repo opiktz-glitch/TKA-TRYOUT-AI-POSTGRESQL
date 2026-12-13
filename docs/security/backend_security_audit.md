@@ -50,3 +50,30 @@ Meskipun secara fundamental sangat aman, ada sedikit catatan untuk penyempurnaan
 
 ## 🏁 Kesimpulan Audit
 Sistem Anda meraih skor keamanan **A+**. Praktik-praktik seperti pelepasan `passlib`, rotasi kunci rahasia (*dynamic secrets*), enkripsi kolom database, dan *stateful JWT validation* menunjukkan bahwa *backend* ini dibangun dengan pola pikir *Security First* yang sangat kuat. Backend TKA-AI ini sudah **sepenuhnya siap masuk tahap produksi** (*production-ready*)!
+
+---
+
+## 🔍 Pembaruan Audit Pasca Multi-Tenant (Tahap 1–8 — 13/12/2026)
+
+Audit lanjutan mencakup perubahan Multi-Tenant (skema **v9–v15**), autentikasi publik, isolasi tenant & RLS PostgreSQL, frontend React, serta konfigurasi Docker `kantor`.
+
+> **Catatan status audit sebelumnya:** Peningkatan #1 (menonaktifkan `CORS_ORIGIN_REGEX` saat `APP_MODE == "production"`) sudah diterapkan di `backend/main.py`.
+
+### ✅ Kontrol Keamanan Baru yang Sudah Baik
+- **Isolasi Berlapis & Zero SQLi/XSS Sink**: Tidak ditemukan `dangerouslySetInnerHTML`, `innerHTML`, `eval()`, maupun `subprocess(..., shell=True)`; query memakai SQLAlchemy ORM/parameterized SQL; `tenant_scope.py`, kebijakan RLS PostgreSQL (`v15`), dan allowlist `DEMO_VIEWER` (`backend/demo_access.py`) aktif bersama.
+- **Container Backend Non-Root**: `backend/Dockerfile` menjalankan proses sebagai `appuser` (UID `10001`).
+- **Turnstile Fail-Closed**: `backend/turnstile.py` mengembalikan HTTP `503` bila `TURNSTILE_SECRET_KEY` aktif tetapi layanan Cloudflare tidak terjangkau.
+
+### ⚠️ Temuan & Rekomendasi Tindak Lanjut
+
+| # | Severity | Kategori (OWASP / CWE) | Lokasi | Temuan & Risiko | Rekomendasi Perbaikan | Status |
+|---|---|---|---|---|---|---|
+| **1** | **HIGH** | A01 / CWE-284 (RLS Bypass oleh Superuser DB) | `backend/db_migrations.py` (`v15`), `DATABASE_URL` | Koneksi PostgreSQL saat ini memakai role `SUPERUSER` / `BYPASSRLS` (`postgres`), sehingga kebijakan RLS v15 dilewati di runtime produksi hingga aplikasi memakai role non-superuser. | Buat role PostgreSQL khusus aplikasi (`NOSUPERUSER NOBYPASSRLS`) dengan `GRANT SELECT, INSERT, UPDATE, DELETE` pada skema `public` + `USAGE` pada sequence, lalu gunakan pada `DATABASE_URL` produksi (pisahkan kredensial admin untuk migrasi & backup). | Terbuka (Pra Go-Live) |
+| **2** | **MEDIUM** | API4 / CWE-307 (Rate-Limit Spoofing & In-Memory Store) | `backend/client_ip.py`, `backend/routers/auth.py` (`delete_my_account`), `backend/routers/organizations.py` | `_get_client_ip()` mempercayai `X-Real-IP` / `X-Forwarded-For` tanpa verifikasi `TRUSTED_PROXIES`; endpoint `POST /api/auth/delete-my-account` belum memiliki rate-limit percobaan kata sandi; counter rate-limit masih *in-memory*. | 1) Percayai header proxy (`CF-Connecting-IP` / `X-Real-IP`) hanya bila `request.client.host` berasal dari `TRUSTED_PROXIES`. 2) Tambahkan rate-limit pada `POST /api/auth/delete-my-account` (5 percobaan/15 menit per user). | **Selesai** (13/12/2026; *in-memory* store tetap tercatat untuk skala multi-worker) |
+| **3** | **MEDIUM** | A05 / CWE-693 (Header CSP & HSTS) | `frontend/nginx.kantor.conf`, `backend/main.py` | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, dan `Permissions-Policy` sudah terpasang, tetapi `Content-Security-Policy` (CSP) dan `Strict-Transport-Security` (HSTS) belum dikonfigurasi. | Tambahkan header `Content-Security-Policy` yang kompatibel dengan React, PDF.js (`blob:`/`data:`), dan Cloudflare Turnstile (`challenges.cloudflare.com`) di Nginx, serta aktifkan HSTS di reverse proxy/Cloudflare Tunnel HTTPS. | **Sebagian Selesai** (CSP terpasang di `nginx.kantor.conf` 13/12/2026; HSTS diaktifkan di Cloudflare) |
+| **4** | **MEDIUM** | A07 / CWE-922 (JWT di `localStorage`) | `frontend/src/auth/AuthContext.jsx`, `frontend/src/services/api.js` | `access_token` dan `refresh_token` disimpan di `localStorage`, sehingga rentan dibaca skrip bila suatu saat terjadi XSS dari dependensi pihak ketiga. | Jangka pendek: pasang CSP ketat (Temuan #3) + audit dependensi berkala (`npm audit` / `pip-audit`). Jangka menengah: pindahkan `refresh_token` ke cookie `HttpOnly; Secure; SameSite=Lax`. | Terbuka |
+| **5** | **LOW** | IaC / Docker Hardening | `docker-compose.kantor.yml` | Layanan `backend` dan `backup-scheduler` belum memakai `security_opt: ["no-new-privileges:true"]`, dan port `8089:80` terikat ke `0.0.0.0`. | Tambahkan `security_opt: ["no-new-privileges:true"]` pada layanan compose; bila akses murni lewat Cloudflare Tunnel, ikat port ke `127.0.0.1:8089:80`. | **Selesai** (`no-new-privileges:true` terpasang 13/12/2026) |
+
+### Urutan Eksekusi yang Disarankan
+1. **Perbaikan cepat di repo**: Temuan #2 (`TRUSTED_PROXIES` + rate-limit `delete-my-account`), Temuan #3 (CSP di `nginx.kantor.conf`), dan Temuan #5 (`no-new-privileges:true` di `docker-compose.kantor.yml`).
+2. **Saat persiapan Go-Live produksi**: Temuan #1 (role PostgreSQL `NOSUPERUSER NOBYPASSRLS`) dan aktivasi HSTS di Cloudflare Tunnel.

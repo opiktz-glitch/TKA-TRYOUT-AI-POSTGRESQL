@@ -5,6 +5,7 @@ import "./settings.css";
 import { IconUser, IconKey } from "../Icons";
 import { updateMyAccountProfile } from "../../services/api";
 import { useAuth } from "../../auth/AuthContext";
+import AccountPrivacyCard from "./AccountPrivacyCard";
 
 // ======================================================
 // TAB "PROFIL SAYA" (Pengaturan)
@@ -47,7 +48,6 @@ function ProfileTab() {
 
       setSuccess(result.message || "Profil berhasil diperbarui");
     } catch (err) {
-      console.error("UPDATE PROFILE ERROR:", err);
       setError(err.message || "Gagal memperbarui profil");
     } finally {
       setSaving(false);
@@ -151,6 +151,8 @@ function ProfileTab() {
 
         </form>
       </div>
+
+      <AccountPrivacyCard />
     </div>
   );
 }

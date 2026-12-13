@@ -7,6 +7,7 @@ import "../components/settings/settings.css";
 import { IconUser, IconKey, IconCheck } from "../components/Icons";
 
 import { getMyTeacherProfile, updateMyTeacherProfile } from "../services/api";
+import AccountPrivacyCard from "../components/settings/AccountPrivacyCard";
 
 
 // ======================================================
@@ -47,7 +48,6 @@ function TeacherProfile() {
       setFullName(data.full_name || "");
       setSchoolName(data.school_name || "");
     } catch (err) {
-      console.error("LOAD TEACHER PROFILE ERROR:", err);
       toast.error(err.message || "Gagal memuat profil", { id: "load-teacher-profile" });
     } finally {
       setLoading(false);
@@ -87,7 +87,6 @@ function TeacherProfile() {
         setSuccess("");
       }, 2500);
     } catch (err) {
-      console.error("UPDATE TEACHER PROFILE ERROR:", err);
       setError(err.message || "Gagal memperbarui profil");
     } finally {
       setSaving(false);
@@ -123,9 +122,9 @@ function TeacherProfile() {
                 <IconUser size={24} />
               </div>
 
-              <div style={{ minWidth: 0 }}>
-                <strong style={{ fontSize: 16 }}>{profile.full_name}</strong>
-                <div style={{ fontSize: 13, color: "#6b7280" }}>
+              <div className="settings-account-details">
+                <strong className="settings-account-name">{profile.full_name}</strong>
+                <div className="settings-account-meta">
                   @{profile.username} &middot; {profile.teacher_code}
                 </div>
               </div>
@@ -151,14 +150,14 @@ function TeacherProfile() {
             </p>
 
             {error && (
-              <div className="form-error-message" style={{ marginBottom: 14 }}>
+              <div className="form-error-message settings-msg-gap">
                 {error}
               </div>
             )}
 
             {success && (
-              <div className="success-message" style={{ marginBottom: 14 }}>
-                <IconCheck size={14} style={{ verticalAlign: "-2px", marginRight: "4px" }} />
+              <div className="success-message settings-msg-gap">
+                <IconCheck size={14} className="settings-inline-icon" />
                 {success}
               </div>
             )}
@@ -210,14 +209,7 @@ function TeacherProfile() {
                 </div>
               </div>
 
-              <div
-                style={{
-                  marginTop: "8px",
-                  display: "flex",
-                  gap: 10,
-                  justifyContent: "flex-end",
-                }}
-              >
+              <div className="settings-form-actions">
                 <button
                   type="button"
                   className="secondary-button"
@@ -238,6 +230,8 @@ function TeacherProfile() {
 
             </form>
           </div>
+
+          <AccountPrivacyCard />
         </div>
       )}
     </>

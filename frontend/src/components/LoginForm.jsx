@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { IconEye, IconEyeOff, IconGraduationCap } from "./Icons";
+import { POJOKBERKAH_LINKS } from "../constants/pojokberkahLinks";
 import "./LoginForm.css";
 
 
@@ -61,8 +63,6 @@ function LoginForm({
 
     } catch (error) {
 
-      console.error(error);
-
       toast.error(error.message ||
         "Tidak dapat terhubung ke server");
 
@@ -113,7 +113,7 @@ function LoginForm({
           <div className="login-form-header">
             <h1 id="login-heading">Masuk ke akun Anda</h1>
             <p className="login-form-subtitle">
-              Gunakan nama pengguna dan kata sandi dari sekolah.
+              Gunakan username atau email yang terdaftar.
             </p>
           </div>
 
@@ -138,7 +138,7 @@ function LoginForm({
             <div className="login-field">
 
               <label htmlFor="login-username">
-                Nama Pengguna
+                Username atau Email
               </label>
 
               <input
@@ -152,7 +152,7 @@ function LoginForm({
                     e.target.value
                   )
                 }
-                placeholder="Masukkan nama pengguna"
+                placeholder="Masukkan username atau email"
                 autoComplete="username"
                 autoCorrect="off"
                 autoCapitalize="none"
@@ -218,14 +218,19 @@ function LoginForm({
 
           </form>
 
+          <div className="login-auth-links">
+            <Link to="/register">Daftar akun baru</Link>
+            <Link to="/lupa-password">Lupa kata sandi?</Link>
+          </div>
+
           <p className="login-help-note">
-            Lupa kata sandi atau belum memiliki akun? Hubungi guru atau
-            administrator sekolah.
+            Akun dibuatkan sekolah tanpa email? Hubungi guru atau administrator
+            sekolah bila lupa kata sandi.
           </p>
 
           <div className="login-external-links">
             <a
-              href="https://pojokberkah.online/tryout/"
+              href={POJOKBERKAH_LINKS.home}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -233,11 +238,31 @@ function LoginForm({
             </a>
             <span aria-hidden="true">·</span>
             <a
-              href="https://pojokberkah.online/tryout/bantuan/"
+              href={POJOKBERKAH_LINKS.help}
               target="_blank"
               rel="noopener noreferrer"
             >
               Bantuan
+            </a>
+            <span aria-hidden="true">·</span>
+            <Link to="/katalog">Katalog Publik</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/daftar-organisasi">Daftarkan Sekolah</Link>
+            <span aria-hidden="true">·</span>
+            <a
+              href={POJOKBERKAH_LINKS.terms}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Syarat
+            </a>
+            <span aria-hidden="true">·</span>
+            <a
+              href={POJOKBERKAH_LINKS.privacy}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Privasi
             </a>
           </div>
 

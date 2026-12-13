@@ -43,6 +43,7 @@ def get_current_user(
         sid = payload.get("sid")
         demo_token = payload.get("demo") is True
         token_role = payload.get("role")
+        token_version = payload.get("tv")
 
 
         if username is None:
@@ -83,6 +84,13 @@ def get_current_user(
     if user.role != token_role:
         raise credentials_exception
 
+    if (
+        not demo_token
+        and token_version is not None
+        and int(token_version) != int(getattr(user, "token_version", 1) or 1)
+    ):
+        raise credentials_exception
+
 
     if not user.is_active:
 
@@ -118,6 +126,10 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"}
         )
 
+    from tenant_scope import apply_rls_context, ensure_active_organization
+
+    ensure_active_organization(db, user)
+    apply_rls_context(db, user)
 
     return user
 

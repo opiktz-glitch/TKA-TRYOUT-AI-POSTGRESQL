@@ -148,6 +148,16 @@ function extractErrorMessage(data) {
 
   }
 
+  if (data.detail && typeof data.detail === "object" && !Array.isArray(data.detail)) {
+
+    if (typeof data.detail.message === "string") {
+
+      return data.detail.message;
+
+    }
+
+  }
+
 
 
   if (Array.isArray(data.detail) && data.detail.length > 0) {
@@ -426,6 +436,86 @@ export async function login(username, password) {
 
 
 
+export async function registerPublic(payload) {
+
+  return apiFetch("/api/auth/register", {
+
+    method: "POST",
+
+    body: payload,
+
+    auth: false,
+
+  });
+
+}
+
+
+
+export async function verifyEmail(token) {
+
+  return apiFetch("/api/auth/verify-email", {
+
+    method: "POST",
+
+    body: { token },
+
+    auth: false,
+
+  });
+
+}
+
+
+
+export async function resendVerification(email) {
+
+  return apiFetch("/api/auth/resend-verification", {
+
+    method: "POST",
+
+    body: { email },
+
+    auth: false,
+
+  });
+
+}
+
+
+
+export async function forgotPassword(email, turnstileToken = null) {
+
+  return apiFetch("/api/auth/forgot-password", {
+
+    method: "POST",
+
+    body: { email, turnstile_token: turnstileToken },
+
+    auth: false,
+
+  });
+
+}
+
+
+
+export async function resetPassword(token, newPassword) {
+
+  return apiFetch("/api/auth/reset-password", {
+
+    method: "POST",
+
+    body: { token, new_password: newPassword },
+
+    auth: false,
+
+  });
+
+}
+
+
+
 export async function getCurrentUser() {
 
   return apiFetch("/api/auth/me");
@@ -484,6 +574,20 @@ export async function updateMyAccountProfile(fullName) {
 
   });
 
+}
+
+export async function updateMyPrivacy(leaderboardOptOut) {
+  return apiFetch("/api/auth/privacy", {
+    method: "PATCH",
+    body: { leaderboard_opt_out: Boolean(leaderboardOptOut) },
+  });
+}
+
+export async function deleteMyAccount(password) {
+  return apiFetch("/api/auth/delete-my-account", {
+    method: "POST",
+    body: { password },
+  });
 }
 
 
@@ -2588,4 +2692,236 @@ export async function getQuestionCoverageSummary({
     params.set("only_mine", "true");
   }
   return apiFetch(`/api/questions/coverage-summary?${params.toString()}`);
+}
+
+// =====================================================
+// TAHAP 4: ORGANISASI, PENGAJUAN, GABUNG, UNDANGAN, ANGGOTA
+// =====================================================
+
+export async function getOrganizations() {
+  return apiFetch("/api/organizations");
+}
+
+export async function createOrganization(data) {
+  return apiFetch("/api/organizations", { method: "POST", body: data });
+}
+
+export async function updateOrganization(orgId, data) {
+  return apiFetch(`/api/organizations/${orgId}`, { method: "PATCH", body: data });
+}
+
+export async function rotateOrganizationCode(orgId) {
+  return apiFetch(`/api/organizations/${orgId}/rotate-code`, { method: "POST" });
+}
+
+export async function getMyOrganization() {
+  return apiFetch("/api/organizations/mine");
+}
+
+export async function updateMyOrganization(data) {
+  return apiFetch("/api/organizations/mine", { method: "PATCH", body: data });
+}
+
+export async function rotateMyOrganizationCode() {
+  return apiFetch("/api/organizations/mine/rotate-code", { method: "POST" });
+}
+
+export async function submitOrgApplication(data) {
+  return apiFetch("/api/org-applications", { method: "POST", body: data });
+}
+
+export async function getMyOrgApplications() {
+  return apiFetch("/api/org-applications/mine");
+}
+
+export async function cancelOrgApplication(appId) {
+  return apiFetch(`/api/org-applications/${appId}/cancel`, { method: "POST" });
+}
+
+export async function getModerationOrgApplications(status = "PENDING") {
+  const params = new URLSearchParams({ status });
+  return apiFetch(`/api/moderation/org-applications?${params.toString()}`);
+}
+
+export async function approveOrgApplication(appId) {
+  return apiFetch(`/api/moderation/org-applications/${appId}/approve`, { method: "POST" });
+}
+
+export async function rejectOrgApplication(appId, reason) {
+  return apiFetch(`/api/moderation/org-applications/${appId}/reject`, {
+    method: "POST",
+    body: { reason },
+  });
+}
+
+export async function joinOrganizationByCode(joinCode, note = null) {
+  return apiFetch("/api/student/join-organization", {
+    method: "POST",
+    body: { join_code: joinCode, note },
+  });
+}
+
+export async function leaveOrganization() {
+  return apiFetch("/api/student/leave-organization", { method: "POST" });
+}
+
+export async function getOrgJoinRequests(status = "PENDING") {
+  const params = new URLSearchParams({ status });
+  return apiFetch(`/api/org/join-requests?${params.toString()}`);
+}
+
+export async function approveJoinRequest(reqId) {
+  return apiFetch(`/api/org/join-requests/${reqId}/approve`, { method: "POST" });
+}
+
+export async function rejectJoinRequest(reqId) {
+  return apiFetch(`/api/org/join-requests/${reqId}/reject`, { method: "POST" });
+}
+
+export async function getOrgInvites() {
+  return apiFetch("/api/org/invites");
+}
+
+export async function createOrgInvite(data) {
+  return apiFetch("/api/org/invites", { method: "POST", body: data });
+}
+
+export async function revokeOrgInvite(inviteId) {
+  return apiFetch(`/api/org/invites/${inviteId}`, { method: "DELETE" });
+}
+
+export async function acceptOrgInvite(token) {
+  return apiFetch("/api/invites/accept", { method: "POST", body: { token } });
+}
+
+export async function getOrgMembers() {
+  return apiFetch("/api/org/members");
+}
+
+export async function updateOrgMember(memberId, data) {
+  return apiFetch(`/api/org/members/${memberId}`, { method: "PATCH", body: data });
+}
+
+export async function resetOrgMemberPassword(memberId, newPassword) {
+  return apiFetch(`/api/org/members/${memberId}/reset-password`, {
+    method: "POST",
+    body: { new_password: newPassword },
+  });
+}
+
+// =====================================================
+// TAHAP 5: KELAS & PENUGASAN TRYOUT
+// =====================================================
+
+export async function getClasses() {
+  return apiFetch("/api/classes");
+}
+
+export async function createClass(data) {
+  return apiFetch("/api/classes", { method: "POST", body: data });
+}
+
+export async function updateClass(classId, data) {
+  return apiFetch(`/api/classes/${classId}`, { method: "PATCH", body: data });
+}
+
+export async function deleteClass(classId) {
+  return apiFetch(`/api/classes/${classId}`, { method: "DELETE" });
+}
+
+export async function getClassMembers(classId) {
+  return apiFetch(`/api/classes/${classId}/members`);
+}
+
+export async function addClassMembers(classId, userIds) {
+  return apiFetch(`/api/classes/${classId}/members`, {
+    method: "POST",
+    body: { user_ids: userIds },
+  });
+}
+
+export async function removeClassMember(classId, userId) {
+  return apiFetch(`/api/classes/${classId}/members/${userId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function assignClassTeachers(classId, userIds) {
+  return apiFetch(`/api/classes/${classId}/teachers`, {
+    method: "POST",
+    body: { user_ids: userIds },
+  });
+}
+
+export async function removeClassTeacher(classId, userId) {
+  return apiFetch(`/api/classes/${classId}/teachers/${userId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getTryoutAssignments(tryoutId) {
+  return apiFetch(`/api/tryouts/${tryoutId}/assignments`);
+}
+
+export async function assignTryoutToClass(tryoutId, data) {
+  return apiFetch(`/api/tryouts/${tryoutId}/assign`, {
+    method: "POST",
+    body: data,
+  });
+}
+
+export async function deleteTryoutAssignment(tryoutId, assignmentId) {
+  return apiFetch(`/api/tryouts/${tryoutId}/assignments/${assignmentId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getClassReport(classId) {
+  return apiFetch(`/api/classes/${classId}/report`);
+}
+
+// =====================================================
+// TAHAP 6: BERBAGI KONTEN PUBLIC, MODERASI, CLONE, KATALOG
+// =====================================================
+
+export async function getPublicCatalog({
+  contentType = "all",
+  subjectId = null,
+  search = "",
+} = {}) {
+  const params = new URLSearchParams({ content_type: contentType });
+  if (subjectId) params.set("subject_id", String(subjectId));
+  if (search && search.trim()) params.set("search", search.trim());
+  return apiFetch(`/api/catalog?${params.toString()}`, { auth: false });
+}
+
+export async function submitContentPublic(contentType, contentId, note = null) {
+  return apiFetch(`/api/content/${contentType}/${contentId}/submit-public`, {
+    method: "POST",
+    body: { note },
+  });
+}
+
+export async function clonePublicContent(contentType, contentId) {
+  return apiFetch(`/api/content/${contentType}/${contentId}/clone`, {
+    method: "POST",
+  });
+}
+
+export async function getPublicModerationRequests(status = "PENDING") {
+  const params = new URLSearchParams({ status });
+  return apiFetch(`/api/moderation/public-requests?${params.toString()}`);
+}
+
+export async function approvePublicRequest(reqId) {
+  return apiFetch(`/api/moderation/public-requests/${reqId}/approve`, {
+    method: "POST",
+  });
+}
+
+export async function rejectPublicRequest(reqId, reason) {
+  return apiFetch(`/api/moderation/public-requests/${reqId}/reject`, {
+    method: "POST",
+    body: { reason },
+  });
 }

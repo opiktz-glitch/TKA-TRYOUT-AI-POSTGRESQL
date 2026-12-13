@@ -1,13 +1,14 @@
+import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import config
 import jwt
-from config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, DEMO_SECRET_KEY
+from config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, DEMO_SECRET_KEY, REFRESH_TOKEN_EXPIRE_DAYS
 from database import utc_now
 from fastapi import HTTPException
-from models import AppSetting
+from models import AppSetting, RefreshToken
 from sqlalchemy.orm import Session
 
 # ==========================================
@@ -272,6 +273,43 @@ def end_session(user) -> None:
 
     user.active_session_id = None
     user.active_session_expires_at = None
+
+
+def hash_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def generate_raw_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def bump_token_version(user) -> None:
+    user.token_version = int(getattr(user, "token_version", 1) or 1) + 1
+
+
+def issue_refresh_token(db: Session, user, device: str | None = None) -> str:
+    raw = generate_raw_token()
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=hash_token(raw),
+            device=(device or "")[:120] or None,
+            expires_at=utc_now() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+        )
+    )
+    return raw
+
+
+def revoke_all_refresh_tokens(db: Session, user_id: int) -> None:
+    now = utc_now()
+    (
+        db.query(RefreshToken)
+        .filter(
+            RefreshToken.user_id == user_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .update({"revoked_at": now}, synchronize_session=False)
+    )
 
 
 # ==========================================

@@ -212,6 +212,617 @@ def _migrate_v8_audit_log_table(
     )
 
 
+def _migrate_v9_multi_tenant_foundation(
+    conn, inspector, tables: set[str]
+) -> None:
+    # 1. Tabel organisasi, permintaan gabung, dan pengajuan organisasi
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_organization (
+                id SERIAL PRIMARY KEY,
+                slug VARCHAR(80) NOT NULL UNIQUE,
+                name VARCHAR(150) NOT NULL,
+                org_type VARCHAR(20) NOT NULL DEFAULT 'SCHOOL',
+                join_code VARCHAR(32) NULL UNIQUE,
+                plan VARCHAR(30) NOT NULL DEFAULT 'FREE',
+                is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_by INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_organization_slug ON t_organization (slug)"
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_organization_join_code ON t_organization (join_code)"
+        )
+    )
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_join_request (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES t_user(id) ON DELETE CASCADE,
+                organization_id INTEGER NOT NULL REFERENCES t_organization(id) ON DELETE CASCADE,
+                requested_role VARCHAR(20) NOT NULL DEFAULT 'SISWA',
+                status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+                note TEXT NULL,
+                reviewed_by INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                reviewed_at TIMESTAMP NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_join_request_pending_user ON t_join_request (user_id) WHERE status = 'PENDING'"
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS idx_join_request_org_status ON t_join_request (organization_id, status)"
+        )
+    )
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_org_application (
+                id SERIAL PRIMARY KEY,
+                applicant_user_id INTEGER NOT NULL REFERENCES t_user(id) ON DELETE CASCADE,
+                org_name VARCHAR(150) NOT NULL,
+                org_type VARCHAR(20) NOT NULL DEFAULT 'SCHOOL',
+                desired_slug VARCHAR(80) NULL,
+                note TEXT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+                reviewed_by INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                reviewed_at TIMESTAMP NULL,
+                reject_reason TEXT NULL,
+                created_org_id INTEGER NULL REFERENCES t_organization(id) ON DELETE SET NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_org_application_pending_user ON t_org_application (applicant_user_id) WHERE status = 'PENDING'"
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS idx_org_application_status ON t_org_application (status)"
+        )
+    )
+
+    # 2. Seed organisasi bawaan: Platform dan Sekolah Utama
+    conn.execute(
+        text(
+            """
+            INSERT INTO t_organization (slug, name, org_type, plan, is_active, created_at)
+            VALUES ('platform', 'Platform', 'PLATFORM', 'INTERNAL', TRUE, CURRENT_TIMESTAMP)
+            ON CONFLICT (slug) DO NOTHING
+            """
+        )
+    )
+    conn.execute(
+        text(
+            """
+            INSERT INTO t_organization (slug, name, org_type, plan, is_active, created_at)
+            VALUES ('sekolah-utama', 'Sekolah Utama', 'SCHOOL', 'FREE', TRUE, CURRENT_TIMESTAMP)
+            ON CONFLICT (slug) DO NOTHING
+            """
+        )
+    )
+
+    platform_id = conn.execute(
+        text("SELECT id FROM t_organization WHERE slug = 'platform'")
+    ).scalar_one()
+    default_school_id = conn.execute(
+        text("SELECT id FROM t_organization WHERE slug = 'sekolah-utama'")
+    ).scalar_one()
+
+    # 3. Tambah kolom multi-tenant pada tabel yang sudah ada (idempoten)
+    user_ddl = [
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS organization_id INTEGER NULL REFERENCES t_organization(id) ON DELETE RESTRICT",
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS email VARCHAR(255) NULL",
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS auth_provider VARCHAR(30) NOT NULL DEFAULT 'LOCAL'",
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS external_subject VARCHAR(255) NULL",
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS org_role VARCHAR(30) NULL",
+        "CREATE INDEX IF NOT EXISTS ix_t_user_organization_id ON t_user (organization_id)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_user_email_lower ON t_user (LOWER(email)) WHERE email IS NOT NULL",
+    ]
+    for stmt in user_ddl:
+        conn.execute(text(stmt))
+
+    for tbl in ("t_question", "t_tryout", "t_practice"):
+        conn.execute(
+            text(
+                f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS organization_id INTEGER NULL REFERENCES t_organization(id) ON DELETE RESTRICT"
+            )
+        )
+        conn.execute(
+            text(
+                f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS visibility VARCHAR(20) NOT NULL DEFAULT 'ORG'"
+            )
+        )
+        conn.execute(
+            text(
+                f"CREATE INDEX IF NOT EXISTS ix_{tbl}_organization_id ON {tbl} (organization_id)"
+            )
+        )
+
+    conn.execute(
+        text(
+            "ALTER TABLE t_question ADD COLUMN IF NOT EXISTS source_question_id INTEGER NULL REFERENCES t_question(id) ON DELETE SET NULL"
+        )
+    )
+
+    for tbl in ("t_attempt", "t_practice_attempt", "t_student_bookmark"):
+        conn.execute(
+            text(
+                f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS organization_id INTEGER NULL REFERENCES t_organization(id) ON DELETE RESTRICT"
+            )
+        )
+        conn.execute(
+            text(
+                f"CREATE INDEX IF NOT EXISTS ix_{tbl}_organization_id ON {tbl} (organization_id)"
+            )
+        )
+
+    audit_ddl = [
+        "ALTER TABLE t_audit_log ADD COLUMN IF NOT EXISTS organization_id INTEGER NULL REFERENCES t_organization(id) ON DELETE SET NULL",
+        "ALTER TABLE t_audit_log ADD COLUMN IF NOT EXISTS ip VARCHAR(64) NULL",
+        "ALTER TABLE t_audit_log ADD COLUMN IF NOT EXISTS meta JSONB NULL",
+        "CREATE INDEX IF NOT EXISTS ix_t_audit_log_organization_id ON t_audit_log (organization_id)",
+        "CREATE INDEX IF NOT EXISTS idx_audit_log_org_created ON t_audit_log (organization_id, created_at)",
+    ]
+    for stmt in audit_ddl:
+        conn.execute(text(stmt))
+
+    # 4. Backfill data lama ke Platform (admin utama) & Sekolah Utama (lainnya)
+    conn.execute(
+        text(
+            """
+            UPDATE t_user
+            SET is_super_admin = TRUE,
+                organization_id = :platform_id
+            WHERE UPPER(role) = 'ADMIN'
+              AND organization_id IS NULL
+            """
+        ),
+        {"platform_id": platform_id},
+    )
+    conn.execute(
+        text(
+            """
+            UPDATE t_user
+            SET organization_id = :school_id
+            WHERE organization_id IS NULL
+            """
+        ),
+        {"school_id": default_school_id},
+    )
+
+    for tbl in (
+        "t_question",
+        "t_tryout",
+        "t_practice",
+        "t_attempt",
+        "t_practice_attempt",
+        "t_student_bookmark",
+        "t_audit_log",
+    ):
+        conn.execute(
+            text(
+                f"""
+                UPDATE {tbl}
+                SET organization_id = :school_id
+                WHERE organization_id IS NULL
+                """
+            ),
+            {"school_id": default_school_id},
+        )
+
+
+def _migrate_v10_auth_email_and_sessions(
+    conn, inspector, tables: set[str]
+) -> None:
+    conn.execute(
+        text(
+            "ALTER TABLE t_organization ADD COLUMN IF NOT EXISTS join_policy VARCHAR(20) NOT NULL DEFAULT 'APPROVAL'"
+        )
+    )
+    for stmt in (
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMP NULL",
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE",
+    ):
+        conn.execute(text(stmt))
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_email_verification_token (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES t_user(id) ON DELETE CASCADE,
+                token_hash VARCHAR(128) NOT NULL UNIQUE,
+                purpose VARCHAR(30) NOT NULL DEFAULT 'VERIFY_EMAIL',
+                expires_at TIMESTAMP NOT NULL,
+                used_at TIMESTAMP NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_email_verification_token_user_id ON t_email_verification_token (user_id)"
+        )
+    )
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_email_outbox (
+                id SERIAL PRIMARY KEY,
+                to_email VARCHAR(255) NOT NULL,
+                template VARCHAR(60) NOT NULL,
+                payload JSONB NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                sent_at TIMESTAMP NULL
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_email_outbox_status ON t_email_outbox (status)"
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_email_outbox_to_email ON t_email_outbox (to_email)"
+        )
+    )
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_refresh_token (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES t_user(id) ON DELETE CASCADE,
+                token_hash VARCHAR(128) NOT NULL UNIQUE,
+                device VARCHAR(120) NULL,
+                expires_at TIMESTAMP NOT NULL,
+                revoked_at TIMESTAMP NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_refresh_token_user_id ON t_refresh_token (user_id)"
+        )
+    )
+
+
+def _migrate_v11_org_invites_and_metadata(
+    conn, inspector, tables: set[str]
+) -> None:
+    for stmt in (
+        "ALTER TABLE t_organization ADD COLUMN IF NOT EXISTS allow_public_content BOOLEAN NOT NULL DEFAULT TRUE",
+        "ALTER TABLE t_organization ADD COLUMN IF NOT EXISTS allow_content_sharing BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE t_organization ADD COLUMN IF NOT EXISTS ai_daily_limit INTEGER NULL",
+        "ALTER TABLE t_org_application ADD COLUMN IF NOT EXISTS city VARCHAR(100) NULL",
+        "ALTER TABLE t_org_application ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(30) NULL",
+        "ALTER TABLE t_org_application ADD COLUMN IF NOT EXISTS estimated_members INTEGER NULL",
+    ):
+        conn.execute(text(stmt))
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_org_invite (
+                id SERIAL PRIMARY KEY,
+                organization_id INTEGER NOT NULL REFERENCES t_organization(id) ON DELETE CASCADE,
+                token_hash VARCHAR(128) NOT NULL UNIQUE,
+                role VARCHAR(20) NOT NULL DEFAULT 'SISWA',
+                invited_email VARCHAR(255) NULL,
+                max_uses INTEGER NOT NULL DEFAULT 1,
+                used_count INTEGER NOT NULL DEFAULT 0,
+                expires_at TIMESTAMP NOT NULL,
+                created_by INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                revoked_at TIMESTAMP NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_org_invite_organization_id ON t_org_invite (organization_id)"
+        )
+    )
+
+
+def _migrate_v12_classes_and_assignments(
+    conn, inspector, tables: set[str]
+) -> None:
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_class (
+                id SERIAL PRIMARY KEY,
+                organization_id INTEGER NOT NULL REFERENCES t_organization(id) ON DELETE CASCADE,
+                name VARCHAR(100) NOT NULL,
+                academic_year VARCHAR(30) NULL,
+                is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_by INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text("CREATE INDEX IF NOT EXISTS ix_t_class_organization_id ON t_class (organization_id)")
+    )
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_class_member (
+                id SERIAL PRIMARY KEY,
+                class_id INTEGER NOT NULL REFERENCES t_class(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES t_user(id) ON DELETE CASCADE,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_class_member UNIQUE (class_id, user_id)
+            )
+            """
+        )
+    )
+    conn.execute(
+        text("CREATE INDEX IF NOT EXISTS ix_t_class_member_user_id ON t_class_member (user_id)")
+    )
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_class_teacher (
+                id SERIAL PRIMARY KEY,
+                class_id INTEGER NOT NULL REFERENCES t_class(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES t_user(id) ON DELETE CASCADE,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_class_teacher UNIQUE (class_id, user_id)
+            )
+            """
+        )
+    )
+    conn.execute(
+        text("CREATE INDEX IF NOT EXISTS ix_t_class_teacher_user_id ON t_class_teacher (user_id)")
+    )
+
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_tryout_assignment (
+                id SERIAL PRIMARY KEY,
+                tryout_id INTEGER NOT NULL REFERENCES t_tryout(id) ON DELETE CASCADE,
+                class_id INTEGER NOT NULL REFERENCES t_class(id) ON DELETE CASCADE,
+                organization_id INTEGER NOT NULL REFERENCES t_organization(id) ON DELETE CASCADE,
+                start_at TIMESTAMP NULL,
+                end_at TIMESTAMP NULL,
+                max_attempts INTEGER NULL,
+                created_by INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_tryout_class_assignment UNIQUE (tryout_id, class_id)
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_tryout_assignment_org_id ON t_tryout_assignment (organization_id)"
+        )
+    )
+
+
+def _migrate_v13_content_sharing_and_moderation(
+    conn, inspector, tables: set[str]
+) -> None:
+    conn.execute(
+        text(
+            "ALTER TABLE t_tryout ADD COLUMN IF NOT EXISTS source_tryout_id INTEGER NULL REFERENCES t_tryout(id) ON DELETE SET NULL"
+        )
+    )
+    conn.execute(
+        text(
+            "ALTER TABLE t_practice ADD COLUMN IF NOT EXISTS source_practice_id INTEGER NULL REFERENCES t_practice(id) ON DELETE SET NULL"
+        )
+    )
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_content_share_request (
+                id SERIAL PRIMARY KEY,
+                organization_id INTEGER NOT NULL REFERENCES t_organization(id) ON DELETE CASCADE,
+                content_type VARCHAR(20) NOT NULL,
+                content_id INTEGER NOT NULL,
+                requested_by INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                note TEXT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+                reviewed_by INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                reviewed_at TIMESTAMP NULL,
+                reject_reason TEXT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_t_content_share_request_org_id ON t_content_share_request (organization_id)"
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS idx_share_req_type_status ON t_content_share_request (content_type, status)"
+        )
+    )
+
+
+def _migrate_v14_ai_quota_and_privacy(
+    conn, inspector, tables: set[str]
+) -> None:
+    conn.execute(
+        text(
+            "ALTER TABLE t_user ADD COLUMN IF NOT EXISTS leaderboard_opt_out BOOLEAN NOT NULL DEFAULT FALSE"
+        )
+    )
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS t_ai_usage_log (
+                id SERIAL PRIMARY KEY,
+                organization_id INTEGER NOT NULL REFERENCES t_organization(id) ON DELETE CASCADE,
+                user_id INTEGER NULL REFERENCES t_user(id) ON DELETE SET NULL,
+                action VARCHAR(50) NOT NULL DEFAULT 'GENERATE',
+                usage_date DATE NOT NULL DEFAULT CURRENT_DATE,
+                count INTEGER NOT NULL DEFAULT 1,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS idx_ai_usage_org_date ON t_ai_usage_log (organization_id, usage_date)"
+        )
+    )
+
+
+RLS_CONTENT_TABLES: tuple[str, ...] = (
+    "t_question",
+    "t_tryout",
+    "t_practice",
+)
+
+RLS_ORG_TABLES: tuple[str, ...] = (
+    "t_join_request",
+    "t_org_invite",
+    "t_class",
+    "t_tryout_assignment",
+    "t_content_share_request",
+    "t_ai_usage_log",
+    "t_practice_attempt",
+    "t_attempt",
+    "t_student_bookmark",
+    "t_audit_log",
+)
+
+
+def _migrate_v15_postgresql_rls(conn, inspector, tables: set[str]) -> None:
+    """Aktifkan PostgreSQL Row-Level Security (RLS) pada tabel ber-organization_id.
+
+    Catatan keamanan:
+    - Kebijakan aktif saat `app.rls_enforced = 'true'` (di-set transaction-local
+      oleh `apply_rls_context()` di `get_current_user`).
+    - Super Admin (`app.is_super_admin = 'true'`) mendapat akses lintas organisasi.
+    - Tabel konten (`t_question`, `t_tryout`, `t_practice`) mengizinkan SELECT pada
+      konten `PUBLIC`, sementara INSERT/UPDATE/DELETE tetap dibatasi ke `current_org`.
+    """
+    if conn.dialect.name != "postgresql":
+        return
+
+    current_org_expr = (
+        "organization_id = NULLIF(current_setting('app.current_org', true), '')::integer"
+    )
+    bypass_or_super = (
+        "current_setting('app.rls_enforced', true) IS DISTINCT FROM 'true' "
+        "OR current_setting('app.is_super_admin', true) = 'true'"
+    )
+
+    for tbl in RLS_CONTENT_TABLES:
+        if tbl not in tables:
+            continue
+        conn.execute(text(f"ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY"))
+        conn.execute(text(f"ALTER TABLE {tbl} FORCE ROW LEVEL SECURITY"))
+
+        conn.execute(text(f"DROP POLICY IF EXISTS tka_rls_select ON {tbl}"))
+        conn.execute(text(f"DROP POLICY IF EXISTS tka_rls_insert ON {tbl}"))
+        conn.execute(text(f"DROP POLICY IF EXISTS tka_rls_update ON {tbl}"))
+        conn.execute(text(f"DROP POLICY IF EXISTS tka_rls_delete ON {tbl}"))
+
+        conn.execute(
+            text(
+                f"""
+                CREATE POLICY tka_rls_select ON {tbl}
+                FOR SELECT
+                USING ({bypass_or_super} OR visibility = 'PUBLIC' OR {current_org_expr})
+                """
+            )
+        )
+        conn.execute(
+            text(
+                f"""
+                CREATE POLICY tka_rls_insert ON {tbl}
+                FOR INSERT
+                WITH CHECK ({bypass_or_super} OR {current_org_expr})
+                """
+            )
+        )
+        conn.execute(
+            text(
+                f"""
+                CREATE POLICY tka_rls_update ON {tbl}
+                FOR UPDATE
+                USING ({bypass_or_super} OR {current_org_expr})
+                WITH CHECK ({bypass_or_super} OR {current_org_expr})
+                """
+            )
+        )
+        conn.execute(
+            text(
+                f"""
+                CREATE POLICY tka_rls_delete ON {tbl}
+                FOR DELETE
+                USING ({bypass_or_super} OR {current_org_expr})
+                """
+            )
+        )
+
+    for tbl in RLS_ORG_TABLES:
+        if tbl not in tables:
+            continue
+        conn.execute(text(f"ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY"))
+        conn.execute(text(f"ALTER TABLE {tbl} FORCE ROW LEVEL SECURITY"))
+
+        conn.execute(text(f"DROP POLICY IF EXISTS tka_rls_all ON {tbl}"))
+        conn.execute(
+            text(
+                f"""
+                CREATE POLICY tka_rls_all ON {tbl}
+                FOR ALL
+                USING ({bypass_or_super} OR {current_org_expr})
+                WITH CHECK ({bypass_or_super} OR {current_org_expr})
+                """
+            )
+        )
+
+
 MIGRATIONS: list[dict[str, object]] = [
     {
         "version": 1,
@@ -252,6 +863,41 @@ MIGRATIONS: list[dict[str, object]] = [
         "version": 8,
         "description": "Tabel audit log aktivitas admin/guru (t_audit_log)",
         "apply": _migrate_v8_audit_log_table,
+    },
+    {
+        "version": 9,
+        "description": "Fondasi multi-tenant: t_organization, t_join_request, t_org_application, kolom tenant & backfill",
+        "apply": _migrate_v9_multi_tenant_foundation,
+    },
+    {
+        "version": 10,
+        "description": "Auth publik & email: token_version, verifikasi email, t_email_outbox, t_refresh_token",
+        "apply": _migrate_v10_auth_email_and_sessions,
+    },
+    {
+        "version": 11,
+        "description": "Undangan organisasi (t_org_invite) dan metadata pengajuan/kebijakan organisasi",
+        "apply": _migrate_v11_org_invites_and_metadata,
+    },
+    {
+        "version": 12,
+        "description": "Kelas (t_class, t_class_member, t_class_teacher) dan penugasan tryout (t_tryout_assignment)",
+        "apply": _migrate_v12_classes_and_assignments,
+    },
+    {
+        "version": 13,
+        "description": "Berbagi konten PUBLIC, moderasi (t_content_share_request), dan pelacakan clone",
+        "apply": _migrate_v13_content_sharing_and_moderation,
+    },
+    {
+        "version": 14,
+        "description": "Kuota AI per organisasi (t_ai_usage_log) dan privasi leaderboard_opt_out",
+        "apply": _migrate_v14_ai_quota_and_privacy,
+    },
+    {
+        "version": 15,
+        "description": "PostgreSQL Row-Level Security (RLS) pada tabel ber-organization_id",
+        "apply": _migrate_v15_postgresql_rls,
     },
 ]
 

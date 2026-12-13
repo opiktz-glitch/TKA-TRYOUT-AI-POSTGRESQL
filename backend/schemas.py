@@ -53,6 +53,20 @@ class UserResponse(BaseModel):
 
     is_active: bool
 
+    organization_id: int | None = None
+
+    is_super_admin: bool = False
+
+    org_role: str | None = None
+
+    email: str | None = None
+
+    email_verified_at: datetime | None = None
+
+    must_change_password: bool = False
+
+    leaderboard_opt_out: bool = False
+
     class Config:
         from_attributes = True
 
@@ -77,6 +91,41 @@ class LoginResponse(BaseModel):
     access_token: str | None = None
 
     token_type: str | None = None
+
+    refresh_token: str | None = None
+
+    email_verified: bool = True
+
+
+class RegisterRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=150)
+    email: str = Field(..., min_length=5, max_length=255)
+    password: str = Field(..., min_length=8, max_length=128)
+    agree_terms: bool = False
+    turnstile_token: str | None = None
+    join_code: str | None = Field(default=None, max_length=32)
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=256)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: str | None = Field(default=None, max_length=255)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=255)
+    turnstile_token: str | None = None
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=256)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(..., min_length=10, max_length=256)
     
 
 # ==========================================
@@ -1123,6 +1172,11 @@ class DbSchemaStatusResponse(BaseModel):
     target_version: int
     needs_update: bool
     pending_migrations: list[PendingMigrationItem] = Field(default_factory=list)
+    db_host: str | None = None
+    db_port: int | None = None
+    db_name: str | None = None
+    db_engine_version: str | None = None
+    app_mode: str | None = None
 
 
 class DbSchemaUpdateResponse(BaseModel):

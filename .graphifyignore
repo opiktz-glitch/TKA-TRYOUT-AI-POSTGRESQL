@@ -1,0 +1,16 @@
+# Kecualikan file gambar/ikon agar graf Graphify fokus pada kode & dokumen arsitektur
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.svg
+*.ico
+*.gif
+
+# Kecualikan skill/aturan agen eksternal (.agents) dan log lint sementara
+.agents/
+frontend/lint*.txt
+frontend/linter_output.txt
+
+# Kecualikan file .sql (tree_sitter_sql tidak terpasang)
+*.sql

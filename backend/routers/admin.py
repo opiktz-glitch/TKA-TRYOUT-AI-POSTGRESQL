@@ -22,6 +22,7 @@ from models import (
     User,
 )
 from roles import Role
+from tenant_scope import apply_org_filter
 from sqlalchemy import func, or_, text, case
 from sqlalchemy.orm import Session
 
@@ -43,13 +44,13 @@ def admin_dashboard(
     # Top Siswa & Paket Tryout Populer
     # --------------------------------------------------------
     completed_attempts = (
-        db.query(Attempt)
+        apply_org_filter(db.query(Attempt), Attempt, current_user)
         .filter(Attempt.status.in_(["SUBMITTED", "FINISHED"]))
         .all()
     )
-    tryout_map = {t.id: t for t in db.query(Tryout).all()}
+    tryout_map = {t.id: t for t in apply_org_filter(db.query(Tryout), Tryout, current_user).all()}
     results_by_attempt = {r.attempt_id: r for r in db.query(Result).all()}
-    users_by_id = {u.id: u for u in demo_safe_user_query(db).all()}
+    users_by_id = {u.id: u for u in apply_org_filter(demo_safe_user_query(db), User, current_user).all()}
 
     popular_tryouts = []
     tryout_attempt_counts = defaultdict(int)
@@ -322,28 +323,35 @@ def get_admin_dashboard_summary(
     current_user: User = Depends(require_role(Role.ADMIN, Role.DEMO_VIEWER)),
 ):
 
-    total_students = db.query(Student).count()
-    total_tryouts = db.query(Tryout).count()
+    total_students = (
+        apply_org_filter(
+            db.query(Student).join(User, User.id == Student.user_id),
+            User,
+            current_user,
+        )
+        .count()
+    )
+    total_tryouts = apply_org_filter(db.query(Tryout), Tryout, current_user).count()
     active_tryouts = (
-        db.query(Tryout)
+        apply_org_filter(db.query(Tryout), Tryout, current_user)
         .filter(Tryout.is_active == True)
         .count()
     )
 
     published_practices = (
-        db.query(Practice)
+        apply_org_filter(db.query(Practice), Practice, current_user)
         .filter(Practice.status == "PUBLISHED")
         .count()
     )
 
     draft_practices = (
-        db.query(Practice)
+        apply_org_filter(db.query(Practice), Practice, current_user)
         .filter(Practice.status == "DRAFT")
         .count()
     )
 
     practice_attempts_completed = (
-        db.query(PracticeAttempt)
+        apply_org_filter(db.query(PracticeAttempt), PracticeAttempt, current_user)
         .filter(PracticeAttempt.status == "COMPLETED")
         .count()
     )
@@ -366,10 +374,14 @@ def get_admin_dashboard_summary(
     )
 
     grouped_counts = (
-        db.query(
-            Question.subject_id,
-            Question.difficulty,
-            func.count(Question.id),
+        apply_org_filter(
+            db.query(
+                Question.subject_id,
+                Question.difficulty,
+                func.count(Question.id),
+            ),
+            Question,
+            current_user,
         )
         .filter(Question.is_active == True)
         .group_by(Question.subject_id, Question.difficulty)
@@ -382,10 +394,14 @@ def get_admin_dashboard_summary(
     )
 
     subject_metrics_rows = (
-        db.query(
-            Question.subject_id,
-            func.sum(case((Question.image_data.is_not(None), 1), else_=0)),
-            func.sum(case((~used_in_tryout, 1), else_=0))
+        apply_org_filter(
+            db.query(
+                Question.subject_id,
+                func.sum(case((Question.image_data.is_not(None), 1), else_=0)),
+                func.sum(case((~used_in_tryout, 1), else_=0)),
+            ),
+            Question,
+            current_user,
         )
         .filter(Question.is_active == True)
         .group_by(Question.subject_id)
@@ -409,8 +425,12 @@ def get_admin_dashboard_summary(
 
 
     unused_questions = (
-        db.query(func.count(Question.id))
-        .join(Subject, Subject.id == Question.subject_id)
+        apply_org_filter(
+            db.query(func.count(Question.id))
+            .join(Subject, Subject.id == Question.subject_id),
+            Question,
+            current_user,
+        )
         .filter(
             Question.is_active == True,
             Subject.is_active == True,
@@ -420,11 +440,15 @@ def get_admin_dashboard_summary(
     ) or 0
 
     source_rows = (
-        db.query(
-            func.upper(func.coalesce(Question.source, "MANUAL")),
-            func.count(Question.id),
+        apply_org_filter(
+            db.query(
+                func.upper(func.coalesce(Question.source, "MANUAL")),
+                func.count(Question.id),
+            )
+            .join(Subject, Subject.id == Question.subject_id),
+            Question,
+            current_user,
         )
-        .join(Subject, Subject.id == Question.subject_id)
         .filter(
             Question.is_active == True,
             Subject.is_active == True,
@@ -454,13 +478,17 @@ def get_admin_dashboard_summary(
     # ------------------------------------------------------------
 
     tryouts_with_inactive_rows = (
-        db.query(
-            Tryout.id,
-            Tryout.title,
-            func.count(TryoutQuestion.id),
+        apply_org_filter(
+            db.query(
+                Tryout.id,
+                Tryout.title,
+                func.count(TryoutQuestion.id),
+            )
+            .join(TryoutQuestion, TryoutQuestion.tryout_id == Tryout.id)
+            .join(Question, Question.id == TryoutQuestion.question_id),
+            Tryout,
+            current_user,
         )
-        .join(TryoutQuestion, TryoutQuestion.tryout_id == Tryout.id)
-        .join(Question, Question.id == TryoutQuestion.question_id)
         .filter(
             Tryout.is_active == True,
             Question.is_active == False,
@@ -471,8 +499,12 @@ def get_admin_dashboard_summary(
     )
 
     questions_without_explanation = (
-        db.query(func.count(Question.id))
-        .join(Subject, Subject.id == Question.subject_id)
+        apply_org_filter(
+            db.query(func.count(Question.id))
+            .join(Subject, Subject.id == Question.subject_id),
+            Question,
+            current_user,
+        )
         .filter(
             Question.is_active == True,
             Subject.is_active == True,
@@ -485,9 +517,13 @@ def get_admin_dashboard_summary(
     ) or 0
 
     image_count, image_bytes = (
-        db.query(
-            func.count(Question.id),
-            func.coalesce(func.sum(func.length(Question.image_data)), 0),
+        apply_org_filter(
+            db.query(
+                func.count(Question.id),
+                func.coalesce(func.sum(func.length(Question.image_data)), 0),
+            ),
+            Question,
+            current_user,
         )
         .filter(Question.image_data.is_not(None))
         .one()
@@ -495,14 +531,14 @@ def get_admin_dashboard_summary(
 
     question_table_bytes = _get_question_table_bytes(db)
 
-    completed_attempts = db.query(Attempt).filter(Attempt.status != "IN_PROGRESS").all()
-    tryout_map = {t.id: t for t in db.query(Tryout).all()}
+    completed_attempts = apply_org_filter(db.query(Attempt), Attempt, current_user).filter(Attempt.status != "IN_PROGRESS").all()
+    tryout_map = {t.id: t for t in apply_org_filter(db.query(Tryout), Tryout, current_user).all()}
     attempt_ids = [a.id for a in completed_attempts]
     results_by_attempt = {}
     if attempt_ids:
         results = db.query(Result).filter(Result.attempt_id.in_(attempt_ids)).all()
         results_by_attempt = {r.attempt_id: r for r in results}
-    users_by_id = {u.id: u for u in demo_safe_user_query(db).all()}
+    users_by_id = {u.id: u for u in apply_org_filter(demo_safe_user_query(db), User, current_user).all()}
 
 
     # --------------------------------------------------------
@@ -620,18 +656,22 @@ def get_admin_live_summary(
     now_utc = utc_now()
 
     in_progress_rows = (
-        db.query(
-            Attempt.student_id,
-            Attempt.started_at,
-            Tryout.duration_minutes,
+        apply_org_filter(
+            db.query(
+                Attempt.student_id,
+                Attempt.started_at,
+                Tryout.duration_minutes,
+            )
+            .join(Tryout, Tryout.id == Attempt.tryout_id),
+            Attempt,
+            current_user,
         )
-        .join(Tryout, Tryout.id == Attempt.tryout_id)
         .filter(Attempt.status == "IN_PROGRESS")
         .all()
     )
 
     finished_today = (
-        db.query(func.count(Attempt.id))
+        apply_org_filter(db.query(func.count(Attempt.id)), Attempt, current_user)
         .filter(
             Attempt.status != "IN_PROGRESS",
             Attempt.finished_at >= _start_of_today_wib_as_utc(now_utc),
@@ -639,14 +679,14 @@ def get_admin_live_summary(
         .scalar()
     ) or 0
 
-    completed_attempts = db.query(Attempt).filter(Attempt.status != "IN_PROGRESS").all()
-    tryout_map = {t.id: t for t in db.query(Tryout).all()}
+    completed_attempts = apply_org_filter(db.query(Attempt), Attempt, current_user).filter(Attempt.status != "IN_PROGRESS").all()
+    tryout_map = {t.id: t for t in apply_org_filter(db.query(Tryout), Tryout, current_user).all()}
     attempt_ids = [a.id for a in completed_attempts]
     results_by_attempt = {}
     if attempt_ids:
         results = db.query(Result).filter(Result.attempt_id.in_(attempt_ids)).all()
         results_by_attempt = {r.attempt_id: r for r in results}
-    users_by_id = {u.id: u for u in demo_safe_user_query(db).all()}
+    users_by_id = {u.id: u for u in apply_org_filter(demo_safe_user_query(db), User, current_user).all()}
 
 
     # --------------------------------------------------------
@@ -715,10 +755,24 @@ def get_admin_report_overview(
     # Statistik dasar
     # --------------------------------------------------------
 
-    total_students = db.query(Student).count()
-    total_teachers = db.query(Teacher).count()
+    total_students = (
+        apply_org_filter(
+            db.query(Student).join(User, User.id == Student.user_id),
+            User,
+            current_user,
+        )
+        .count()
+    )
+    total_teachers = (
+        apply_org_filter(
+            db.query(Teacher).join(User, User.id == Teacher.user_id),
+            User,
+            current_user,
+        )
+        .count()
+    )
 
-    tryouts_all = db.query(Tryout).all()
+    tryouts_all = apply_org_filter(db.query(Tryout), Tryout, current_user).all()
     tryout_map = {t.id: t for t in tryouts_all}
 
     if subject_id is not None or kelas_filter is not None:
@@ -734,7 +788,7 @@ def get_admin_report_overview(
     else:
         total_tryouts = len(tryouts_all)
 
-    attempt_query = db.query(Attempt).filter(Attempt.status != "IN_PROGRESS")
+    attempt_query = apply_org_filter(db.query(Attempt), Attempt, current_user).filter(Attempt.status != "IN_PROGRESS")
     if start_dt is not None:
         attempt_query = attempt_query.filter(
             func.coalesce(Attempt.submitted_at, Attempt.started_at) >= start_dt
@@ -1094,13 +1148,13 @@ def get_admin_report_overview(
     # Ringkasan Partisipasi Latihan Mandiri (terpisah dari Tryout)
     # --------------------------------------------------------
 
-    practice_query = db.query(Practice).filter(Practice.status == "PUBLISHED")
+    practice_query = apply_org_filter(db.query(Practice), Practice, current_user).filter(Practice.status == "PUBLISHED")
     if subject_id is not None:
         practice_query = practice_query.filter(Practice.subject_id == subject_id)
     published_practices = practice_query.all()
     published_practice_map = {p.id: p for p in published_practices}
 
-    practice_attempt_query = db.query(PracticeAttempt).filter(
+    practice_attempt_query = apply_org_filter(db.query(PracticeAttempt), PracticeAttempt, current_user).filter(
         PracticeAttempt.status == "COMPLETED"
     )
     if published_practice_map:
@@ -1163,7 +1217,7 @@ def get_admin_report_overview(
     }
     kelas_set.update(
         str(row[0]).strip()
-        for row in db.query(Question.kelas)
+        for row in apply_org_filter(db.query(Question.kelas), Question, current_user)
         .filter(Question.kelas.isnot(None))
         .distinct()
         .all()
@@ -1208,7 +1262,7 @@ def get_admin_audit_logs(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN)),
 ):
-    query = db.query(AuditLog)
+    query = apply_org_filter(db.query(AuditLog), AuditLog, current_user)
     if action and action.strip():
         query = query.filter(AuditLog.action == action.strip())
     if search and search.strip():

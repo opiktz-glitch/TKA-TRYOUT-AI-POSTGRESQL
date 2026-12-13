@@ -5,6 +5,7 @@ from roles import Role
 from sqlalchemy import (
     Boolean,
     Column,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -16,7 +17,133 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
+
+
+# =========================================================
+# ORGANIZATION (MULTI-TENANT)
+# =========================================================
+
+class Organization(Base):
+    __tablename__ = "t_organization"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String(80), unique=True, nullable=False, index=True)
+    name = Column(String(150), nullable=False)
+    org_type = Column(String(20), nullable=False, default="SCHOOL")
+    join_code = Column(String(32), unique=True, nullable=True, index=True)
+    join_policy = Column(
+        String(20),
+        nullable=False,
+        default="APPROVAL",
+        server_default=text("'APPROVAL'"),
+    )
+    allow_public_content = Column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
+    allow_content_sharing = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+    ai_daily_limit = Column(Integer, nullable=True)
+    plan = Column(String(30), nullable=False, default="FREE")
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_by = Column(
+        Integer,
+        ForeignKey("t_user.id", ondelete="SET NULL", use_alter=True, name="fk_org_created_by"),
+        nullable=True,
+    )
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+
+class JoinRequest(Base):
+    __tablename__ = "t_join_request"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("t_user.id", ondelete="CASCADE"), nullable=False)
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    requested_role = Column(String(20), nullable=False, default="SISWA")
+    status = Column(String(20), nullable=False, default="PENDING")
+    note = Column(Text, nullable=True)
+    reviewed_by = Column(Integer, ForeignKey("t_user.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (
+        Index(
+            "uq_join_request_pending_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'PENDING'"),
+        ),
+        Index("idx_join_request_org_status", "organization_id", "status"),
+    )
+
+
+class OrgApplication(Base):
+    __tablename__ = "t_org_application"
+
+    id = Column(Integer, primary_key=True, index=True)
+    applicant_user_id = Column(Integer, ForeignKey("t_user.id", ondelete="CASCADE"), nullable=False)
+    org_name = Column(String(150), nullable=False)
+    org_type = Column(String(20), nullable=False, default="SCHOOL")
+    desired_slug = Column(String(80), nullable=True)
+    city = Column(String(100), nullable=True)
+    whatsapp = Column(String(30), nullable=True)
+    estimated_members = Column(Integer, nullable=True)
+    note = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False, default="PENDING")
+    reviewed_by = Column(Integer, ForeignKey("t_user.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    reject_reason = Column(Text, nullable=True)
+    created_org_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (
+        Index(
+            "uq_org_application_pending_user",
+            "applicant_user_id",
+            unique=True,
+            postgresql_where=text("status = 'PENDING'"),
+        ),
+        Index("idx_org_application_status", "status"),
+    )
+
+
+class OrgInvite(Base):
+    __tablename__ = "t_org_invite"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token_hash = Column(String(128), unique=True, nullable=False, index=True)
+    role = Column(String(20), nullable=False, default="SISWA")
+    invited_email = Column(String(255), nullable=True)
+    max_uses = Column(Integer, nullable=False, default=1)
+    used_count = Column(Integer, nullable=False, default=0)
+    expires_at = Column(DateTime, nullable=False)
+    created_by = Column(Integer, ForeignKey("t_user.id", ondelete="SET NULL"), nullable=True)
+    revoked_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
 
 # =========================================================
 # USER
@@ -75,6 +202,242 @@ class User(Base):
     active_session_expires_at = Column(
         DateTime,
         nullable=True
+    )
+
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+
+    is_super_admin = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+
+    email = Column(
+        String(255),
+        nullable=True,
+    )
+
+    auth_provider = Column(
+        String(30),
+        nullable=False,
+        default="LOCAL",
+        server_default=text("'LOCAL'"),
+    )
+
+    external_subject = Column(
+        String(255),
+        nullable=True,
+    )
+
+    org_role = Column(
+        String(30),
+        nullable=True,
+    )
+
+    email_verified_at = Column(
+        DateTime,
+        nullable=True,
+    )
+
+    token_version = Column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default=text("1"),
+    )
+
+    must_change_password = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+
+    leaderboard_opt_out = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_user_email_lower",
+            text("LOWER(email)"),
+            unique=True,
+            postgresql_where=text("email IS NOT NULL"),
+        ),
+    )
+
+
+# =========================================================
+# EMAIL VERIFICATION, OUTBOX, & REFRESH TOKENS (TAHAP 3)
+# =========================================================
+
+
+class EmailVerificationToken(Base):
+    __tablename__ = "t_email_verification_token"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("t_user.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(128), unique=True, nullable=False, index=True)
+    purpose = Column(String(30), nullable=False, default="VERIFY_EMAIL")
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+
+class EmailOutbox(Base):
+    __tablename__ = "t_email_outbox"
+
+    id = Column(Integer, primary_key=True, index=True)
+    to_email = Column(String(255), nullable=False, index=True)
+    template = Column(String(60), nullable=False)
+    payload = Column(JSONB, nullable=True)
+    status = Column(String(20), nullable=False, default="PENDING", index=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    last_error = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+    sent_at = Column(DateTime, nullable=True)
+
+
+class RefreshToken(Base):
+    __tablename__ = "t_refresh_token"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("t_user.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(128), unique=True, nullable=False, index=True)
+    device = Column(String(120), nullable=True)
+    expires_at = Column(DateTime, nullable=False)
+    revoked_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+
+# =========================================================
+# KELAS & PENUGASAN TRYOUT (TAHAP 5)
+# =========================================================
+
+
+class OrgClass(Base):
+    __tablename__ = "t_class"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name = Column(String(100), nullable=False)
+    academic_year = Column(String(30), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_by = Column(Integer, ForeignKey("t_user.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+
+class ClassMember(Base):
+    __tablename__ = "t_class_member"
+
+    id = Column(Integer, primary_key=True, index=True)
+    class_id = Column(Integer, ForeignKey("t_class.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("t_user.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (
+        UniqueConstraint("class_id", "user_id", name="uq_class_member"),
+    )
+
+
+class ClassTeacher(Base):
+    __tablename__ = "t_class_teacher"
+
+    id = Column(Integer, primary_key=True, index=True)
+    class_id = Column(Integer, ForeignKey("t_class.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("t_user.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (
+        UniqueConstraint("class_id", "user_id", name="uq_class_teacher"),
+    )
+
+
+class TryoutAssignment(Base):
+    __tablename__ = "t_tryout_assignment"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tryout_id = Column(Integer, ForeignKey("t_tryout.id", ondelete="CASCADE"), nullable=False, index=True)
+    class_id = Column(Integer, ForeignKey("t_class.id", ondelete="CASCADE"), nullable=False, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    start_at = Column(DateTime, nullable=True)
+    end_at = Column(DateTime, nullable=True)
+    max_attempts = Column(Integer, nullable=True)
+    created_by = Column(Integer, ForeignKey("t_user.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (
+        UniqueConstraint("tryout_id", "class_id", name="uq_tryout_class_assignment"),
+    )
+
+
+# =========================================================
+# BERBAGI KONTEN & MODERASI PUBLIC (TAHAP 6)
+# =========================================================
+
+
+class ContentShareRequest(Base):
+    __tablename__ = "t_content_share_request"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    content_type = Column(String(20), nullable=False)
+    content_id = Column(Integer, nullable=False)
+    requested_by = Column(Integer, ForeignKey("t_user.id", ondelete="SET NULL"), nullable=True)
+    note = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False, default="PENDING", index=True)
+    reviewed_by = Column(Integer, ForeignKey("t_user.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    reject_reason = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (
+        Index("idx_share_req_type_status", "content_type", "status"),
+    )
+
+
+class AiUsageLog(Base):
+    __tablename__ = "t_ai_usage_log"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = Column(Integer, ForeignKey("t_user.id", ondelete="SET NULL"), nullable=True)
+    action = Column(String(50), nullable=False, default="GENERATE")
+    usage_date = Column(Date, nullable=False, index=True)
+    count = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+
+    __table_args__ = (
+        Index("idx_ai_usage_org_date", "organization_id", "usage_date"),
     )
 
 
@@ -351,6 +714,26 @@ class Question(Base):
         nullable=True
     )
 
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+
+    visibility = Column(
+        String(20),
+        nullable=False,
+        default="ORG",
+        server_default=text("'ORG'"),
+    )
+
+    source_question_id = Column(
+        Integer,
+        ForeignKey("t_question.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
     @property
     def has_image(self) -> bool:
         """Dipakai QuestionResponse (lihat schemas.py) -- list/detail
@@ -508,10 +891,27 @@ class Tryout(Base):
         nullable=True
     )
 
-    created_at = Column(
-        DateTime,
-        default=utc_now
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
     )
+
+    visibility = Column(
+        String(20),
+        nullable=False,
+        default="ORG",
+        server_default=text("'ORG'"),
+    )
+
+    source_tryout_id = Column(
+        Integer,
+        ForeignKey("t_tryout.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    created_at = Column(DateTime, default=utc_now)
 
 
 # =========================================================
@@ -576,6 +976,23 @@ class Practice(Base):
     status = Column(String(20), nullable=False, default="DRAFT")
     shuffle_questions = Column(Boolean, nullable=False, default=True)
     shuffle_options = Column(Boolean, nullable=False, default=False)
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    visibility = Column(
+        String(20),
+        nullable=False,
+        default="ORG",
+        server_default=text("'ORG'"),
+    )
+    source_practice_id = Column(
+        Integer,
+        ForeignKey("t_practice.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     created_at = Column(DateTime, nullable=False, default=utc_now)
     updated_at = Column(DateTime, nullable=False, default=utc_now, onupdate=utc_now)
 
@@ -630,6 +1047,12 @@ class PracticeAttempt(Base):
     unanswered_count = Column(Integer, nullable=False, default=0)
     started_at = Column(DateTime, nullable=False, default=utc_now)
     finished_at = Column(DateTime, nullable=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
 
     __table_args__ = (
         Index(
@@ -729,6 +1152,13 @@ class Attempt(Base):
         Integer,
         default=0,
         nullable=False
+    )
+
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
     )
 
     created_at = Column(
@@ -994,6 +1424,13 @@ class StudentQuestionBookmark(Base):
         nullable=False,
     )
 
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+
     created_at = Column(
         DateTime,
         default=utc_now,
@@ -1028,9 +1465,22 @@ class AuditLog(Base):
     target_id = Column(String(64), nullable=True)
     detail = Column(Text, nullable=True)
 
+    organization_id = Column(
+        Integer,
+        ForeignKey("t_organization.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    ip = Column(String(64), nullable=True)
+    meta = Column(JSONB, nullable=True)
+
     created_at = Column(
         DateTime,
         default=utc_now,
         nullable=False,
         index=True,
+    )
+
+    __table_args__ = (
+        Index("idx_audit_log_org_created", "organization_id", "created_at"),
     )

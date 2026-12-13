@@ -6,6 +6,7 @@ import ai_providers
 import curriculum_catalog
 import document_parser
 import image_service
+from ai_quota import enforce_ai_daily_quota
 from audit_log import record_audit_log
 from database import get_db
 from dependencies import require_role
@@ -23,6 +24,14 @@ from models import (
     User,
 )
 from roles import Role
+from tenant_scope import (
+    apply_org_filter,
+    can_manage_content,
+    ensure_same_org_or_super_admin,
+    get_user_org_id,
+    is_super_admin,
+    resolve_write_org_id,
+)
 from schemas import (
     AIChunkProcessRequest,
     AIChunkProcessResponse,
@@ -375,12 +384,22 @@ def clean_html(raw_html):
     return BeautifulSoup(raw_html, "html.parser").get_text().strip()
 
 @router.get("/find-duplicates", response_model=list)
-def find_duplicates(db: Session = Depends(get_db)):
+def find_duplicates(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
+):
     """
     Mencari soal-soal duplikat di database berdasarkan kemiripan teks.
     """
-    questions = db.query(Question).all()
-    all_options = db.query(QuestionOption).all()
+    questions = apply_org_filter(db.query(Question), Question, current_user).all()
+    question_ids = [q.id for q in questions]
+    all_options = (
+        db.query(QuestionOption)
+        .filter(QuestionOption.question_id.in_(question_ids))
+        .all()
+        if question_ids
+        else []
+    )
     
     options_by_q = {}
     for opt in all_options:
@@ -460,12 +479,12 @@ def bulk_delete_questions(
             continue
 
         q = (
-            db.query(Question)
+            apply_org_filter(db.query(Question), Question, current_user)
             .filter(Question.id == qid_int)
             .with_for_update()
             .first()
         )
-        if not q:
+        if not q or not can_manage_content(current_user, q):
             continue
 
         # Hak akses: Guru hanya dapat menghapus soal miliknya sendiri
@@ -553,7 +572,11 @@ def get_questions(
         require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)
     )
 ):
-    query = db.query(Question).options(defer(Question.image_data))
+    query = apply_org_filter(
+        db.query(Question).options(defer(Question.image_data)),
+        Question,
+        current_user,
+    )
 
     if search:
         search_kw = f"%{search}%"
@@ -655,13 +678,17 @@ def get_question_coverage_summary(
         raise HTTPException(status_code=404, detail="Mata pelajaran tidak ditemukan")
 
     query = (
-        db.query(
-            Question.materi,
-            Question.sub_materi,
-            Question.fase,
-            Question.kelas,
-            Question.difficulty,
-            func.count(Question.id).label("cnt"),
+        apply_org_filter(
+            db.query(
+                Question.materi,
+                Question.sub_materi,
+                Question.fase,
+                Question.kelas,
+                Question.difficulty,
+                func.count(Question.id).label("cnt"),
+            ),
+            Question,
+            current_user,
         )
         .filter(
             Question.subject_id == subject_id,
@@ -790,7 +817,7 @@ def get_difficulty_calibration_suggestions(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
 ):
-    stats_query = (
+    stats_query = apply_org_filter(
         db.query(
             Question.id,
             Question.question_text,
@@ -802,7 +829,9 @@ def get_difficulty_calibration_suggestions(
                 case((Answer.is_correct == True, 1), else_=0)
             ).label("correct_count"),
         )
-        .join(Answer, Answer.question_id == Question.id)
+        .join(Answer, Answer.question_id == Question.id),
+        Question,
+        current_user,
     )
     if current_user.role == Role.GURU:
         stats_query = stats_query.filter(Question.created_by == current_user.id)
@@ -883,13 +912,15 @@ def apply_difficulty_calibration(
         difficulty_by_id[item.question_id] = normalized
 
     questions = (
-        db.query(Question)
+        apply_org_filter(db.query(Question), Question, current_user)
         .filter(Question.id.in_(list(difficulty_by_id.keys())))
         .all()
     )
 
     updated_count = 0
     for question in questions:
+        if not can_manage_content(current_user, question):
+            continue
         if current_user.role == Role.GURU and question.created_by != current_user.id:
             continue
         new_diff = difficulty_by_id.get(question.id)
@@ -913,7 +944,11 @@ async def reclassify_difficulty_batch(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
 ):
-    base_query = db.query(Question).options(defer(Question.image_data)).filter(
+    base_query = apply_org_filter(
+        db.query(Question).options(defer(Question.image_data)),
+        Question,
+        current_user,
+    ).filter(
         Question.id > request_data.after_id
     )
     if current_user.role == Role.GURU:
@@ -975,6 +1010,7 @@ async def reclassify_difficulty_batch(
         for q in batch_questions
     ]
     prompt = curriculum_catalog.build_difficulty_reclassify_prompt(prompt_items)
+    enforce_ai_daily_quota(db, current_user, action="AUTO_TAG_BATCH")
     ai_result = await ai_providers.call_active_provider(prompt, db, larger_output=True)
     parsed_items = _parse_auto_tag_items(ai_result)
     parsed_by_id = {}
@@ -1055,6 +1091,8 @@ def get_question(
             status_code=404,
             detail="Soal tidak ditemukan"
         )
+
+    ensure_same_org_or_super_admin(current_user, question, detail="Soal tidak ditemukan")
 
     options = (
         db.query(QuestionOption)
@@ -1627,6 +1665,8 @@ async def generate_question_ai(
             with_image=request_data.with_image,
             question_type=request_data.question_type,
         )
+
+    enforce_ai_daily_quota(db, current_user, action="GENERATE_QUESTION")
 
     ai_result = await ai_providers.call_active_provider(prompt, db)
 
@@ -2380,6 +2420,8 @@ async def generate_explanation_ai(
             .filter(Question.id == request_data.question_id)
             .first()
         )
+        if question:
+            ensure_same_org_or_super_admin(current_user, question)
         if question and question.has_image and question.image_data:
             image_bytes = question.image_data
             mime_type = question.image_mime_type or "image/png"
@@ -2466,6 +2508,8 @@ async def verify_answer_ai(
             .filter(Question.id == request_data.question_id)
             .first()
         )
+        if question:
+            ensure_same_org_or_super_admin(current_user, question)
         if question and question.has_image and question.image_data:
             image_bytes = question.image_data
             mime_type = question.image_mime_type or "image/png"
@@ -3150,7 +3194,9 @@ def create_question(
         false_label=getattr(question_data, "false_label", None),
         is_active=question_data.is_active,
         source=source_val,
-        created_by=current_user.id
+        created_by=current_user.id,
+        organization_id=resolve_write_org_id(current_user),
+        visibility="ORG",
     )
 
     db.add(question)
@@ -3222,6 +3268,10 @@ def update_question(
             status_code=404,
             detail="Soal tidak ditemukan"
         )
+
+    ensure_same_org_or_super_admin(current_user, question)
+    if not can_manage_content(current_user, question):
+        raise HTTPException(status_code=403, detail="Tidak memiliki izin mengubah soal ini")
 
     _ensure_safe_question_edit(db, question, question_data)
 
@@ -3406,6 +3456,10 @@ def delete_question(
             detail="Soal tidak ditemukan"
         )
 
+    ensure_same_org_or_super_admin(current_user, question)
+    if not can_manage_content(current_user, question):
+        raise HTTPException(status_code=403, detail="Tidak memiliki izin menghapus soal ini")
+
     # -----------------------------------------------------
     # Hak hapus:
     #   ADMIN -> boleh menghapus semua soal.
@@ -3547,6 +3601,10 @@ async def upload_question_image(
             detail="Soal tidak ditemukan"
         )
 
+    ensure_same_org_or_super_admin(current_user, question)
+    if not can_manage_content(current_user, question):
+        raise HTTPException(status_code=403, detail="Tidak memiliki izin mengubah gambar soal ini")
+
     raw_bytes = await file.read()
 
     # process_question_image() sendiri yang validasi ukuran & format,
@@ -3598,6 +3656,16 @@ def get_question_image(
             detail="Soal ini tidak punya gambar"
         )
 
+    if (
+        not is_super_admin(current_user)
+        and getattr(question, "visibility", "ORG") != "PUBLIC"
+        and question.organization_id != get_user_org_id(current_user)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Akses gambar ditolak: soal berada di luar organisasi Anda",
+        )
+
     return Response(
         content=question.image_data,
         media_type=question.image_mime_type or "image/webp",
@@ -3633,6 +3701,10 @@ def delete_question_image(
             detail="Soal tidak ditemukan"
         )
 
+    ensure_same_org_or_super_admin(current_user, question)
+    if not can_manage_content(current_user, question):
+        raise HTTPException(status_code=403, detail="Tidak memiliki izin menghapus gambar soal ini")
+
     question.image_data = None
     question.image_mime_type = None
 
@@ -3667,7 +3739,7 @@ async def auto_tag_questions_batch(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN, Role.GURU)),
 ):
-    base_query = db.query(Question).filter(
+    base_query = apply_org_filter(db.query(Question), Question, current_user).filter(
         (Question.materi == None)
         | (Question.materi == "")
         | (Question.fase == None)
@@ -3711,6 +3783,7 @@ async def auto_tag_questions_batch(
         for q in batch_questions
     ]
     prompt = curriculum_catalog.build_auto_tag_prompt(prompt_items)
+    enforce_ai_daily_quota(db, current_user, action="AUTO_TAG_BATCH")
     ai_result = await ai_providers.call_active_provider(prompt, db, larger_output=True)
     parsed_items = _parse_auto_tag_items(ai_result)
     parsed_by_id = {}
@@ -3774,6 +3847,12 @@ async def auto_tag_single_question(
     question = db.query(Question).filter(Question.id == question_id).first()
     if not question:
         raise HTTPException(status_code=404, detail="Soal tidak ditemukan")
+    ensure_same_org_or_super_admin(current_user, question)
+    if not can_manage_content(current_user, question):
+        raise HTTPException(
+            status_code=403,
+            detail="Tidak memiliki izin mengklasifikasikan soal ini.",
+        )
     if current_user.role == Role.GURU and question.created_by != current_user.id:
         raise HTTPException(
             status_code=403,

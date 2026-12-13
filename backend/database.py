@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from config import DATABASE_URL, DEMO_DATABASE_URL
 from demo_access import request_has_demo_token
 from fastapi import HTTPException, Request
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.orm import Session as SASession, declarative_base, sessionmaker
 
 
 def utc_now() -> datetime:
@@ -35,6 +35,23 @@ DemoSessionLocal = (
 )
 
 Base = declarative_base()
+
+
+@event.listens_for(SASession, "after_begin")
+def _apply_session_rls_on_begin(session, transaction, connection):
+    ctx = session.info.get("rls_context")
+    if not ctx or connection.dialect.name != "postgresql":
+        return
+    org_val, is_super_val = ctx
+    connection.execute(
+        text(
+            "SELECT "
+            "set_config('app.current_org', :org_id, true), "
+            "set_config('app.is_super_admin', :is_super, true), "
+            "set_config('app.rls_enforced', 'true', true)"
+        ),
+        {"org_id": org_val, "is_super": is_super_val},
+    )
 
 
 def _session_for_request(request: Request):

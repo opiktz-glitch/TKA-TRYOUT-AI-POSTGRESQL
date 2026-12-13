@@ -8,6 +8,14 @@ from dependencies import require_role, get_current_user
 from fastapi import APIRouter, Depends, HTTPException
 import models
 from roles import Role
+from tenant_scope import (
+    apply_org_filter,
+    can_manage_content,
+    ensure_same_org_or_super_admin,
+    get_user_org_id,
+    is_super_admin,
+    resolve_write_org_id,
+)
 from models import (
     Answer,
     Attempt,
@@ -164,7 +172,7 @@ def get_tryouts(
 ):
 
     tryouts = (
-        db.query(Tryout)
+        apply_org_filter(db.query(Tryout), Tryout, current_user)
         .order_by(Tryout.id.desc())
         .all()
     )
@@ -259,6 +267,8 @@ def get_tryout(
             status_code=404,
             detail="Tryout tidak ditemukan"
         )
+
+    ensure_same_org_or_super_admin(current_user, tryout, detail="Tryout tidak ditemukan")
 
     questions = (
         db.query(TryoutQuestion)
@@ -380,6 +390,8 @@ def get_tryout_review(
             status_code=404,
             detail="Tryout tidak ditemukan"
         )
+
+    ensure_same_org_or_super_admin(current_user, tryout, detail="Tryout tidak ditemukan")
 
     subject = (
         db.query(Subject)
@@ -537,6 +549,9 @@ def _bank_filters(
         Question.subject_id == subject_id,
         Question.is_active == True
     ]
+
+    if not is_super_admin(current_user):
+        conditions.append(Question.organization_id == get_user_org_id(current_user))
 
     if scope == "mine":
         conditions.append(
@@ -731,6 +746,8 @@ def get_available_questions(
         Question.subject_id == subject_id,
         Question.is_active == True,
     ]
+    if not is_super_admin(current_user):
+        meta_conditions.append(Question.organization_id == get_user_org_id(current_user))
     if scope == "mine":
         meta_conditions.append(Question.created_by == current_user.id)
 
@@ -968,7 +985,7 @@ def create_tryout(
     if question_ids:
 
         questions = (
-            db.query(Question)
+            apply_org_filter(db.query(Question), Question, current_user)
             .filter(
                 Question.id.in_(question_ids),
                 Question.is_active == True
@@ -1020,6 +1037,8 @@ def create_tryout(
         start_at=_to_naive_utc(data.start_at),
         end_at=_to_naive_utc(data.end_at),
         access_code=_normalize_access_code(data.access_code),
+        organization_id=resolve_write_org_id(current_user),
+        visibility="ORG",
     )
 
     db.add(tryout)
@@ -1087,6 +1106,10 @@ def update_tryout(
             detail="Tryout tidak ditemukan"
         )
 
+    ensure_same_org_or_super_admin(current_user, tryout)
+    if not can_manage_content(current_user, tryout):
+        raise HTTPException(status_code=403, detail="Tidak memiliki izin mengubah tryout ini")
+
     # -----------------------------------------------------
     # Cek subject
     # -----------------------------------------------------
@@ -1121,7 +1144,7 @@ def update_tryout(
     if question_ids:
 
         questions = (
-            db.query(Question)
+            apply_org_filter(db.query(Question), Question, current_user)
             .filter(
                 Question.id.in_(question_ids),
                 Question.is_active == True
@@ -1238,6 +1261,10 @@ def delete_tryout(
             detail="Tryout tidak ditemukan"
         )
 
+    ensure_same_org_or_super_admin(current_user, tryout)
+    if not can_manage_content(current_user, tryout):
+        raise HTTPException(status_code=403, detail="Tidak memiliki izin menghapus tryout ini")
+
     # -----------------------------------------------------
     # Jangan hapus tryout yang sudah dikerjakan siswa
     # -----------------------------------------------------
@@ -1312,6 +1339,8 @@ def get_tryout_leaderboard(
             status_code=404,
             detail="Tryout tidak ditemukan"
         )
+    if getattr(tryout, "visibility", "ORG") != "PUBLIC":
+        ensure_same_org_or_super_admin(current_user, tryout, detail="Tryout tidak ditemukan")
         
     # Get all submitted attempts with results and student info
     attempts_data = (
@@ -1325,6 +1354,15 @@ def get_tryout_leaderboard(
     
     attempts_list = [row[0] for row in attempts_data]
     attempt_numbers = compute_attempt_numbers(attempts_list)
+    opt_out_user_ids = {
+        uid
+        for (uid,) in db.query(User.id)
+        .filter(
+            User.id.in_([s.user_id for _, _, s in attempts_data]),
+            User.leaderboard_opt_out.is_(True),
+        )
+        .all()
+    } if attempts_data else set()
     
     leaderboard_data = []
     for attempt, result, student in attempts_data:
@@ -1334,11 +1372,15 @@ def get_tryout_leaderboard(
             duration = int((attempt.finished_at - attempt.started_at).total_seconds())
             
         attempt_number, attempt_total = attempt_numbers.get(attempt.id, (1, 1))
+        is_opted_out = student.user_id in opt_out_user_ids and (
+            current_user.role == Role.SISWA
+            or getattr(tryout, "visibility", "ORG") == "PUBLIC"
+        )
             
         leaderboard_data.append({
-            "student_id": student.id,
-            "user_id": student.user_id,
-            "student_name": student.full_name,
+            "student_id": None if is_opted_out else student.id,
+            "user_id": None if is_opted_out else student.user_id,
+            "student_name": "Peserta (Disamarkan)" if is_opted_out else student.full_name,
             "started_at": attempt.started_at,
             "finished_at": attempt.finished_at,
             "duration_seconds": duration,
@@ -1380,6 +1422,7 @@ def get_item_analysis(
     tryout = db.query(models.Tryout).filter(models.Tryout.id == tryout_id).first()
     if not tryout:
         raise HTTPException(status_code=404, detail="Tryout tidak ditemukan")
+    ensure_same_org_or_super_admin(current_user, tryout, detail="Tryout tidak ditemukan")
 
     # Get all finished attempts
     attempts = db.query(models.Attempt).filter(
@@ -1475,6 +1518,7 @@ def get_tryout_live_monitor(
     tryout = db.query(Tryout).filter(Tryout.id == tryout_id).first()
     if not tryout:
         raise HTTPException(status_code=404, detail="Tryout tidak ditemukan")
+    ensure_same_org_or_super_admin(current_user, tryout, detail="Tryout tidak ditemukan")
 
     total_questions = (
         db.query(func.count(TryoutQuestion.id))

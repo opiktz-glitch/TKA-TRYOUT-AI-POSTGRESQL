@@ -602,6 +602,106 @@
   font-weight: 500;
 }
 
+.settings-privacy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 10px;
+  background: #ffffff;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.settings-privacy-info {
+  flex: 1;
+  min-width: 240px;
+}
+
+.settings-privacy-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink, #111827);
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+
+.settings-privacy-hint {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.45;
+}
+
+.settings-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink, #111827);
+  cursor: pointer;
+}
+
+.settings-switch input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent, #0f766e);
+  cursor: pointer;
+}
+
+.settings-danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  flex-wrap: wrap;
+}
+
+.settings-danger-title {
+  display: block;
+  font-size: 14px;
+  color: #991b1b;
+  margin-bottom: 4px;
+}
+
+.settings-danger-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.settings-danger-btn:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.settings-danger-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.settings-msg-gap {
+  margin-bottom: 14px;
+}
+
+.settings-inline-icon {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+
 /* Animasi saat tab diganti */
 .settings-grid, .settings-cols {
   animation: fadeSlideUp 0.4s ease-out;

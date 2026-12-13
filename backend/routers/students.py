@@ -4,6 +4,7 @@ from demo_access import demo_safe_user_query
 from fastapi import APIRouter, Depends, HTTPException
 from models import Attempt, Student, User
 from roles import Role
+from tenant_scope import apply_org_filter, ensure_same_org_or_super_admin
 from schemas import StudentCreate, StudentUpdate
 from sqlalchemy.orm import Session
 
@@ -51,7 +52,11 @@ def get_available_users(
         for row in db.query(Student.user_id).all()
     ]
 
-    query = db.query(User).filter(User.role == Role.SISWA)
+    query = apply_org_filter(
+        db.query(User).filter(User.role == Role.SISWA),
+        User,
+        current_user,
+    )
 
     if linked_user_ids:
         query = query.filter(User.id.notin_(linked_user_ids))
@@ -79,7 +84,11 @@ def get_students(
     current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER))
 ):
     students = (
-        db.query(Student)
+        apply_org_filter(
+            db.query(Student).join(User, User.id == Student.user_id),
+            User,
+            current_user,
+        )
         .order_by(Student.id.desc())
         .all()
     )
@@ -116,6 +125,8 @@ def create_student(
             status_code=404,
             detail="User tidak ditemukan"
         )
+
+    ensure_same_org_or_super_admin(current_user, user, detail="User tidak ditemukan")
 
     if user.role != Role.SISWA:
         raise HTTPException(
@@ -190,6 +201,12 @@ def update_student(
             detail="Data siswa tidak ditemukan"
         )
 
+    student_user = db.query(User).filter(User.id == student.user_id).first()
+    if student_user:
+        ensure_same_org_or_super_admin(
+            current_user, student_user, detail="Data siswa tidak ditemukan"
+        )
+
     if student.student_code != student_data.student_code:
 
         existing_code = db.query(Student).filter(
@@ -239,6 +256,12 @@ def delete_student(
         raise HTTPException(
             status_code=404,
             detail="Data siswa tidak ditemukan"
+        )
+
+    student_user = db.query(User).filter(User.id == student.user_id).first()
+    if student_user:
+        ensure_same_org_or_super_admin(
+            current_user, student_user, detail="Data siswa tidak ditemukan"
         )
 
     # -----------------------------------------------------

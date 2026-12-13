@@ -243,3 +243,36 @@ CORS_ORIGIN_REGEX = (
     r"|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}"
     r")(:\d+)?$"
 )
+
+
+# ==========================================
+# EMAIL (GMAIL SMTP), APP URL, & TURNSTILE
+# ==========================================
+APP_BASE_URL = (
+    os.getenv("APP_BASE_URL", "http://localhost:5173").strip().rstrip("/")
+    or "http://localhost:5173"
+)
+
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587") or "587")
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
+MAIL_FROM = os.getenv("MAIL_FROM", "").strip() or SMTP_USER
+SMTP_TIMEOUT_SECONDS = int(os.getenv("SMTP_TIMEOUT_SECONDS", "5") or "5")
+SMTP_DAILY_LIMIT = int(os.getenv("SMTP_DAILY_LIMIT", "450") or "450")
+
+REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "14") or "14")
+
+TURNSTILE_SITE_KEY = os.getenv("TURNSTILE_SITE_KEY", "").strip()
+TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "").strip()
+
+# Daftar IP / CIDR reverse proxy tepercaya (Nginx / Cloudflare / Docker bridge)
+# yang diizinkan meneruskan header CF-Connecting-IP / X-Real-IP / X-Forwarded-For.
+TRUSTED_PROXIES = [
+    entry.strip()
+    for entry in os.getenv(
+        "TRUSTED_PROXIES",
+        "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+    ).split(",")
+    if entry.strip()
+]

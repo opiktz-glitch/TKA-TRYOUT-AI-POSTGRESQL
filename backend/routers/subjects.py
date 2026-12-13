@@ -3,6 +3,7 @@ from dependencies import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from models import Question, Subject, Tryout, User
 from roles import Role
+from tenant_scope import require_super_admin
 from schemas import SubjectCreate, SubjectResponse, SubjectUpdate
 from sqlalchemy.orm import Session
 
@@ -66,7 +67,7 @@ def create_subject(
     subject_data: SubjectCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role(Role.ADMIN)
+        require_super_admin
     )
 ):
     code = subject_data.code.strip().upper()
@@ -123,7 +124,7 @@ def update_subject(
     subject_data: SubjectUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role(Role.ADMIN)
+        require_super_admin
     )
 ):
     subject = (
@@ -188,7 +189,7 @@ def delete_subject(
     subject_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
-        require_role(Role.ADMIN)
+        require_super_admin
     )
 ):
     subject = (

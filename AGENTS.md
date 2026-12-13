@@ -10,7 +10,7 @@ Gunakan skill yang sudah tersedia di `.agents/skills/` atau plugin terpasang ses
 - `modern-web-guidance`: praktik terbaik HTML, CSS, form, autofill, dan aksesibilitas web modern pada perubahan UI.
 - `security-audit` (`.agents/skills/security-audit/SKILL.md`): audit keamanan API FastAPI, frontend React, Docker, serta dependensi.
 - `code-slop` (`.agents/skills/code-slop/SKILL.md`): review kualitas dan kebersihan kode React/JS dari pola generik berlebihan.
-- `graphify` (`.agents/skills/graphify/SKILL.md`): pemetaan arsitektur dan relasi modul codebase jika diperlukan.
+- `graphify` (`.agents/skills/graphify/SKILL.md`): pemetaan arsitektur dan relasi modul codebase jika diperlukan. Bila pengguna meminta **update graph**, jalankan alur `/graphify . --update` (dengan pengecualian di `.graphifyignore`).
 - `chrome-devtools` / `a11y-debugging`: inspeksi tampilan desktop, aksesibilitas, dan performa UI langsung di browser.
 
 ## Prinsip perubahan kode

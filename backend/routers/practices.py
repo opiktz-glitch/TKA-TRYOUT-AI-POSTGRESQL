@@ -19,6 +19,14 @@ from models import (
     User,
 )
 from roles import Role
+from tenant_scope import (
+    apply_org_filter,
+    apply_student_content_filter,
+    ensure_active_organization,
+    ensure_same_org_or_super_admin,
+    require_verified_email,
+    resolve_write_org_id,
+)
 from schemas import (
     PracticeAnswerRequest,
     PracticeAnswerResponse,
@@ -58,6 +66,7 @@ def _practice_or_404(
     )
     if not practice:
         raise HTTPException(status_code=404, detail="Latihan tidak ditemukan.")
+    ensure_same_org_or_super_admin(current_user, practice, detail="Latihan tidak ditemukan.")
     if current_user.role == Role.GURU and practice.created_by != current_user.id:
         raise HTTPException(
             status_code=403,
@@ -102,7 +111,7 @@ def _validate_questions(
         raise HTTPException(status_code=400, detail="Mata pelajaran tidak aktif.")
 
     questions = (
-        db.query(Question)
+        apply_org_filter(db.query(Question), Question, current_user)
         .filter(
             Question.id.in_(question_ids),
             Question.subject_id == subject_id,
@@ -220,7 +229,7 @@ def list_practices(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(Role.ADMIN, Role.GURU, Role.DEMO_VIEWER)),
 ):
-    query = db.query(Practice)
+    query = apply_org_filter(db.query(Practice), Practice, current_user)
     if current_user.role == Role.GURU:
         query = query.filter(Practice.created_by == current_user.id)
     practices = query.order_by(Practice.updated_at.desc(), Practice.id.desc()).all()
@@ -238,6 +247,7 @@ def get_practice_review(
     practice = db.query(Practice).filter(Practice.id == practice_id).first()
     if not practice:
         raise HTTPException(status_code=404, detail="Latihan tidak ditemukan.")
+    ensure_same_org_or_super_admin(current_user, practice, detail="Latihan tidak ditemukan.")
     if current_user.role == Role.GURU and practice.created_by != current_user.id:
         raise HTTPException(
             status_code=403,
@@ -389,17 +399,21 @@ def list_practice_question_bank(
             status_code=400,
             detail="Nomor halaman harus positif dan batas soal maksimal 100.",
         )
-    query = db.query(
-        Question.id,
-        Question.question_text,
-        Question.question_type,
-        Question.difficulty,
-        Question.kelas,
-        Question.materi,
-        Question.sub_materi,
-        Question.is_active,
-        Question.image_data.is_not(None).label("has_image"),
-    ).filter(Question.subject_id == subject_id)
+    query = apply_org_filter(
+        db.query(
+            Question.id,
+            Question.question_text,
+            Question.question_type,
+            Question.difficulty,
+            Question.kelas,
+            Question.materi,
+            Question.sub_materi,
+            Question.is_active,
+            Question.image_data.is_not(None).label("has_image"),
+        ).filter(Question.subject_id == subject_id),
+        Question,
+        current_user,
+    )
     if current_user.role == Role.GURU:
         query = query.filter(Question.created_by == current_user.id)
     if difficulty and difficulty.strip():
@@ -490,6 +504,8 @@ def create_practice(
         status=data.status,
         shuffle_questions=data.shuffle_questions,
         shuffle_options=data.shuffle_options,
+        organization_id=resolve_write_org_id(current_user),
+        visibility="ORG",
     )
     db.add(practice)
     db.flush()
@@ -667,9 +683,15 @@ def list_student_practices(
     if not student:
         raise HTTPException(status_code=404, detail="Profil siswa tidak ditemukan.")
 
+    org = ensure_active_organization(db, current_user)
     practices = (
-        db.query(Practice, Subject.name)
-        .join(Subject, Subject.id == Practice.subject_id)
+        apply_student_content_filter(
+            db.query(Practice, Subject.name)
+            .join(Subject, Subject.id == Practice.subject_id),
+            Practice,
+            current_user,
+            org,
+        )
         .filter(
             or_(
                 and_(
@@ -793,9 +815,16 @@ def start_practice_attempt(
     current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = _student_or_404(db, current_user.id)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
     practice = db.query(Practice).filter(Practice.id == practice_id).first()
     if not practice:
         raise HTTPException(status_code=404, detail="Latihan tidak ditemukan.")
+    if org is not None and org.org_type == "PLATFORM":
+        if getattr(practice, "visibility", "ORG") != "PUBLIC":
+            raise HTTPException(status_code=403, detail="Latihan tidak tersedia untuk akun publik.")
+    elif getattr(practice, "visibility", "ORG") != "PUBLIC" or not getattr(org, "allow_public_content", False):
+        ensure_same_org_or_super_admin(current_user, practice, detail="Latihan tidak ditemukan.")
 
     existing_attempt = (
         db.query(PracticeAttempt)
@@ -863,6 +892,7 @@ def start_practice_attempt(
         option_order=json.dumps(option_order),
         unanswered_count=len(question_ids),
         started_at=utc_now(),
+        organization_id=resolve_write_org_id(current_user),
     )
     db.add(attempt)
     try:
@@ -1066,6 +1096,7 @@ def save_practice_answer_draft(
     current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = _student_or_404(db, current_user.id)
+    require_verified_email(current_user)
     attempt = _owned_attempt_or_404(db, attempt_id, student.id, lock=True)
     if attempt.status != "IN_PROGRESS":
         raise HTTPException(status_code=409, detail="Sesi latihan sudah selesai.")
@@ -1235,6 +1266,7 @@ def finish_practice_attempt(
     current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = _student_or_404(db, current_user.id)
+    require_verified_email(current_user)
     attempt = _owned_attempt_or_404(db, attempt_id, student.id, lock=True)
     question_count = len(json.loads(attempt.question_order))
     answers = (

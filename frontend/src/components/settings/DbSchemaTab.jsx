@@ -77,6 +77,22 @@ export default function DbSchemaTab({ data }) {
                 {!needsUpdate &&
                   " · Seluruh kolom dan index database sudah sesuai dengan versi aplikasi saat ini."}
               </div>
+              {dbSchemaStatus.db_name && (
+                <div className="settings-muted" style={{ marginTop: 6 }}>
+                  Koneksi Database Aktif:{" "}
+                  <code>
+                    {dbSchemaStatus.db_host || "localhost"}
+                    {dbSchemaStatus.db_port ? `:${dbSchemaStatus.db_port}` : ""}
+                  </code>{" "}
+                  · Database <code>{dbSchemaStatus.db_name}</code>
+                  {dbSchemaStatus.db_engine_version && (
+                    <> · {dbSchemaStatus.db_engine_version}</>
+                  )}
+                  {dbSchemaStatus.app_mode && (
+                    <> · Mode <code>{dbSchemaStatus.app_mode}</code></>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

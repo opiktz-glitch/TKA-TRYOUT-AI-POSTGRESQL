@@ -5,6 +5,8 @@ services:
       dockerfile: Dockerfile
     container_name: tka_kantor_backend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - ./backend/.env
     environment:
@@ -25,6 +27,8 @@ services:
         VITE_API_URL: /
     container_name: tka_kantor_frontend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       # Port 8089 dipilih agar tidak bentrok dengan container lain di server kantor
       # (port 8000 dipakai portainer, 8088 dipakai kontrakan-web-1).
@@ -38,6 +42,8 @@ services:
       dockerfile: Dockerfile
     container_name: tka_kantor_backup_scheduler
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - ./backend/.env
     environment:

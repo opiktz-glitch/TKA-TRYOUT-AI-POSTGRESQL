@@ -727,6 +727,54 @@ function Sidebar() {
 
         )}
 
+        {(role === ROLES.ADMIN || role === ROLES.GURU) && (
+          <NavLink
+            to="/kelas"
+            onClick={closeMobileMenu}
+            className={menuClass}
+            data-tooltip="Kelas & Penugasan"
+            onMouseEnter={handleTooltipEnter}
+            onMouseLeave={handleTooltipLeave}
+          >
+            <span className="menu-icon">
+              <IconGraduationCap />
+            </span>
+            <span>Kelas &amp; Penugasan</span>
+          </NavLink>
+        )}
+
+        {role && role !== ROLES.DEMO_VIEWER && (
+          <NavLink
+            to="/katalog"
+            onClick={closeMobileMenu}
+            className={menuClass}
+            data-tooltip="Katalog Publik"
+            onMouseEnter={handleTooltipEnter}
+            onMouseLeave={handleTooltipLeave}
+          >
+            <span className="menu-icon">
+              <IconBook />
+            </span>
+            <span>Katalog Publik</span>
+          </NavLink>
+        )}
+
+        {role && role !== ROLES.DEMO_VIEWER && (
+          <NavLink
+            to="/organisasi"
+            onClick={closeMobileMenu}
+            className={menuClass}
+            data-tooltip="Organisasi"
+            onMouseEnter={handleTooltipEnter}
+            onMouseLeave={handleTooltipLeave}
+          >
+            <span className="menu-icon">
+              <IconUsers />
+            </span>
+            <span>Organisasi</span>
+          </NavLink>
+        )}
+
       </nav>
 
 

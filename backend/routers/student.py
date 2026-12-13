@@ -8,7 +8,9 @@ from question_grading import grade_question_answer
 from models import (
     Answer,
     Attempt,
+    ClassMember,
     Notification,
+    OrgClass,
     Practice,
     PracticeAttempt,
     PracticeQuestion,
@@ -19,10 +21,17 @@ from models import (
     StudentQuestionBookmark,
     Subject,
     Tryout,
+    TryoutAssignment,
     TryoutQuestion,
     User,
 )
 from roles import Role
+from tenant_scope import (
+    apply_student_content_filter,
+    ensure_active_organization,
+    require_verified_email,
+    resolve_write_org_id,
+)
 from pydantic import BaseModel
 from schemas import (
     RecommendedPracticeItem,
@@ -687,6 +696,8 @@ def get_student_dashboard_summary(
     """
 
     student = get_student(current_user, db)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
 
     # --- Tryout tersedia (aktif, belum SUBMITTED oleh siswa ini) ---
 
@@ -698,7 +709,7 @@ def get_student_dashboard_summary(
     )
 
     tryout_tersedia = (
-        db.query(Tryout)
+        apply_student_content_filter(db.query(Tryout), Tryout, current_user, org)
         .filter(Tryout.is_active == True)
         .filter(~Tryout.id.in_(db.query(submitted_tryout_ids.c.tryout_id)))
         .count()
@@ -847,7 +858,7 @@ def get_student_dashboard_summary(
     # --- Preview 3 tryout terbaru (bukan semua tryout aktif) ---
 
     preview_tryouts = (
-        db.query(Tryout)
+        apply_student_content_filter(db.query(Tryout), Tryout, current_user, org)
         .filter(Tryout.is_active == True)
         .order_by(Tryout.created_at.desc())
         .limit(3)
@@ -889,8 +900,12 @@ def get_student_dashboard_summary(
     # --- Ringkasan & preview Latihan Mandiri (PUBLISHED) ---
 
     published_practices_base = (
-        db.query(Practice)
-        .join(Subject, Subject.id == Practice.subject_id)
+        apply_student_content_filter(
+            db.query(Practice).join(Subject, Subject.id == Practice.subject_id),
+            Practice,
+            current_user,
+            org,
+        )
         .filter(Practice.status == "PUBLISHED")
         .filter(Subject.is_active.is_(True))
     )
@@ -951,8 +966,12 @@ def get_student_dashboard_summary(
     if len(preview_practice_rows) < 3:
         remaining_limit = 3 - len(preview_practice_rows)
         extra_query = (
-            db.query(Practice, Subject.name)
-            .join(Subject, Subject.id == Practice.subject_id)
+            apply_student_content_filter(
+                db.query(Practice, Subject.name).join(Subject, Subject.id == Practice.subject_id),
+                Practice,
+                current_user,
+                org,
+            )
             .filter(Practice.status == "PUBLISHED")
             .filter(Subject.is_active.is_(True))
         )
@@ -1068,6 +1087,111 @@ def _tryout_schedule_info(tryout: Tryout, now_utc: datetime | None = None) -> di
     }
 
 
+def _filter_tryouts_for_student_assignments(
+    db: Session,
+    tryouts: list[Tryout],
+    current_user: User,
+) -> list[Tryout]:
+    if not tryouts:
+        return []
+    tryout_ids = [t.id for t in tryouts]
+    assigned_rows = (
+        db.query(TryoutAssignment.tryout_id, TryoutAssignment.class_id)
+        .filter(TryoutAssignment.tryout_id.in_(tryout_ids))
+        .all()
+    )
+    if not assigned_rows:
+        return tryouts
+
+    assigned_by_tryout: dict[int, set[int]] = {}
+    for tid, cid in assigned_rows:
+        assigned_by_tryout.setdefault(tid, set()).add(cid)
+
+    student_class_ids = {
+        r[0]
+        for r in db.query(ClassMember.class_id)
+        .join(OrgClass, OrgClass.id == ClassMember.class_id)
+        .filter(
+            ClassMember.user_id == current_user.id,
+            OrgClass.is_active.is_(True),
+        )
+        .all()
+    }
+    return [
+        t
+        for t in tryouts
+        if t.id not in assigned_by_tryout
+        or bool(assigned_by_tryout[t.id] & student_class_ids)
+    ]
+
+
+def _check_student_tryout_assignment(
+    db: Session,
+    tryout: Tryout,
+    student: Student,
+    current_user: User,
+) -> None:
+    assignments = (
+        db.query(TryoutAssignment)
+        .filter(TryoutAssignment.tryout_id == tryout.id)
+        .all()
+    )
+    if not assignments:
+        return
+
+    student_class_ids = {
+        r[0]
+        for r in db.query(ClassMember.class_id)
+        .join(OrgClass, OrgClass.id == ClassMember.class_id)
+        .filter(
+            ClassMember.user_id == current_user.id,
+            OrgClass.is_active.is_(True),
+        )
+        .all()
+    }
+    matching = [a for a in assignments if a.class_id in student_class_ids]
+    if not matching:
+        raise HTTPException(
+            status_code=403,
+            detail="Tryout ini tidak ditugaskan ke kelas Anda.",
+        )
+
+    now = utc_now()
+    open_assignments = [
+        a
+        for a in matching
+        if (a.start_at is None or now >= a.start_at)
+        and (a.end_at is None or now <= a.end_at)
+    ]
+    if not open_assignments:
+        if any(a.start_at is not None and now < a.start_at for a in matching):
+            raise HTTPException(
+                status_code=403,
+                detail="Tryout belum dibuka untuk kelas Anda.",
+            )
+        raise HTTPException(
+            status_code=403,
+            detail="Masa pengerjaan tryout untuk kelas Anda sudah berakhir.",
+        )
+
+    limits = [a.max_attempts for a in open_assignments if a.max_attempts is not None]
+    if limits:
+        allowed_max = max(limits)
+        used_attempts = (
+            db.query(Attempt.id)
+            .filter(
+                Attempt.tryout_id == tryout.id,
+                Attempt.student_id == student.id,
+            )
+            .count()
+        )
+        if used_attempts >= allowed_max:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Batas percobaan tryout ({allowed_max}x) untuk kelas Anda telah tercapai.",
+            )
+
+
 @router.get("/tryouts")
 def get_student_tryouts(
     db: Session = Depends(get_db),
@@ -1078,13 +1202,16 @@ def get_student_tryouts(
     """
 
     student = get_student(current_user, db)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
 
     tryouts = (
-        db.query(Tryout)
+        apply_student_content_filter(db.query(Tryout), Tryout, current_user, org)
         .filter(Tryout.is_active == True)
         .order_by(Tryout.created_at.desc())
         .all()
     )
+    tryouts = _filter_tryouts_for_student_assignments(db, tryouts, current_user)
 
     result = []
 
@@ -1187,9 +1314,11 @@ def get_student_tryout_detail(
     """
 
     student = get_student(current_user, db)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
 
     tryout = (
-        db.query(Tryout)
+        apply_student_content_filter(db.query(Tryout), Tryout, current_user, org)
         .filter(
             Tryout.id == tryout_id,
             Tryout.is_active == True,
@@ -1303,13 +1432,15 @@ def start_tryout(
     """
 
     student = get_student(current_user, db)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
 
     # --------------------------------------------------------
     # Pastikan tryout ada dan aktif
     # --------------------------------------------------------
 
     tryout = (
-        db.query(Tryout)
+        apply_student_content_filter(db.query(Tryout), Tryout, current_user, org)
         .filter(
             Tryout.id == tryout_id,
             Tryout.is_active == True,
@@ -1401,6 +1532,8 @@ def start_tryout(
             detail="Masa pengerjaan tryout sudah berakhir.",
         )
 
+    _check_student_tryout_assignment(db, tryout, student, current_user)
+
     if tryout.access_code:
         submitted_code = ((payload.access_code if payload else None) or "").strip()
         if not submitted_code:
@@ -1437,6 +1570,7 @@ def start_tryout(
         wrong_count=0,
 
         unanswered_count=question_count,
+        organization_id=resolve_write_org_id(current_user),
     )
 
     db.add(attempt)
@@ -1955,6 +2089,7 @@ def get_attempt(
     """
 
     student = get_student(current_user, db)
+    require_verified_email(current_user)
 
     # --------------------------------------------------------
     # Cari attempt
@@ -2122,6 +2257,7 @@ def save_answer(
     """
 
     student = get_student(current_user, db)
+    require_verified_email(current_user)
 
     # --------------------------------------------------------
     # Cari attempt milik siswa
@@ -2322,6 +2458,7 @@ def submit_attempt(
     """
 
     student = get_student(current_user, db)
+    require_verified_email(current_user)
 
     # --------------------------------------------------------
     # Cari attempt
@@ -2670,8 +2807,10 @@ def toggle_student_bookmark(
     current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = get_student(current_user, db)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
     question_exists = (
-        db.query(Question.id)
+        apply_student_content_filter(db.query(Question.id), Question, current_user, org)
         .filter(Question.id == question_id, Question.is_active == True)
         .first()
     )
@@ -2695,6 +2834,7 @@ def toggle_student_bookmark(
         StudentQuestionBookmark(
             student_id=student.id,
             question_id=question_id,
+            organization_id=resolve_write_org_id(current_user),
         )
     )
     db.commit()
@@ -2707,11 +2847,18 @@ def get_review_practice_summary(
     current_user: User = Depends(require_role(Role.SISWA, Role.DEMO_VIEWER)),
 ):
     student = get_student(current_user, db)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
 
     wrong_count = (
-        db.query(func.count(func.distinct(Answer.question_id)))
-        .join(Attempt, Attempt.id == Answer.attempt_id)
-        .join(Question, Question.id == Answer.question_id)
+        apply_student_content_filter(
+            db.query(func.count(func.distinct(Answer.question_id)))
+            .join(Attempt, Attempt.id == Answer.attempt_id)
+            .join(Question, Question.id == Answer.question_id),
+            Question,
+            current_user,
+            org,
+        )
         .filter(
             Attempt.student_id == student.id,
             Attempt.status == "SUBMITTED",
@@ -2723,8 +2870,13 @@ def get_review_practice_summary(
     )
 
     bookmark_count = (
-        db.query(func.count(StudentQuestionBookmark.id))
-        .join(Question, Question.id == StudentQuestionBookmark.question_id)
+        apply_student_content_filter(
+            db.query(func.count(StudentQuestionBookmark.id))
+            .join(Question, Question.id == StudentQuestionBookmark.question_id),
+            Question,
+            current_user,
+            org,
+        )
         .filter(
             StudentQuestionBookmark.student_id == student.id,
             Question.is_active == True,
@@ -2748,11 +2900,18 @@ def get_review_practice_questions(
     current_user: User = Depends(require_role(Role.SISWA, Role.DEMO_VIEWER)),
 ):
     student = get_student(current_user, db)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
 
     if mode == "bookmarks":
         q_id_rows = (
-            db.query(StudentQuestionBookmark.question_id)
-            .join(Question, Question.id == StudentQuestionBookmark.question_id)
+            apply_student_content_filter(
+                db.query(StudentQuestionBookmark.question_id)
+                .join(Question, Question.id == StudentQuestionBookmark.question_id),
+                Question,
+                current_user,
+                org,
+            )
             .filter(
                 StudentQuestionBookmark.student_id == student.id,
                 Question.is_active == True,
@@ -2769,9 +2928,14 @@ def get_review_practice_questions(
         question_ids = [row[0] for row in q_id_rows]
     else:
         q_id_rows = (
-            db.query(Answer.question_id, func.max(Attempt.finished_at).label("last_seen"))
-            .join(Attempt, Attempt.id == Answer.attempt_id)
-            .join(Question, Question.id == Answer.question_id)
+            apply_student_content_filter(
+                db.query(Answer.question_id, func.max(Attempt.finished_at).label("last_seen"))
+                .join(Attempt, Attempt.id == Answer.attempt_id)
+                .join(Question, Question.id == Answer.question_id),
+                Question,
+                current_user,
+                org,
+            )
             .filter(
                 Attempt.student_id == student.id,
                 Attempt.status == "SUBMITTED",
@@ -2862,8 +3026,10 @@ def check_review_practice_answer(
     current_user: User = Depends(require_role(Role.SISWA)),
 ):
     student = get_student(current_user, db)
+    require_verified_email(current_user)
+    org = ensure_active_organization(db, current_user)
     question = (
-        db.query(Question)
+        apply_student_content_filter(db.query(Question), Question, current_user, org)
         .filter(Question.id == data.question_id, Question.is_active == True)
         .first()
     )

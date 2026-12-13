@@ -24,8 +24,11 @@ from routers import (
     admin,
     attempts,
     auth,
+    classes,
+    content_sharing,
     image_import,
     notifications,
+    organizations,
     practices,
     questions,
     settings,
@@ -250,6 +253,24 @@ def _bootstrap_default_admin_on_startup() -> None:
 _bootstrap_default_admin_on_startup()
 
 
+def _process_email_outbox_on_startup() -> None:
+    db = SessionLocal()
+    try:
+        from email_service import process_pending_outbox
+
+        process_pending_outbox(db, limit=20)
+    except Exception:
+        logging.getLogger(__name__).warning(
+            "Peringatan saat memproses antrean email startup",
+            exc_info=True,
+        )
+    finally:
+        db.close()
+
+
+_process_email_outbox_on_startup()
+
+
 # ==========================================
 # SEMBUNYIKAN DOKUMENTASI API SAAT PRODUCTION
 #
@@ -424,6 +445,18 @@ app.include_router(
 
 app.include_router(
     practices.router
+)
+
+app.include_router(
+    organizations.router
+)
+
+app.include_router(
+    classes.router
+)
+
+app.include_router(
+    content_sharing.router
 )
 
 # Import soal dari gambar (fitur terpisah). Untuk mematikannya, hapus blok ini

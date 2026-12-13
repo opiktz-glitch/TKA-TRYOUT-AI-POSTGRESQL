@@ -39,6 +39,7 @@ dan 2 baris "image_import" di main.py.
 import logging
 
 import ai_vision
+from ai_quota import enforce_ai_daily_quota
 import curriculum_catalog
 import image_import_service
 from database import get_db
@@ -329,6 +330,8 @@ async def extract_questions_from_image(
     # HTTPException dari provider (Gemini mati, API key salah, kuota,
     # dst.) sengaja diteruskan apa adanya -- ini masalah konfigurasi,
     # bukan salah gambar.
+    enforce_ai_daily_quota(db, current_user, action="IMAGE_IMPORT")
+
     ai_result = await ai_vision.call_active_vision_provider(
         prompt, image_bytes, mime_type, db
     )

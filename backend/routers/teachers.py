@@ -4,6 +4,7 @@ from demo_access import demo_safe_user_query
 from fastapi import APIRouter, Depends, HTTPException
 from models import Teacher, User
 from roles import Role
+from tenant_scope import apply_org_filter, ensure_same_org_or_super_admin
 from schemas import TeacherCreate, TeacherUpdate
 from sqlalchemy.orm import Session
 
@@ -49,7 +50,11 @@ def get_available_users(
         for row in db.query(Teacher.user_id).all()
     ]
 
-    query = db.query(User).filter(User.role == Role.GURU)
+    query = apply_org_filter(
+        db.query(User).filter(User.role == Role.GURU),
+        User,
+        current_user,
+    )
 
     if linked_user_ids:
         query = query.filter(User.id.notin_(linked_user_ids))
@@ -77,7 +82,11 @@ def get_teachers(
     current_user: User = Depends(require_role(Role.ADMIN, Role.DEMO_VIEWER))
 ):
     teachers = (
-        db.query(Teacher)
+        apply_org_filter(
+            db.query(Teacher).join(User, User.id == Teacher.user_id),
+            User,
+            current_user,
+        )
         .order_by(Teacher.id.desc())
         .all()
     )
@@ -114,6 +123,8 @@ def create_teacher(
             status_code=404,
             detail="User tidak ditemukan"
         )
+
+    ensure_same_org_or_super_admin(current_user, user, detail="User tidak ditemukan")
 
     if user.role != Role.GURU:
         raise HTTPException(
@@ -186,6 +197,12 @@ def update_teacher(
             detail="Data guru tidak ditemukan"
         )
 
+    teacher_user = db.query(User).filter(User.id == teacher.user_id).first()
+    if teacher_user:
+        ensure_same_org_or_super_admin(
+            current_user, teacher_user, detail="Data guru tidak ditemukan"
+        )
+
     if teacher.teacher_code != teacher_data.teacher_code:
 
         existing_code = db.query(Teacher).filter(
@@ -233,6 +250,12 @@ def delete_teacher(
         raise HTTPException(
             status_code=404,
             detail="Data guru tidak ditemukan"
+        )
+
+    teacher_user = db.query(User).filter(User.id == teacher.user_id).first()
+    if teacher_user:
+        ensure_same_org_or_super_admin(
+            current_user, teacher_user, detail="Data guru tidak ditemukan"
         )
 
     db.delete(teacher)
