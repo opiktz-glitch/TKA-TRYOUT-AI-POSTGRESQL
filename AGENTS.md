@@ -83,6 +83,7 @@ Pilih hanya file yang memang diubah. Perubahan frontend level 1 cukup lint dan p
 ## Deployment
 
 - Vercel dan server Docker `kantor` adalah deployment terpisah. Jangan mengubah environment variable Vercel untuk memenuhi kebutuhan server lokal/kantor.
+- Untuk commit yang **hanya mengubah dokumentasi/catatan** (`docs/`, `README.md`, `CHANGELOG.md`, `AGENTS.md`) tanpa perubahan kode aplikasi, sertakan `[skip ci]` pada pesan commit agar Vercel tidak menjalankan build ulang yang tidak perlu.
 - Untuk deploy ke server kantor, gunakan `docker --context kantor compose -f docker-compose.kantor.yml up -d --build <service>` sesuai [docs/deployment/DEPLOY_KANTOR.md](docs/deployment/DEPLOY_KANTOR.md) saat diminta, dan jangan melakukan `git push` sebelum diminta pengguna.
 
 ## Verifikasi backend dan database
