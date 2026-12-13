@@ -6,7 +6,6 @@ import { IconUser, IconKey } from "../Icons";
 import { updateMyAccountProfile } from "../../services/api";
 import { useAuth } from "../../auth/AuthContext";
 import AccountPrivacyCard from "./AccountPrivacyCard";
-import MyAiConfigCard from "./MyAiConfigCard";
 
 // ======================================================
 // TAB "PROFIL SAYA" (Pengaturan)
@@ -168,8 +167,6 @@ function ProfileTab() {
 
         </form>
       </div>
-
-      <MyAiConfigCard />
 
       <AccountPrivacyCard />
     </div>

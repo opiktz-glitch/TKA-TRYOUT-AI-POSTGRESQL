@@ -215,26 +215,26 @@ function StudentProfile() {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="student-profile-grade">Tingkat / Kelas</label>
+                  <label htmlFor="student-profile-grade">Tingkat</label>
                   <input
                     id="student-profile-grade"
                     type="text"
                     name="grade"
                     value={form.grade}
                     onChange={handleChange}
-                    placeholder="Contoh: XII"
+                    placeholder="Contoh: Kelas 6 / IX / XII"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="student-profile-class">Rombel</label>
+                  <label htmlFor="student-profile-class">Nama Kelas</label>
                   <input
                     id="student-profile-class"
                     type="text"
                     name="class_name"
                     value={form.class_name}
                     onChange={handleChange}
-                    placeholder="Contoh: IPA 1"
+                    placeholder="Contoh: 6A / XII IPA 1 / Reguler Pagi"
                   />
                 </div>
 

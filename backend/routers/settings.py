@@ -792,7 +792,7 @@ async def get_ai_status(
             online=False,
             reason=(
                 f"AI pribadi Anda ({user_ai['label']}) belum dapat dihubungi: "
-                f"{detail or 'cek API Key / Base URL di halaman Profil -> Konfigurasi AI Saya'}."
+                f"{detail or 'cek API Key / Base URL di Pengaturan -> Tab AI (Admin) atau Profil (Guru)'}."
             ),
         )
 
@@ -806,7 +806,7 @@ async def get_ai_status(
                 online=False,
                 reason=(
                     "Anda belum mengatur API Key AI pribadi dan organisasi belum memiliki kuota AI platform. "
-                    "Buka halaman Profil -> Konfigurasi AI Saya untuk menambahkan API Key Anda sendiri."
+                    "Buka Pengaturan -> Tab AI (Admin) atau Profil -> Konfigurasi AI Saya (Guru) untuk menambahkan API Key Anda sendiri."
                 ),
             )
 
@@ -834,44 +834,6 @@ async def get_ai_status(
 
 async def _build_unified_ai_response(db: Session) -> UnifiedAIConfigResponse:
     cfg = ai_providers.get_unified_ai_config(db)
-    user_ai = ai_providers.get_user_ai_config(db, current_user.id)
-    if user_ai and user_ai.get("configured"):
-        online, detail = await ai_providers.check_openai_compatible_status(
-            user_ai["base_url"],
-            user_ai["api_key"],
-            user_ai["model"],
-            requires_api_key=user_ai["requires_api_key"],
-            label=user_ai["label"],
-            preset=user_ai["preset"],
-        )
-        if online:
-            return AIStatusResponse(
-                active_provider=user_ai["preset"],
-                online=True,
-            )
-        return AIStatusResponse(
-            active_provider=user_ai["preset"],
-            online=False,
-            reason=(
-                f"AI pribadi Anda ({user_ai['label']}) belum dapat dihubungi: "
-                f"{detail or 'cek API Key / Base URL di halaman Profil -> Konfigurasi AI Saya'}."
-            ),
-        )
-
-    if not is_super_admin(current_user):
-        org_id = get_user_org_id(current_user)
-        org = db.query(Organization).filter(Organization.id == org_id).first() if org_id else None
-        org_limit = org.ai_daily_limit if (org and org.ai_daily_limit is not None) else 0
-        if org_limit <= 0:
-            return AIStatusResponse(
-                active_provider="USER_BYOK",
-                online=False,
-                reason=(
-                    "Anda belum mengatur API Key AI pribadi dan organisasi belum memiliki kuota AI platform. "
-                    "Buka halaman Profil -> Konfigurasi AI Saya untuk menambahkan API Key Anda sendiri."
-                ),
-            )
-
     status = await ai_providers.get_unified_ai_status(db)
     presets = [
         AIPresetItem(

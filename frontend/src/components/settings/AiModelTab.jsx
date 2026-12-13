@@ -121,7 +121,7 @@ export default function AiModelTab({ data }) {
                     <button
                       key={preset.key}
                       type="button"
-                      className={active ? "primary-button" : "secondary-button"}
+                      className={`settings-preset-btn${active ? " is-active" : ""}`}
                       aria-pressed={active}
                       onClick={() => handleSelectAIPreset(preset.key)}
                       disabled={aiConfigSaving}
@@ -190,7 +190,7 @@ export default function AiModelTab({ data }) {
                 {aiConfig.api_key_configured && !aiConfigDraft.clearApiKey && (
                   <button
                     type="button"
-                    className="link-button settings-ai-clear-btn"
+                    className="settings-text-danger-btn"
                     onClick={() =>
                       setAiConfigDraft((prev) => ({
                         ...prev,

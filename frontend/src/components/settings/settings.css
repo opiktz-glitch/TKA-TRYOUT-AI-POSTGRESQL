@@ -563,6 +563,47 @@
   gap: 8px;
 }
 
+.settings-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #e5e7eb);
+  background: #ffffff;
+  color: #4b5563;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.settings-preset-btn:hover:not(:disabled) {
+  background: var(--paper, #f7f6f2);
+  border-color: #cbd2da;
+  color: var(--ink, #1b2a3d);
+}
+
+.settings-preset-btn.is-active {
+  background: var(--accent-soft, #e2f4f1);
+  border-color: var(--accent, #3eb3a8);
+  color: var(--accent-hover, #338f86);
+  font-weight: 600;
+}
+
+.settings-preset-btn:focus-visible {
+  outline: 2px solid var(--accent, #3eb3a8);
+  outline-offset: 2px;
+}
+
+.settings-preset-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .settings-ai-input-group {
   display: flex;
   align-items: stretch;
@@ -576,11 +617,32 @@
 
 .settings-ai-icon-btn {
   flex: 0 0 auto;
-  padding: 10px 12px;
+  min-width: 40px;
+  padding: 0 11px;
 }
 
-.settings-ai-clear-btn {
+.settings-text-danger-btn {
+  display: inline-flex;
+  align-items: center;
   margin-top: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: #b91c1c;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.settings-text-danger-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.settings-text-danger-btn:focus-visible {
+  outline: 2px solid #dc2626;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .settings-ai-actions {
@@ -673,15 +735,23 @@
 }
 
 .settings-danger-btn {
-  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 16px;
   border-radius: 8px;
   border: 1px solid #dc2626;
   background: #dc2626;
   color: #ffffff;
+  font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .settings-danger-btn:hover:not(:disabled) {

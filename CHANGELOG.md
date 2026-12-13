@@ -6,6 +6,22 @@ Semua perubahan penting pada proyek **TKA-AI (TKA Tryout)** didokumentasikan di 
 
 ---
 
+## [v05.1] - 2026-12-14 (Mode Hibrida AI BYOK v16, Kode Soal Unik v17, Pratinjau & Salin Selektif Katalog, Penyeragaman UI Auth & Tombol)
+
+### Ditambahkan
+- **Mode Hibrida AI Pribadi (BYOK) Default Kuota 0 (Migrasi `v16`)** ([models.py](backend/models.py), [db_migrations.py](backend/db_migrations.py), [ai_providers.py](backend/ai_providers.py), [ai_quota.py](backend/ai_quota.py), [settings.py](backend/routers/settings.py), [MyAiConfigCard.jsx](frontend/src/components/settings/MyAiConfigCard.jsx), [test_user_ai_byok_v16.py](backend/test_user_ai_byok_v16.py)): tabel `t_user_ai_config` untuk API Key AI pribadi per Admin Sekolah/Guru dengan proteksi anti-SSRF, kuota platform default `0`, dan pemisahan penempatan UI (**Super Admin** → Tab AI Global; **Admin Sekolah** → Tab AI Pribadi; **Guru** → Profil Guru).
+- **Kode/Nomor Soal Unik Multi-Tenant (Migrasi `v17`)** ([question_codes.py](backend/question_codes.py), [models.py](backend/models.py), [db_migrations.py](backend/db_migrations.py), [questions.py](backend/routers/questions.py), [QuestionTable.jsx](frontend/src/components/QuestionTable.jsx), [QuestionFormModal.jsx](frontend/src/components/QuestionFormModal.jsx)): kolom `question_code` unik per organisasi (`uq_question_org_code_lower`), backfill otomatis data lama, generator kode baru otomatis saat menyalin soal, dan badge **Salinan** di Bank Soal.
+- **Pratinjau, Salin Selektif & Proteksi Duplikat Katalog Publik** ([content_sharing.py](backend/routers/content_sharing.py), [PublicCatalogPage.jsx](frontend/src/pages/PublicCatalogPage.jsx), [PublicCatalogPage.css](frontend/src/pages/PublicCatalogPage.css)): endpoint `GET /api/catalog/{tryouts|practices}/{id}/preview` dan `GET /api/catalog/cloned-sources`, proteksi *self-clone* di backend & UI (**Milik Anda → Kelola Paket**), pilihan soal via checkbox, opsi simpan soal sebagai **Draf (Nonaktif)**, serta pilihan tujuan salin **Paket Draf** vs **Hanya ke Bank Soal** (`BANK_ONLY`).
+- **Komponen Shell Auth Bersama** ([AuthPageShell.jsx](frontend/src/components/AuthPageShell.jsx)): penyeragaman tampilan kartu tunggal yang tenang pada `/login`, `/register`, `/lupa-password`, `/reset-password`, `/verifikasi-email`, dan `/gabung-undangan`, termasuk blok terpisah **Untuk Sekolah & Lembaga → Daftarkan Sekolah** di `/login` dan `/register`.
+
+### Diubah & Diperbaiki
+- **Perbaikan Hapus Soal Kembar & Hapus Satuan pada Paket Draf** ([questions.py](backend/routers/questions.py), [test_content_sharing_stage6.py](backend/test_content_sharing_stage6.py)): `BulkDeleteRequest` menerima `int | str`, `find_duplicates` menyaring soal aktif saja, dan baik hapus massal maupun hapus satuan kini melepas relasi paket **Draf** lalu menghapus permanen sekaligus memperbarui `Tryout.total_questions`.
+- **Perbaikan Error 500 pada Tab AI (`/api/settings/ai-config`)** ([settings.py](backend/routers/settings.py)): menghapus duplikasi blok `user_ai` pada `_build_unified_ai_response` yang memicu `NameError: current_user`.
+- **Standarisasi Sistem Tombol & Panduan Proyek** ([App.css](frontend/src/App.css), [settings.css](frontend/src/components/settings/settings.css), [AiModelTab.jsx](frontend/src/components/settings/AiModelTab.jsx), [PublicCatalogPage.css](frontend/src/pages/PublicCatalogPage.css), [AGENTS.md](AGENTS.md)): menstandarkan `.primary-button`, `.secondary-button`, `.settings-danger-btn` (`inline-flex`, `min-height: 38px`, `border-radius: 8px`, `text-decoration: none`), mengganti preset AI menjadi pill `.settings-preset-btn`, serta mencatat aturan tombol bersama dan kebijakan inspeksi browser terarah di `AGENTS.md`.
+- **Penyesuaian Istilah Profil Siswa** ([StudentFormModal.jsx](frontend/src/components/StudentFormModal.jsx), [StudentProfile.jsx](frontend/src/pages/StudentProfile.jsx)): mengganti label `Tingkat / Kelas` & `Rombel` menjadi **Tingkat** dan **Nama Kelas**.
+
+---
+
 ## [v05.0] - 2026-12-13 (Multi-Tenant Umum & Sekolah Tahap 0–8, RLS PostgreSQL, Refaktor UI & Hardening Keamanan)
 
 ### Ditambahkan

@@ -531,3 +531,271 @@
 .public-doc-footer a:hover {
   text-decoration: underline;
 }
+
+/* =========================================================
+   LOGIN SINGLE-CARD LAYOUT (OPSI A)
+   ========================================================= */
+
+.login-stack {
+  width: 100%;
+  max-width: 448px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-stack.is-wide {
+  max-width: 560px;
+}
+
+.login-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.login-brand-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.login-brand-inline:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.login-brand-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: var(--accent-soft-strong);
+  flex-shrink: 0;
+}
+
+.login-catalog-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-hover);
+  text-decoration: none;
+  padding: 5px 10px;
+  border-radius: 7px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.login-catalog-link:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.login-catalog-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.login-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 28px 28px 24px;
+  box-shadow: 0 10px 28px rgba(27, 42, 61, 0.06);
+}
+
+.login-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.login-field-head label {
+  margin-bottom: 0;
+}
+
+.login-forgot-link {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--accent-hover);
+  text-decoration: none;
+}
+
+.login-forgot-link:hover {
+  text-decoration: underline;
+}
+
+.login-forgot-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.login-register-row {
+  margin: 16px 0 0;
+  font-size: 13.5px;
+  color: #4b5563;
+  text-align: center;
+}
+
+.login-register-row a {
+  color: var(--accent-hover);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.login-register-row a:hover {
+  text-decoration: underline;
+}
+
+.login-register-row a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.login-school-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-soft-strong);
+}
+
+.login-school-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.login-school-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.login-school-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #425265;
+}
+
+.login-school-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.login-school-btn:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+.login-school-btn:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.login-outline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.login-outline-btn:hover {
+  background: var(--paper);
+  border-color: #cbd2da;
+}
+
+.login-outline-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.login-footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-top: 2px;
+  font-size: 12.5px;
+}
+
+.login-footer-links a {
+  color: #5b6778;
+  text-decoration: none;
+}
+
+.login-footer-links a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.login-footer-links a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (max-width: 520px) {
+  .login-card {
+    padding: 22px 18px 20px;
+  }
+
+  .login-school-card {
+    padding: 14px 16px;
+  }
+
+  .login-school-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-catalog-link,
+  .login-school-btn {
+    transition: none;
+  }
+}

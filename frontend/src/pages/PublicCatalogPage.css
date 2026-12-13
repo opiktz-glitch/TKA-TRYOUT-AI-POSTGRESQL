@@ -1,6 +1,132 @@
 .catalog-shell {
   width: 100%;
   max-width: 1040px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.catalog-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.catalog-brand-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.catalog-brand-inline:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.catalog-brand-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: var(--accent-soft-strong);
+  flex-shrink: 0;
+}
+
+.catalog-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.catalog-btn-primary,
+.catalog-btn-outline,
+.catalog-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.catalog-btn-primary {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.catalog-btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #ffffff;
+}
+
+.catalog-btn-primary:focus-visible {
+  outline: 2px solid var(--accent-soft-strong);
+  outline-offset: 2px;
+}
+
+.catalog-btn-outline {
+  border: 1px solid var(--accent);
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.catalog-btn-outline:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+.catalog-btn-outline:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.catalog-btn-primary.is-sm,
+.catalog-btn-outline.is-sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+.catalog-search-btn {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.catalog-search-btn:hover {
+  background: var(--paper);
+  border-color: #cbd2da;
+}
+
+.catalog-search-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .catalog-toolbar {
@@ -77,6 +203,7 @@
 
 .catalog-search-input {
   width: 100%;
+  min-height: 38px;
   padding: 8px 12px 8px 34px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -429,4 +556,81 @@
   font-size: 12.5px;
   line-height: 1.45;
   color: #6b7280;
+}
+
+.catalog-school-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-soft-strong);
+}
+
+.catalog-school-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.catalog-school-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.catalog-school-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #425265;
+}
+
+.catalog-footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-bottom: 8px;
+  font-size: 12.5px;
+}
+
+.catalog-footer-links a {
+  color: #5b6778;
+  text-decoration: none;
+}
+
+.catalog-footer-links a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.catalog-footer-links a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (max-width: 520px) {
+  .catalog-school-card {
+    padding: 14px 16px;
+  }
+
+  .catalog-school-card .catalog-btn-outline {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-btn-primary,
+  .catalog-btn-outline,
+  .catalog-search-btn {
+    transition: none;
+  }
 }

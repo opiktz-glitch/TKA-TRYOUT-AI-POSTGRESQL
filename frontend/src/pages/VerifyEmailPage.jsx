@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { IconGraduationCap } from "../components/Icons";
+import AuthPageShell from "../components/AuthPageShell";
 import { resendVerification, verifyEmail } from "../services/api";
-import "../components/LoginForm.css";
 
 function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
@@ -51,87 +50,69 @@ function VerifyEmailPage() {
   };
 
   return (
-    <main className="login-page">
-      <div className="login-shell">
-        <section className="login-brand-panel" aria-label="Verifikasi email">
-          <div className="login-brand-mark">
-            <span className="login-brand-icon" aria-hidden="true">
-              <IconGraduationCap size={20} />
-            </span>
-            <span>TKA Tryout</span>
-          </div>
-
-          <div className="login-brand-copy">
-            <h2 className="login-brand-title">Verifikasi alamat email akun Anda.</h2>
-            <p className="login-brand-desc">
-              Verifikasi memastikan akun Anda terlindungi dan membuka akses penuh
-              untuk mengerjakan tryout serta latihan.
-            </p>
-          </div>
-        </section>
-
-        <section className="login-form-panel">
-          <div className="login-form-header">
-            <h1>Verifikasi Email</h1>
-          </div>
-
-          {status === "loading" && (
-            <div className="login-info-banner" role="status">
-              Memverifikasi tautan email Anda...
-            </div>
-          )}
-
-          {status === "success" && (
-            <div>
-              <div className="login-info-banner" role="status">
-                {message}
-              </div>
-              <Link to="/login" className="login-submit-btn login-btn-link">
-                Masuk ke Aplikasi
-              </Link>
-            </div>
-          )}
-
-          {(status === "error" || status === "missing") && (
-            <div>
-              <div className="login-error-banner" role="alert">
-                {status === "missing"
-                  ? "Token verifikasi tidak ditemukan di tautan."
-                  : message}
-              </div>
-
-              <form onSubmit={handleResend}>
-                <div className="login-field">
-                  <label htmlFor="resend-email">Kirim Ulang Tautan Verifikasi</label>
-                  <input
-                    id="resend-email"
-                    type="email"
-                    className="login-input"
-                    value={resendEmail}
-                    onChange={(e) => setResendEmail(e.target.value)}
-                    placeholder="nama@email.com"
-                    autoComplete="username"
-                    spellCheck={false}
-                    required
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="login-submit-btn"
-                  disabled={resending}
-                >
-                  {resending ? "Mengirim..." : "Kirim Ulang Verifikasi"}
-                </button>
-              </form>
-
-              <p className="login-help-note">
-                <Link to="/login">Kembali ke halaman Masuk</Link>
-              </p>
-            </div>
-          )}
-        </section>
+    <AuthPageShell topLinkTo="/login" topLinkLabel="Masuk">
+      <div className="login-form-header">
+        <h1>Verifikasi Email</h1>
+        <p className="login-form-subtitle">
+          Verifikasi membuka akses penuh untuk mengerjakan tryout dan latihan.
+        </p>
       </div>
-    </main>
+
+      {status === "loading" && (
+        <div className="login-info-banner" role="status">
+          Memverifikasi tautan email Anda...
+        </div>
+      )}
+
+      {status === "success" && (
+        <div className="login-stack-actions">
+          <div className="login-info-banner" role="status">
+            {message}
+          </div>
+          <Link to="/login" className="login-submit-btn login-btn-link">
+            Masuk ke Aplikasi
+          </Link>
+        </div>
+      )}
+
+      {(status === "error" || status === "missing") && (
+        <div>
+          <div className="login-error-banner" role="alert">
+            {status === "missing"
+              ? "Token verifikasi tidak ditemukan di tautan."
+              : message}
+          </div>
+
+          <form onSubmit={handleResend}>
+            <div className="login-field">
+              <label htmlFor="resend-email">Kirim Ulang Tautan Verifikasi</label>
+              <input
+                id="resend-email"
+                type="email"
+                className="login-input"
+                value={resendEmail}
+                onChange={(e) => setResendEmail(e.target.value)}
+                placeholder="nama@email.com"
+                autoComplete="username"
+                spellCheck={false}
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="login-submit-btn"
+              disabled={resending}
+            >
+              {resending ? "Mengirim..." : "Kirim Ulang Verifikasi"}
+            </button>
+          </form>
+
+          <p className="login-register-row">
+            <Link to="/login">Kembali ke halaman Masuk</Link>
+          </p>
+        </div>
+      )}
+    </AuthPageShell>
   );
 }
 

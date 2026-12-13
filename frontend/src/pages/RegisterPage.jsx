@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { IconEye, IconEyeOff, IconGraduationCap } from "../components/Icons";
+import { IconEye, IconEyeOff } from "../components/Icons";
+import AuthPageShell from "../components/AuthPageShell";
 import TurnstileWidget from "../components/TurnstileWidget";
 import { registerPublic, resendVerification } from "../services/api";
 import { POJOKBERKAH_LINKS } from "../constants/pojokberkahLinks";
-import "../components/LoginForm.css";
 
 function RegisterPage() {
   const [fullName, setFullName] = useState("");
@@ -67,240 +67,224 @@ function RegisterPage() {
     }
   };
 
-  return (
-    <main className="login-page">
-      <div className="login-shell">
-        <section className="login-brand-panel" aria-label="Tentang pendaftaran">
-          <div className="login-brand-mark">
-            <span className="login-brand-icon" aria-hidden="true">
-              <IconGraduationCap size={20} />
-            </span>
-            <span>TKA Tryout</span>
-          </div>
+  const schoolCard = (
+    <section
+      className="login-school-card"
+      aria-label="Pendaftaran sekolah atau lembaga"
+    >
+      <div className="login-school-copy">
+        <strong className="login-school-title">
+          Mewakili Sekolah atau Bimbel?
+        </strong>
+        <p className="login-school-desc">
+          Ajukan ruang organisasi untuk kelola siswa, guru, dan tryout resmi.
+        </p>
+      </div>
+      <Link to="/daftar-organisasi" className="login-school-btn">
+        Daftarkan Sekolah
+      </Link>
+    </section>
+  );
 
-          <div className="login-brand-copy">
-            <h2 className="login-brand-title">
-              Mulai berlatih tryout dan soal mandiri secara gratis.
-            </h2>
-            <p className="login-brand-desc">
-              Daftar akun umum untuk mengerjakan paket latihan publik, atau
-              masukkan kode gabung bila sekolah atau bimbingan belajar Anda sudah
-              terdaftar.
+  return (
+    <AuthPageShell
+      topLinkTo="/login"
+      topLinkLabel="Masuk"
+      belowCard={registeredEmail ? null : schoolCard}
+    >
+      {registeredEmail ? (
+        <div>
+          <div className="login-form-header">
+            <h1 id="register-done-heading">Periksa Email Anda</h1>
+            <p className="login-form-subtitle">
+              Kami telah mengirim tautan verifikasi ke{" "}
+              <strong>{registeredEmail}</strong>.
+            </p>
+          </div>
+          <div className="login-info-banner" role="status">
+            Buka tautan verifikasi untuk mengaktifkan pengerjaan tryout dan
+            latihan. Jika tidak terlihat di kotak masuk, periksa folder{" "}
+            <strong>Spam / Promosi</strong>.
+          </div>
+          {joinStatus === "PENDING" && (
+            <p className="login-field-hint">
+              Permintaan gabung sekolah Anda telah dikirim dan menunggu
+              persetujuan admin/guru.
+            </p>
+          )}
+          {joinStatus === "JOINED" && (
+            <p className="login-field-hint">
+              Akun Anda langsung tergabung ke sekolah berdasarkan kode gabung.
+            </p>
+          )}
+          <div className="login-stack-actions">
+            <button
+              type="button"
+              className="login-submit-btn"
+              onClick={handleResend}
+              disabled={resending}
+            >
+              {resending ? "Mengirim ulang..." : "Kirim Ulang Email Verifikasi"}
+            </button>
+            <Link to="/login" className="login-outline-btn">
+              Kembali ke Halaman Masuk
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="login-form-header">
+            <h1 id="register-heading">Daftar Akun Baru</h1>
+            <p className="login-form-subtitle">
+              Buat akun peserta umum untuk berlatih gratis, atau gabung ke
+              sekolah menggunakan kode gabung.
             </p>
           </div>
 
-          <ul className="login-highlights">
-            <li>Akses tryout &amp; latihan publik setelah verifikasi email</li>
-            <li>Riwayat nilai dan analisis kelemahan per materi</li>
-            <li>Dapat bergabung ke sekolah kapan saja dengan kode gabung</li>
-          </ul>
-        </section>
+          <form aria-labelledby="register-heading" onSubmit={handleSubmit}>
+            <div className="login-field">
+              <label htmlFor="reg-fullname">Nama Lengkap</label>
+              <input
+                id="reg-fullname"
+                name="full_name"
+                type="text"
+                className="login-input"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Contoh: Siti Rahmawati"
+                autoComplete="name"
+                enterKeyHint="next"
+                required
+              />
+            </div>
 
-        <section className="login-form-panel">
-          {registeredEmail ? (
-            <div>
-              <div className="login-form-header">
-                <h1 id="register-done-heading">Periksa Email Anda</h1>
-                <p className="login-form-subtitle">
-                  Kami telah mengirim tautan verifikasi ke{" "}
-                  <strong>{registeredEmail}</strong>.
-                </p>
-              </div>
-              <div className="login-info-banner" role="status">
-                Buka tautan verifikasi untuk mengaktifkan pengerjaan tryout dan
-                latihan. Jika tidak terlihat di kotak masuk, periksa folder{" "}
-                <strong>Spam / Promosi</strong>.
-              </div>
-              {joinStatus === "PENDING" && (
-                <p className="login-field-hint">
-                  Permintaan gabung sekolah Anda telah dikirim dan menunggu
-                  persetujuan admin/guru.
-                </p>
-              )}
-              {joinStatus === "JOINED" && (
-                <p className="login-field-hint">
-                  Akun Anda langsung tergabung ke sekolah berdasarkan kode gabung.
-                </p>
-              )}
-              <div className="login-stack-actions">
+            <div className="login-field">
+              <label htmlFor="reg-email">Alamat Email</label>
+              <span id="reg-email-hint" className="login-field-hint">
+                Dipakai untuk masuk dan verifikasi akun.
+              </span>
+              <input
+                id="reg-email"
+                name="email"
+                type="email"
+                className="login-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@email.com"
+                autoComplete="username"
+                spellCheck={false}
+                aria-describedby="reg-email-hint"
+                enterKeyHint="next"
+                required
+              />
+            </div>
+
+            <div className="login-field">
+              <label htmlFor="reg-password">Kata Sandi</label>
+              <span id="reg-password-hint" className="login-field-hint">
+                Minimal 8 karakter.
+              </span>
+              <div className="login-password-wrap">
+                <input
+                  id="reg-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  className="login-input"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimal 8 karakter"
+                  autoComplete="new-password"
+                  minLength={8}
+                  aria-describedby="reg-password-hint"
+                  enterKeyHint="next"
+                  required
+                />
                 <button
                   type="button"
-                  className="login-submit-btn"
-                  onClick={handleResend}
-                  disabled={resending}
+                  className="login-password-toggle"
+                  aria-label={
+                    showPassword
+                      ? "Sembunyikan kata sandi"
+                      : "Tampilkan kata sandi"
+                  }
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((prev) => !prev)}
                 >
-                  {resending ? "Mengirim ulang..." : "Kirim Ulang Email Verifikasi"}
+                  {showPassword ? (
+                    <IconEyeOff size={18} />
+                  ) : (
+                    <IconEye size={18} />
+                  )}
                 </button>
-                <Link to="/login" className="login-secondary-link">
-                  Kembali ke halaman Masuk
-                </Link>
               </div>
             </div>
-          ) : (
-            <>
-              <div className="login-form-header">
-                <h1 id="register-heading">Daftar Akun Baru</h1>
-                <p className="login-form-subtitle">
-                  Buat akun siswa umum atau gabung ke sekolah dengan kode.
-                </p>
-              </div>
 
-              <form aria-labelledby="register-heading" onSubmit={handleSubmit}>
-                <div className="login-field">
-                  <label htmlFor="reg-fullname">Nama Lengkap</label>
-                  <input
-                    id="reg-fullname"
-                    name="full_name"
-                    type="text"
-                    className="login-input"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Contoh: Siti Rahmawati"
-                    autoComplete="name"
-                    enterKeyHint="next"
-                    required
-                  />
-                </div>
+            <div className="login-field">
+              <label htmlFor="reg-joincode">
+                Punya kode sekolah/les? (Opsional)
+              </label>
+              <input
+                id="reg-joincode"
+                name="join_code"
+                type="text"
+                className="login-input"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value)}
+                placeholder="Kosongkan jika daftar sebagai peserta umum"
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="done"
+              />
+            </div>
 
-                <div className="login-field">
-                  <label htmlFor="reg-email">Alamat Email</label>
-                  <span id="reg-email-hint" className="login-field-hint">
-                    Dipakai untuk masuk dan verifikasi akun.
-                  </span>
-                  <input
-                    id="reg-email"
-                    name="email"
-                    type="email"
-                    className="login-input"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@email.com"
-                    autoComplete="username"
-                    spellCheck={false}
-                    aria-describedby="reg-email-hint"
-                    enterKeyHint="next"
-                    required
-                  />
-                </div>
-
-                <div className="login-field">
-                  <label htmlFor="reg-password">Kata Sandi</label>
-                  <span id="reg-password-hint" className="login-field-hint">
-                    Minimal 8 karakter.
-                  </span>
-                  <div className="login-password-wrap">
-                    <input
-                      id="reg-password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      className="login-input"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimal 8 karakter"
-                      autoComplete="new-password"
-                      minLength={8}
-                      aria-describedby="reg-password-hint"
-                      enterKeyHint="next"
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="login-password-toggle"
-                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                      aria-pressed={showPassword}
-                      onClick={() => setShowPassword((prev) => !prev)}
-                    >
-                      {showPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="login-field">
-                  <label htmlFor="reg-joincode">
-                    Punya kode sekolah/les? (Opsional)
-                  </label>
-                  <input
-                    id="reg-joincode"
-                    name="join_code"
-                    type="text"
-                    className="login-input"
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value)}
-                    placeholder="Kosongkan jika daftar sebagai peserta umum"
-                    autoComplete="off"
-                    spellCheck={false}
-                    enterKeyHint="done"
-                  />
-                </div>
-
-                <label className="login-checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={agreeTerms}
-                    onChange={(e) => setAgreeTerms(e.target.checked)}
-                    required
-                  />
-                  <span>
-                    Saya menyetujui{" "}
-                    <a
-                      href={POJOKBERKAH_LINKS.terms}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Syarat &amp; Ketentuan
-                    </a>{" "}
-                    serta{" "}
-                    <a
-                      href={POJOKBERKAH_LINKS.privacy}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Kebijakan Privasi
-                    </a>
-                    .
-                  </span>
-                </label>
-
-                <TurnstileWidget
-                  onToken={setTurnstileToken}
-                  resetKey={turnstileResetKey}
-                />
-
-                <button
-                  type="submit"
-                  className="login-submit-btn"
-                  disabled={loading}
-                >
-                  {loading ? "Mendaftarkan akun..." : "Daftar Akun"}
-                </button>
-              </form>
-
-              <p className="login-help-note">
-                Sudah punya akun? <Link to="/login">Masuk di sini</Link>.
-              </p>
-
-              <div className="login-external-links">
+            <label className="login-checkbox-row">
+              <input
+                type="checkbox"
+                checked={agreeTerms}
+                onChange={(e) => setAgreeTerms(e.target.checked)}
+                required
+              />
+              <span>
+                Saya menyetujui{" "}
                 <a
-                  href={POJOKBERKAH_LINKS.home}
+                  href={POJOKBERKAH_LINKS.terms}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Tentang aplikasi
-                </a>
-                <span aria-hidden="true">·</span>
+                  Syarat &amp; Ketentuan
+                </a>{" "}
+                serta{" "}
                 <a
-                  href={POJOKBERKAH_LINKS.help}
+                  href={POJOKBERKAH_LINKS.privacy}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Bantuan
+                  Kebijakan Privasi
                 </a>
-              </div>
-            </>
-          )}
-        </section>
-      </div>
-    </main>
+                .
+              </span>
+            </label>
+
+            <TurnstileWidget
+              onToken={setTurnstileToken}
+              resetKey={turnstileResetKey}
+            />
+
+            <button
+              type="submit"
+              className="login-submit-btn"
+              disabled={loading}
+            >
+              {loading ? "Mendaftarkan akun..." : "Daftar Akun"}
+            </button>
+          </form>
+
+          <p className="login-register-row">
+            Sudah punya akun? <Link to="/login">Masuk di sini</Link>
+          </p>
+        </>
+      )}
+    </AuthPageShell>
   );
 }
 

@@ -2,11 +2,13 @@
 
 
 
+import { useAuth } from "../auth/AuthContext";
 import { useAdminSettings } from "../hooks/useAdminSettings";
 
 import ProfileTab from "../components/settings/ProfileTab";
 import NetworkTab from "../components/settings/NetworkTab";
 import AiModelTab from "../components/settings/AiModelTab";
+import MyAiConfigCard from "../components/settings/MyAiConfigCard";
 import SecurityTab from "../components/settings/SecurityTab";
 import DbSchemaTab from "../components/settings/DbSchemaTab";
 import PostgresBackupTab from "../components/settings/PostgresBackupTab";
@@ -22,6 +24,8 @@ import "../components/settings/settings.css";
 
 
 function AdminSettings() {
+  const { user } = useAuth();
+  const isSuperAdmin = Boolean(user?.is_super_admin);
   const settingsData = useAdminSettings();
     const {
     activeTab, visibleTabs, setActiveTab,
@@ -99,7 +103,14 @@ function AdminSettings() {
       {/* TANPA UBAH KOMPONEN INI.                         */}
       {/* ============================================= */}
 
-      {activeTab === "ai-model" && <AiModelTab data={settingsData} />}
+      {activeTab === "ai-model" &&
+        (isSuperAdmin ? (
+          <AiModelTab data={settingsData} />
+        ) : (
+          <div className="settings-grid">
+            <MyAiConfigCard />
+          </div>
+        ))}
 
 
       {/* ============================================= */}

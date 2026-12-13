@@ -22,7 +22,8 @@ export function useAdminSettings() {
 
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
+  const isSuperAdmin = Boolean(user?.is_super_admin);
 
   const tabParam = searchParams.get("tab");
   const initialTab = TABS.some((t) => t.key === tabParam) ? tabParam : "profile";
@@ -46,7 +47,7 @@ export function useAdminSettings() {
     model: "",
     visionModel: "",
   });
-  const [aiConfigLoading, setAiConfigLoading] = useState(true);
+  const [aiConfigLoading, setAiConfigLoading] = useState(isSuperAdmin);
   const [aiConfigSaving, setAiConfigSaving] = useState(false);
   const [aiConfigError, setAiConfigError] = useState("");
   const [aiConfigSuccess, setAiConfigSuccess] = useState("");
@@ -63,7 +64,7 @@ export function useAdminSettings() {
   // ======================================================
 
   const [secretKeyStatus, setSecretKeyStatus] = useState(null);
-  const [secretKeyLoading, setSecretKeyLoading] = useState(true);
+  const [secretKeyLoading, setSecretKeyLoading] = useState(isSuperAdmin);
   const [secretKeyError, setSecretKeyError] = useState("");
 
   const [secretKeyDraft, setSecretKeyDraft] = useState("");
@@ -86,7 +87,7 @@ export function useAdminSettings() {
   // ======================================================
 
   const [networkInfo, setNetworkInfo] = useState(null);
-  const [networkLoading, setNetworkLoading] = useState(true);
+  const [networkLoading, setNetworkLoading] = useState(isSuperAdmin);
   const [networkError, setNetworkError] = useState("");
 
   const [backupEnabled, setBackupEnabled] = useState(false);
@@ -99,18 +100,19 @@ export function useAdminSettings() {
   const [dbSchemaSuccess, setDbSchemaSuccess] = useState("");
 
   useEffect(() => {
+    if (!isSuperAdmin) return;
     loadUnifiedAIConfig();
     loadSecretKeyStatus();
     loadNetworkInfo();
     loadPostgresBackupStatus();
     loadDbSchemaStatus();
-  }, []);
+  }, [isSuperAdmin]);
 
   useEffect(() => {
-    if (activeTab === "network") {
+    if (isSuperAdmin && activeTab === "network") {
       loadNetworkInfo();
     }
-  }, [activeTab]);
+  }, [activeTab, isSuperAdmin]);
 
   async function runWithStatus(
     { setLoading, setError, setSuccess, logLabel, fallbackMessage },
@@ -169,6 +171,9 @@ export function useAdminSettings() {
   // tahu mode-nya).
   //
   const visibleTabs = TABS.filter((tab) => {
+    if (!isSuperAdmin && tab.key !== "profile" && tab.key !== "ai-model") {
+      return false;
+    }
     if (tab.key === "network") {
       return networkInfo?.mode !== "production";
     }
@@ -178,11 +183,13 @@ export function useAdminSettings() {
     return true;
   });
 
-  // Kalau tab "Jaringan" sedang aktif tapi ternyata sudah
-  // seharusnya disembunyikan (misal admin sempat klik sebelum data
-  // termuat), otomatis pindah ke tab Profil supaya tidak terjebak
-  // di tab yang sudah disembunyikan. Dilakukan saat render.
-  if (activeTab === "network" && networkInfo?.mode === "production") {
+  if (
+    !isSuperAdmin &&
+    activeTab !== "profile" &&
+    activeTab !== "ai-model"
+  ) {
+    setActiveTab("profile");
+  } else if (activeTab === "network" && networkInfo?.mode === "production") {
     setActiveTab("profile");
   } else if (activeTab === "backup" && !backupEnabled) {
     setActiveTab("profile");

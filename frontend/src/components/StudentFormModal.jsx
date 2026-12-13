@@ -235,7 +235,7 @@ export default function StudentFormModal({ isOpen, onClose, onSaveSuccess, editi
 
           <div style={{ display: "flex", gap: 12 }}>
             <div className="form-group" style={{ flex: 1 }}>
-              <label htmlFor="student-grade">Tingkat / Kelas</label>
+              <label htmlFor="student-grade">Tingkat</label>
               <input
                 id="student-grade"
                 type="text"
@@ -243,11 +243,11 @@ export default function StudentFormModal({ isOpen, onClose, onSaveSuccess, editi
                 value={form.grade}
                 onChange={handleChange}
                 disabled={saving}
-                placeholder="Contoh: XII"
+                placeholder="Contoh: Kelas 6 / IX / XII"
               />
             </div>
             <div className="form-group" style={{ flex: 1 }}>
-              <label htmlFor="student-class">Rombel</label>
+              <label htmlFor="student-class">Nama Kelas</label>
               <input
                 id="student-class"
                 type="text"
@@ -255,7 +255,7 @@ export default function StudentFormModal({ isOpen, onClose, onSaveSuccess, editi
                 value={form.class_name}
                 onChange={handleChange}
                 disabled={saving}
-                placeholder="Contoh: IPA 1"
+                placeholder="Contoh: 6A / XII IPA 1 / Reguler Pagi"
               />
             </div>
           </div>

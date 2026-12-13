@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../auth/AuthContext";
-import { IconBook, IconSearch } from "../components/Icons";
+import { IconBook, IconGraduationCap, IconSearch } from "../components/Icons";
 import { ROLES } from "../constants/roles";
 import { POJOKBERKAH_LINKS } from "../constants/pojokberkahLinks";
 import {
@@ -217,6 +217,26 @@ function PublicCatalogPage() {
 
   const innerContent = (
     <div className="org-page">
+      {!user && (
+        <header className="catalog-topbar">
+          <Link to="/login" className="catalog-brand-inline">
+            <span className="catalog-brand-badge" aria-hidden="true">
+              <IconGraduationCap size={18} />
+            </span>
+            <span>TKA Tryout</span>
+          </Link>
+
+          <div className="catalog-topbar-actions">
+            <Link to="/login" className="catalog-btn-outline">
+              Masuk
+            </Link>
+            <Link to="/register" className="catalog-btn-primary">
+              Daftar Akun
+            </Link>
+          </div>
+        </header>
+      )}
+
       <div className="page-header">
         <div>
           <h1>Katalog Tryout &amp; Latihan Publik</h1>
@@ -233,16 +253,6 @@ function PublicCatalogPage() {
             </a>
           </p>
         </div>
-        {!user && (
-          <div className="org-actions-inline">
-            <Link to="/login" className="secondary-button">
-              Masuk
-            </Link>
-            <Link to="/register" className="primary-button">
-              Daftar Akun
-            </Link>
-          </div>
-        )}
       </div>
 
       <section className="dashboard-card org-card">
@@ -277,7 +287,7 @@ function PublicCatalogPage() {
                 onChange={(e) => setSearchInput(e.target.value)}
               />
             </div>
-            <button type="submit" className="secondary-button org-btn-sm">
+            <button type="submit" className="catalog-search-btn">
               Cari
             </button>
           </form>
@@ -373,14 +383,14 @@ function PublicCatalogPage() {
                     isOwnOrg ? (
                       <Link
                         to={isTryout ? "/tryouts" : "/practices"}
-                        className="secondary-button org-btn-sm"
+                        className="catalog-btn-outline is-sm"
                       >
                         Kelola Paket
                       </Link>
                     ) : (
                       <button
                         type="button"
-                        className="primary-button org-btn-sm"
+                        className="catalog-btn-primary is-sm"
                         onClick={() => handleOpenPreview(item)}
                       >
                         Pratinjau &amp; Salin
@@ -389,12 +399,12 @@ function PublicCatalogPage() {
                   ) : user?.role === ROLES.SISWA ? (
                     <Link
                       to={isTryout ? "/student/tryouts" : "/student/practices"}
-                      className="primary-button org-btn-sm"
+                      className="catalog-btn-primary is-sm"
                     >
                       Kerjakan Paket
                     </Link>
                   ) : !user ? (
-                    <Link to="/register" className="secondary-button org-btn-sm">
+                    <Link to="/register" className="catalog-btn-outline is-sm">
                       Daftar untuk Mengerjakan
                     </Link>
                   ) : null}
@@ -636,7 +646,57 @@ function PublicCatalogPage() {
   if (!user) {
     return (
       <main className="public-doc-page">
-        <div className="catalog-shell">{innerContent}</div>
+        <div className="catalog-shell">
+          {innerContent}
+
+          <section
+            className="catalog-school-card"
+            aria-label="Pendaftaran sekolah atau lembaga"
+          >
+            <div className="catalog-school-copy">
+              <strong className="catalog-school-title">
+                Untuk Sekolah &amp; Lembaga
+              </strong>
+              <p className="catalog-school-desc">
+                Kelola kelas, bank soal, dan tryout mandiri untuk sekolah Anda.
+              </p>
+            </div>
+            <Link to="/daftar-organisasi" className="catalog-btn-outline">
+              Daftarkan Sekolah
+            </Link>
+          </section>
+
+          <footer className="catalog-footer-links" aria-label="Tautan informasi">
+            <a
+              href={POJOKBERKAH_LINKS.home}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Tentang aplikasi
+            </a>
+            <a
+              href={POJOKBERKAH_LINKS.help}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Bantuan
+            </a>
+            <a
+              href={POJOKBERKAH_LINKS.terms}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Syarat
+            </a>
+            <a
+              href={POJOKBERKAH_LINKS.privacy}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Privasi
+            </a>
+          </footer>
+        </div>
       </main>
     );
   }
