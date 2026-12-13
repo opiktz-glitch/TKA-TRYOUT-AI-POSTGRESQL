@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconEdit, IconEye, IconTrash, IconTrophy, IconBarChart, IconUsers } from './Icons';
+import { IconEdit, IconEye, IconTrash, IconTrophy, IconBarChart, IconUsers, IconBook } from './Icons';
 import Pagination from './Pagination';
 import { formatDateTime } from '../utils/date';
 
@@ -11,7 +11,7 @@ export default function TryoutTable({
   filteredTryouts, user, onlyMine, setOnlyMine,
   hasActiveTryoutFilter, resetTryoutFilters,
   paginatedTryouts, getSubjectName,
-  openEditModal, openReviewModal, handleDelete, deletingId, openLeaderboardModal, openAnalysisModal, openMonitorModal,
+  openEditModal, openReviewModal, handleDelete, deletingId, openLeaderboardModal, openAnalysisModal, openMonitorModal, openSubmitPublicModal,
   currentPage, totalPages, TRYOUTS_PER_PAGE, setCurrentPage
 }) {
   return (
@@ -222,6 +222,26 @@ export default function TryoutTable({
                             aria-label="Monitor Ujian Real-Time"
                           >
                             <IconUsers size={16} />
+                          </button>
+                        )}
+
+                        {openSubmitPublicModal && tryout.visibility !== "PUBLIC" && (
+                          <button
+                            type="button"
+                            className="icon-button"
+                            onClick={() => openSubmitPublicModal(tryout)}
+                            title={
+                              user?.is_super_admin
+                                ? "Terbitkan ke Katalog Publik"
+                                : "Ajukan ke Katalog Publik"
+                            }
+                            aria-label={
+                              user?.is_super_admin
+                                ? "Terbitkan ke Katalog Publik"
+                                : "Ajukan ke Katalog Publik"
+                            }
+                          >
+                            <IconBook size={16} />
                           </button>
                         )}
 

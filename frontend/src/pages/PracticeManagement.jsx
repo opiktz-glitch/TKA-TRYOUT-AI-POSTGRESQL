@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ROLES } from "../constants/roles";
 import PracticeFormWizardModal from "../components/PracticeFormWizardModal";
 import TryoutReviewModal from "../components/TryoutReviewModal";
+import SubmitPublicModal from "../components/SubmitPublicModal";
 import {
   archivePractice,
   createPractice,
@@ -14,7 +15,7 @@ import {
   getSubjects,
   updatePractice,
 } from "../services/api";
-import { IconArchive, IconEdit, IconEye, IconHistory, IconTrash } from "../components/Icons";
+import { IconArchive, IconBook, IconEdit, IconEye, IconHistory, IconTrash } from "../components/Icons";
 import { formatDateTime } from "../utils/date";
 import "../components/ScoreTable.css";
 import "./PracticeManagement.css";
@@ -57,6 +58,7 @@ function PracticeManagement() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [actionPracticeId, setActionPracticeId] = useState(null);
+  const [publicSubmitPractice, setPublicSubmitPractice] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [selectedQuestions, setSelectedQuestions] = useState([]);
@@ -552,6 +554,27 @@ function PracticeManagement() {
                             >
                               <IconEdit size={16} />
                             </button>
+                            {practice.status !== "ARCHIVED" &&
+                              practice.visibility !== "PUBLIC" && (
+                                <button
+                                  type="button"
+                                  className="icon-button"
+                                  onClick={() => setPublicSubmitPractice(practice)}
+                                  disabled={Boolean(actionPracticeId)}
+                                  title={
+                                    user?.is_super_admin
+                                      ? `Terbitkan ${practice.title} ke Katalog Publik`
+                                      : `Ajukan ${practice.title} ke Katalog Publik`
+                                  }
+                                  aria-label={
+                                    user?.is_super_admin
+                                      ? `Terbitkan ${practice.title} ke Katalog Publik`
+                                      : `Ajukan ${practice.title} ke Katalog Publik`
+                                  }
+                                >
+                                  <IconBook size={16} />
+                                </button>
+                              )}
                             {practice.status !== "ARCHIVED" && (
                               <button
                                 type="button"
@@ -760,6 +783,16 @@ function PracticeManagement() {
             )}
           </section>
         </div>
+      )}
+
+      {publicSubmitPractice && (
+        <SubmitPublicModal
+          item={publicSubmitPractice}
+          contentType="practices"
+          isSuperAdmin={Boolean(user?.is_super_admin)}
+          onClose={() => setPublicSubmitPractice(null)}
+          onSuccess={loadInitial}
+        />
       )}
     </div>
   );

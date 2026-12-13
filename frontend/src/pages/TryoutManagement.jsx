@@ -5,6 +5,7 @@ import TryoutReviewModal from "../components/TryoutReviewModal";
 import LeaderboardModal from "../components/LeaderboardModal";
 import ItemAnalysisModal from "../components/ItemAnalysisModal";
 import TryoutLiveMonitorModal from "../components/TryoutLiveMonitorModal";
+import SubmitPublicModal from "../components/SubmitPublicModal";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 import "../components/ScoreTable.css";
@@ -26,6 +27,7 @@ function TryoutManagement() {
 
   const [monitorTryoutId, setMonitorTryoutId] = React.useState(null);
   const [monitorTitle, setMonitorTitle] = React.useState("");
+  const [publicSubmitTryout, setPublicSubmitTryout] = React.useState(null);
 
   const {
     user,
@@ -124,6 +126,7 @@ function TryoutManagement() {
               setMonitorTryoutId(tryout.id);
               setMonitorTitle(tryout.title);
             }}
+            openSubmitPublicModal={(tryout) => setPublicSubmitTryout(tryout)}
             currentPage={currentPage} totalPages={totalPages} TRYOUTS_PER_PAGE={TRYOUTS_PER_PAGE} setCurrentPage={setCurrentPage}
           />
         </div>
@@ -177,6 +180,15 @@ function TryoutManagement() {
           tryoutId={analysisTryoutId}
           title={analysisTitle}
           onClose={() => setAnalysisTryoutId(null)}
+        />
+      )}
+
+      {publicSubmitTryout && (
+        <SubmitPublicModal
+          item={publicSubmitTryout}
+          contentType="tryouts"
+          isSuperAdmin={Boolean(user?.is_super_admin)}
+          onClose={() => setPublicSubmitTryout(null)}
         />
       )}
 
