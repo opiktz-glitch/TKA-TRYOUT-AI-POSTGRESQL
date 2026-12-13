@@ -192,6 +192,7 @@ class OrgApplicationCreateRequest(BaseModel):
     whatsapp: str | None = Field(default=None, max_length=30)
     estimated_members: int | None = Field(default=None, ge=1, le=100000)
     note: str | None = Field(default=None, max_length=1000)
+    confirm_min_age_18: bool = False
     turnstile_token: str | None = None
 
 
@@ -451,6 +452,12 @@ async def submit_org_application(
 ):
     if current_user.role == Role.DEMO_VIEWER:
         raise HTTPException(status_code=403, detail="Mode demo tidak diizinkan mengajukan organisasi.")
+
+    if not payload.confirm_min_age_18:
+        raise HTTPException(
+            status_code=400,
+            detail="Pengajuan organisasi hanya dapat dilakukan oleh penanggung jawab berusia minimal 18 tahun.",
+        )
 
     platform_org = _get_platform_org(db)
     if current_user.organization_id != platform_org.id:

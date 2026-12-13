@@ -195,6 +195,7 @@ class OrganizationsStage4Test(unittest.TestCase):
                     city="Bandung",
                     whatsapp="081234567890",
                     estimated_members=120,
+                    confirm_min_age_18=True,
                 ),
                 req,
                 db=self.db,

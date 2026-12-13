@@ -24,6 +24,7 @@ function OrgApplyPage() {
   const [whatsapp, setWhatsapp] = useState("");
   const [estimatedMembers, setEstimatedMembers] = useState("");
   const [note, setNote] = useState("");
+  const [confirmAge18, setConfirmAge18] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState(null);
   const [turnstileKey, setTurnstileKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -55,6 +56,12 @@ function OrgApplyPage() {
       toast.error("Nama sekolah atau organisasi minimal 3 karakter.");
       return;
     }
+    if (!confirmAge18) {
+      toast.error(
+        "Pengajuan organisasi hanya dapat dilakukan oleh penanggung jawab berusia minimal 18 tahun."
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await submitOrgApplication({
@@ -64,6 +71,7 @@ function OrgApplyPage() {
         whatsapp: whatsapp.trim() || null,
         estimated_members: estimatedMembers ? Number(estimatedMembers) : null,
         note: note.trim() || null,
+        confirm_min_age_18: true,
         turnstile_token: turnstileToken,
       });
       setSimilarWarning(res?.similar_warning || []);
@@ -73,6 +81,7 @@ function OrgApplyPage() {
       setWhatsapp("");
       setEstimatedMembers("");
       setNote("");
+      setConfirmAge18(false);
       await loadMine();
     } catch (err) {
       toast.error(err.message || "Gagal mengirim pengajuan.");
@@ -203,6 +212,35 @@ function OrgApplyPage() {
                   placeholder="Ceritakan singkat kebutuhan tryout di lembaga Anda"
                 />
               </div>
+
+              <label className="org-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={confirmAge18}
+                  onChange={(e) => setConfirmAge18(e.target.checked)}
+                  required
+                />
+                <span>
+                  Saya menyatakan berusia minimal <strong>18 tahun</strong>,
+                  berwenang mewakili sekolah/lembaga ini, serta menyetujui{" "}
+                  <a
+                    href={POJOKBERKAH_LINKS.terms}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Syarat &amp; Ketentuan
+                  </a>{" "}
+                  dan{" "}
+                  <a
+                    href={POJOKBERKAH_LINKS.privacy}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Kebijakan Privasi
+                  </a>
+                  .
+                </span>
+              </label>
 
               <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileKey} />
 
