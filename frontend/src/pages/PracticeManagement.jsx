@@ -791,7 +791,7 @@ function PracticeManagement() {
           contentType="practices"
           isSuperAdmin={Boolean(user?.is_super_admin)}
           onClose={() => setPublicSubmitPractice(null)}
-          onSuccess={loadInitial}
+          onSuccess={loadData}
         />
       )}
     </div>

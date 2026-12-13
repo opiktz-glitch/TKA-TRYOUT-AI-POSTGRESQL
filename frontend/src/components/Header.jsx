@@ -41,7 +41,7 @@ const PAGE_TITLES = {
   "/subjects": "Mata Pelajaran",
   "/questions": "Bank Soal",
   "/tryouts": "Paket Tryout",
-  "/practices": "Latihan Mandiri",
+  "/practices": "Latihan Siswa",
   "/teacher/students": "Peserta",
   "/teacher/scores": "Nilai",
   "/teacher/reports": "Laporan",
